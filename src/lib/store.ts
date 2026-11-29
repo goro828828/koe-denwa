@@ -1,39 +1,36 @@
 /**
  * 保存はすべて、この端末の中だけ（サーバーには送らない）。
- * - 名前・年齢・カードの記録：localStorage
+ * - テープの記録：localStorage
  * - 声：IndexedDB（音声データは大きいので）
  *
  * URL に ?test をつけると、ふだんの記録とは別の場所を使い、開くたびに空にする（確認用）。
+ * （声だけの版。前の版 /ab/ とは別の場所に保存する）
  */
 export const TEST = new URLSearchParams(location.search).has('test')
-const NS = TEST ? 'koe-denwa-test:' : 'koe-denwa:'
-const DB_NAME = TEST ? 'koe-denwa-test' : 'koe-denwa'
-
-export interface Profile {
-  name: string
-  age: number
-}
+const NS = TEST ? 'koe-denwa-v2-test:' : 'koe-denwa-v2:'
+export const DB_NAME = TEST ? 'koe-denwa-v2-test' : 'koe-denwa-v2'
 
 export type Sense = 'see' | 'hear' | 'smell' | 'air'
+/** 1回の電話で録る声：今日のこと／まわり／最後のひとこと */
+export type ClipKind = 'day' | 'sense' | 'last'
 
-export interface CallRecord {
+export interface Clip {
+  id: string
+  kind: ClipKind
+  /** 未来の自分が聞いたこと（テープのラベルに出す） */
+  prompt: string
+  sec: number
+}
+
+export interface Tape {
   id: string
   /** 通話した日時（ISO） */
   at: string
   /** 何回目の通話か（1から） */
   index: number
-  /** カードの表：未来の自分が残した一行 */
-  futureLine: string
-  /** カードの裏：自分が文字で残したひとこと */
-  note?: string
-  /** 声を残したか（声そのものは IndexedDB に id で入っている） */
-  voice: boolean
-  /** 声の長さ（秒） */
-  voiceSec?: number
-  /** 今日の一日（選んだ答え） */
-  day: string
   sense: Sense
-  /** この記録が、のちの電話で返ってきた日時 */
+  clips: Clip[]
+  /** このテープが、のちの電話で返ってきた日時 */
   returnedAt?: string
 }
 
@@ -53,19 +50,17 @@ function write(key: string, value: unknown) {
   }
 }
 
-if (TEST && !sessionStorage.getItem('koe-denwa-test-cleared')) {
+if (TEST && !sessionStorage.getItem(NS + 'cleared')) {
   // 確認用：開くたびに空から始める（同じタブで再読み込みしたときは残す）
-  sessionStorage.setItem('koe-denwa-test-cleared', '1')
+  sessionStorage.setItem(NS + 'cleared', '1')
   Object.keys(localStorage)
     .filter((k) => k.startsWith(NS))
     .forEach((k) => localStorage.removeItem(k))
   indexedDB.deleteDatabase(DB_NAME)
 }
 
-export const loadProfile = () => read<Profile | null>('profile', null)
-export const saveProfile = (p: Profile) => write('profile', p)
-export const loadRecords = () => read<CallRecord[]>('records', [])
-export const saveRecords = (r: CallRecord[]) => write('records', r)
+export const loadTapes = () => read<Tape[]>('tapes', [])
+export const saveTapes = (t: Tape[]) => write('tapes', t)
 
 // ---------- 声（IndexedDB） ----------
 function db(): Promise<IDBDatabase> {
@@ -105,17 +100,25 @@ export async function loadVoice(id: string): Promise<Blob | null> {
   }
 }
 
+export function clearAll() {
+  saveTapes([])
+  indexedDB.deleteDatabase(DB_NAME)
+}
+
 /**
- * 今日の電話で返す、過去の記録を1つ選ぶ。
+ * 今日の電話で返すテープを1つ選ぶ。
  * 14日以上前で、まだ返していないもののうち、いちばん古いもの（確認用 ?test では、前の通話ならすぐ返す）。
  */
-export function pickReturn(records: CallRecord[], now = new Date()): CallRecord | undefined {
+export function pickReturn(tapes: Tape[], now = new Date()): Tape | undefined {
   const minDays = TEST ? 0 : 14
-  return records
-    .filter((r) => !r.returnedAt && (r.voice || r.note))
-    .filter((r) => (now.getTime() - new Date(r.at).getTime()) / 864e5 >= minDays)
+  return tapes
+    .filter((t) => !t.returnedAt && t.clips.length > 0)
+    .filter((t) => (now.getTime() - new Date(t.at).getTime()) / 864e5 >= minDays)
     .sort((a, b) => a.at.localeCompare(b.at))[0]
 }
+
+/** 返すときに流す声：最後のひとこと → 今日のこと → まわり の順で、残っているもの */
+export const returnClip = (t: Tape) => t.clips.find((c) => c.kind === 'last') ?? t.clips.find((c) => c.kind === 'day') ?? t.clips[0]
 
 /** 「3週間前」「2か月前」のような言い方 */
 export function agoLabel(iso: string, now = new Date()): string {
@@ -125,6 +128,11 @@ export function agoLabel(iso: string, now = new Date()): string {
   if (days < 31) return `${Math.round(days / 7)}週間前`
   if (days < 365) return `${Math.round(days / 30)}か月前`
   return `${Math.floor(days / 365)}年前`
+}
+
+export const fmtDate = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
 }
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)

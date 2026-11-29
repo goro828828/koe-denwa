@@ -1,81 +1,55 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Call, type CallResult } from './Call'
+import { Call, type TakenClip } from './Call'
 import { SENSE_ORDER, type CallCtx } from './story'
-import { loadProfile, loadRecords, loadVoice, newId, pickReturn, saveProfile, saveRecords, saveVoice, TEST, type CallRecord, type Profile } from './lib/store'
+import { clearAll, fmtDate, loadTapes, loadVoice, newId, pickReturn, saveTapes, saveVoice, TEST, type Clip, type Tape } from './lib/store'
 
-type Screen = { name: 'home' } | { name: 'setup' } | { name: 'call'; ctx: CallCtx } | { name: 'done'; record: CallRecord } | { name: 'cards'; open?: string }
+type Screen = { name: 'home' } | { name: 'call'; ctx: CallCtx } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
 
 export function App() {
-  const [profile, setProfile] = useState<Profile | null>(loadProfile)
-  const [records, setRecords] = useState<CallRecord[]>(loadRecords)
+  const [tapes, setTapes] = useState<Tape[]>(loadTapes)
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
 
-  const startCall = (p: Profile) => {
-    const index = records.length + 1
+  const startCall = () => {
+    const index = tapes.length + 1
     setScreen({
       name: 'call',
-      ctx: { profile: p, index, hour: new Date().getHours(), sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length], returning: pickReturn(records) },
+      ctx: { index, hour: new Date().getHours(), sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length], returning: pickReturn(tapes) },
     })
   }
 
   const onEnd = useCallback(
-    async (r: CallResult) => {
+    async (taken: TakenClip[]) => {
       if (screen.name !== 'call') return
       const { ctx } = screen
-      const id = newId()
-      const voiceSaved = r.voice ? await saveVoice(id, r.voice.blob) : false
-      const now = new Date().toISOString()
-      const rec: CallRecord = {
-        id,
-        at: now,
-        index: ctx.index,
-        futureLine: r.futureLine,
-        note: r.note,
-        voice: voiceSaved,
-        voiceSec: voiceSaved ? r.voice?.sec : undefined,
-        day: r.answers.day ?? 'usual',
-        sense: ctx.sense,
+      const clips: Clip[] = []
+      for (const c of taken) {
+        const id = newId()
+        if (await saveVoice(id, c.blob)) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec })
       }
-      const next = [...records.map((x) => (x.id === ctx.returning?.id ? { ...x, returnedAt: now } : x)), rec]
-      setRecords(next)
-      saveRecords(next)
-      setScreen({ name: 'done', record: rec })
+      const now = new Date().toISOString()
+      const tape: Tape = { id: newId(), at: now, index: ctx.index, sense: ctx.sense, clips }
+      const next = [...tapes.map((t) => (t.id === ctx.returning?.id ? { ...t, returnedAt: now } : t)), tape]
+      setTapes(next)
+      saveTapes(next)
+      setScreen({ name: 'done', tape })
     },
-    [screen, records],
+    [screen, tapes],
   )
 
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
-      {screen.name === 'home' && (
-        <Home
-          count={records.length}
-          onCall={() => (profile ? startCall(profile) : setScreen({ name: 'setup' }))}
-          onCards={() => setScreen({ name: 'cards' })}
-        />
-      )}
-      {screen.name === 'setup' && (
-        <Setup
-          onDone={(p) => {
-            saveProfile(p)
-            setProfile(p)
-            startCall(p)
-          }}
-          onBack={() => setScreen({ name: 'home' })}
-        />
-      )}
+      {screen.name === 'home' && <Home count={tapes.length} onCall={startCall} onTapes={() => setScreen({ name: 'tapes' })} />}
       {screen.name === 'call' && <Call ctx={screen.ctx} onEnd={onEnd} />}
-      {screen.name === 'done' && <Done record={screen.record} name={profile?.name ?? ''} onHome={() => setScreen({ name: 'home' })} onCards={() => setScreen({ name: 'cards', open: screen.record.id })} />}
-      {screen.name === 'cards' && (
-        <Cards
-          records={records}
-          name={profile?.name ?? ''}
+      {screen.name === 'done' && <Done tape={screen.tape} onHome={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'tapes' && (
+        <Tapes
+          tapes={tapes}
           initial={screen.open}
           onBack={() => setScreen({ name: 'home' })}
           onClear={() => {
-            saveRecords([])
-            setRecords([])
-            indexedDB.deleteDatabase(TEST ? 'koe-denwa-test' : 'koe-denwa')
+            clearAll()
+            setTapes([])
           }}
         />
       )}
@@ -89,7 +63,7 @@ function Booth() {
     <svg className="booth" viewBox="0 0 200 260" aria-hidden="true">
       <defs>
         <radialGradient id="glow" cx="50%" cy="45%" r="55%">
-          <stop offset="0" stopColor="#f6d68a" stopOpacity=".55" />
+          <stop offset="0" stopColor="#f6d68a" stopOpacity=".45" />
           <stop offset="1" stopColor="#f6d68a" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -107,7 +81,7 @@ function Booth() {
   )
 }
 
-function Home({ count, onCall, onCards }: { count: number; onCall: () => void; onCards: () => void }) {
+function Home({ count, onCall, onTapes }: { count: number; onCall: () => void; onTapes: () => void }) {
   return (
     <section className="scene home">
       <div className="stars" aria-hidden="true" />
@@ -116,160 +90,127 @@ function Home({ count, onCall, onCards }: { count: number; onCall: () => void; o
         <p className="lead">
           誰にも見せない今日を、
           <br />
-          10年後の自分にだけ、話す。
+          10年後の自分にだけ、声で話す。
         </p>
       </div>
       <Booth />
       <div className="home-actions">
         <button type="button" className="btn primary" onClick={onCall}>
-          電話をかける
+          受話器をとる
         </button>
-        <button type="button" className="text-btn light" onClick={onCards} disabled={count === 0}>
-          {count === 0 ? 'カードの束（まだありません）' : `カードの束（${count}枚）`}
+        <p className="fine">声を出せる場所で、どうぞ。（2〜3分・音が出ます）</p>
+        <button type="button" className="text-btn light" onClick={onTapes} disabled={count === 0}>
+          {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
-        <p className="fine">声と記録は、この端末の中だけに保存します。</p>
+        <p className="fine">声は、この端末の中だけに保存します。</p>
       </div>
     </section>
   )
 }
 
-function Setup({ onDone, onBack }: { onDone: (p: Profile) => void; onBack: () => void }) {
-  const [name, setName] = useState('')
-  const [age, setAge] = useState('')
-  const ok = name.trim() && Number(age) >= 10 && Number(age) <= 90
+/** テープ1本：その日に録った声を、問いごとに聞ける */
+function TapeView({ tape }: { tape: Tape }) {
   return (
-    <section className="scene setup">
-      <p className="setup-lead">電話をかける前に、ふたつだけ。</p>
-      <form
-        className="setup-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (ok) onDone({ name: name.trim(), age: Number(age) })
-        }}
-      >
-        <label className="field">
-          <span>未来の自分に、なんて呼ばれたい？</span>
-          <input value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="例：はる" autoComplete="nickname" />
-        </label>
-        <label className="field">
-          <span>いま、何歳？</span>
-          <select value={age} onChange={(e) => setAge(e.target.value)}>
-            <option value="">選ぶ</option>
-            {Array.from({ length: 81 }, (_, i) => i + 10).map((a) => (
-              <option key={a} value={a}>
-                {a}歳
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="btn primary" disabled={!ok}>
-          電話をかける
-        </button>
-        <button type="button" className="text-btn light" onClick={onBack}>
-          もどる
-        </button>
-      </form>
-    </section>
-  )
-}
-
-const fmtDate = (iso: string) => {
-  const d = new Date(iso)
-  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
-}
-
-/** カード1枚（表：未来の自分の一行／裏：自分の声と言葉） */
-function Card({ record, name }: { record: CallRecord; name: string }) {
-  const [back, setBack] = useState(false)
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    let u: string | null = null
-    if (back && record.voice && !url)
-      void loadVoice(record.id).then((b) => {
-        if (b) setUrl((u = URL.createObjectURL(b)))
-      })
-    return () => {
-      if (u) URL.revokeObjectURL(u)
-    }
-  }, [back, record, url])
-  return (
-    <div className={`card${back ? ' back' : ''}`}>
-      {!back ? (
-        <div className="card-face">
-          <p className="card-meta">
-            {fmtDate(record.at)}　{record.index}回目の電話
+    <div className="tape">
+      <div className="tape-head">
+        <span className="cassette small" aria-hidden="true">
+          <span />
+          <span />
+        </span>
+        <div>
+          <p className="tape-date">{fmtDate(tape.at)}</p>
+          <p className="tape-sub">
+            {tape.index}回目の電話{tape.returnedAt ? `　／ ${fmtDate(tape.returnedAt)} の電話で返ってきた` : ''}
           </p>
-          <p className="card-from">10年後の {name} より</p>
-          <p className="card-line">{record.futureLine}</p>
         </div>
+      </div>
+      {tape.clips.length === 0 ? (
+        <p className="tape-empty">この日は、声を残さなかった。</p>
       ) : (
-        <div className="card-face">
-          <p className="card-meta">{fmtDate(record.at)}　自分が残したもの</p>
-          {record.note && <p className="card-note">「{record.note}」</p>}
-          {record.voice && (url ? <audio src={url} controls /> : <p className="card-note sub">声を読みこんでいます…</p>)}
-          {!record.note && !record.voice && <p className="card-note sub">この日は、何も残さなかった。</p>}
-          {record.returnedAt && <p className="card-meta">{fmtDate(record.returnedAt)} の電話で、返ってきた</p>}
-        </div>
+        <ul className="clips">
+          {tape.clips.map((c) => (
+            <ClipRow key={c.id} clip={c} />
+          ))}
+        </ul>
       )}
-      <button type="button" className="text-btn" onClick={() => setBack((b) => !b)}>
-        {back ? '表を見る' : '裏を見る（自分の声と言葉）'}
-      </button>
     </div>
   )
 }
 
-function Done({ record, name, onHome, onCards }: { record: CallRecord; name: string; onHome: () => void; onCards: () => void }) {
+function ClipRow({ clip }: { clip: Clip }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let u: string | null = null
+    void loadVoice(clip.id).then((b) => {
+      if (b) setUrl((u = URL.createObjectURL(b)))
+    })
+    return () => {
+      if (u) URL.revokeObjectURL(u)
+    }
+  }, [clip])
+  return (
+    <li className="clip">
+      <p className="clip-label">「{clip.prompt}」</p>
+      {url ? <audio src={url} controls /> : <p className="tape-empty">読みこんでいます…</p>}
+    </li>
+  )
+}
+
+function Done({ tape, onHome }: { tape: Tape; onHome: () => void }) {
   return (
     <section className="scene done">
-      <p className="done-lead">受話器を置くと、カードが一枚、出てきた。</p>
-      <Card record={record} name={name} />
+      <p className="done-lead">受話器を置くと、テープが一本、残っていた。</p>
+      <TapeView tape={tape} />
       <div className="home-actions">
         <button type="button" className="btn primary" onClick={onHome}>
-          カードを束にしまう
-        </button>
-        <button type="button" className="text-btn light" onClick={onCards}>
-          カードの束を見る
+          テープを束にしまう
         </button>
       </div>
     </section>
   )
 }
 
-function Cards({ records, name, initial, onBack, onClear }: { records: CallRecord[]; name: string; initial?: string; onBack: () => void; onClear: () => void }) {
-  const sorted = useMemo(() => [...records].reverse(), [records])
+function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onClear: () => void }) {
+  const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
-  const current = sorted.find((r) => r.id === open)
+  const current = sorted.find((t) => t.id === open)
   return (
-    <section className="scene cards">
+    <section className="scene tapes">
       <header className="cards-head">
         <button type="button" className="text-btn light" onClick={current ? () => setOpen(undefined) : onBack}>
           ← もどる
         </button>
-        <h2>カードの束</h2>
+        <h2>テープの束</h2>
       </header>
       {current ? (
-        <Card key={current.id} record={current} name={name} />
+        <TapeView key={current.id} tape={current} />
       ) : (
         <>
           <ul className="stack">
-            {sorted.map((r, i) => (
-              <li key={r.id} style={{ ['--i' as string]: i % 4 }}>
-                <button type="button" className="stack-card" onClick={() => setOpen(r.id)}>
-                  <span className="card-meta">
-                    {fmtDate(r.at)}　{r.index}回目
-                    {r.voice ? '　● 声' : r.note ? '　✎ 言葉' : ''}
+            {sorted.map((t, i) => (
+              <li key={t.id} style={{ ['--i' as string]: i % 4 }}>
+                <button type="button" className="stack-tape" onClick={() => setOpen(t.id)}>
+                  <span className="cassette small" aria-hidden="true">
+                    <span />
+                    <span />
                   </span>
-                  <span className="stack-line">{r.futureLine}</span>
+                  <span className="stack-text">
+                    <span className="tape-date">{fmtDate(t.at)}</span>
+                    <span className="tape-sub">
+                      {t.clips.length > 0 ? `声 ${t.clips.length}つ・${Math.round(t.clips.reduce((s, c) => s + c.sec, 0))}秒` : '声なし'}
+                      {t.returnedAt ? '・返ってきた' : ''}
+                    </span>
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
-          {records.length > 0 && (
+          {tapes.length > 0 && (
             <button
               type="button"
               className="text-btn light danger"
               onClick={() => {
-                if (confirm('すべてのカードと声を消します。元に戻せません。消しますか？')) {
+                if (confirm('すべてのテープと声を消します。元に戻せません。消しますか？')) {
                   onClear()
                   onBack()
                 }

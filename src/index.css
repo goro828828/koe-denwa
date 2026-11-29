@@ -163,299 +163,201 @@ select {
   opacity: 0.8;
 }
 
-/* ---------- はじめての記入 ---------- */
-.setup {
-  justify-content: center;
-  gap: 24px;
-}
-.setup-lead {
-  margin: 0;
-  font-size: 18px;
-}
-.setup-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 15px;
-  color: var(--on-sub);
-}
-.field input,
-.field select,
-.keep-input {
-  min-height: 50px;
-  padding: 10px 14px;
-  border-radius: 4px;
-  border: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 17px;
-}
-
-/* ---------- 通話 ---------- */
+/* ---------- 通話（ほとんど暗い画面に、声の字幕だけ） ---------- */
 .call {
   height: 100dvh;
   min-height: 0;
   padding-top: 18px;
+  background: #0b0a10;
   user-select: none;
   -webkit-user-select: none;
-}
-.call-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--on-sub);
-  letter-spacing: 0.08em;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed #ffffff22;
-}
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #6fbf8f;
-  animation: pulse 1.6s ease-in-out infinite;
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
-  }
-}
-.call-log {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 2px;
-}
-/* 未来の自分の声：字幕のように */
-.line {
-  margin: 0;
-  animation: fade 0.5s ease both;
-}
-.line.future {
-  align-self: flex-start;
-  max-width: 94%;
-  border-left: 2px solid #f4ecdf66;
-  padding: 2px 0 2px 14px;
-  font-size: 17px;
-  line-height: 1.85;
-  letter-spacing: 0.04em;
-}
-/* 自分の返事：小さく右に添える */
-.line.me {
-  align-self: flex-end;
-  max-width: 86%;
-  color: var(--on-sub);
-  font-size: 14px;
-  padding: 0 4px;
-}
-.line.me::before {
-  content: '―― ';
-}
-.line.system {
-  align-self: center;
-  color: var(--on-sub);
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  opacity: 0.8;
-}
-/* 最後に残す一行：少し傾いた便せん */
-.line.final {
-  background: var(--paper);
-  color: var(--ink);
-  padding: 16px 18px;
-  border-radius: 3px;
-  font-size: 17px;
-  line-height: 1.8;
-  transform: rotate(-0.8deg);
-  box-shadow: 0 3px 0 #0000001a, 0 10px 18px #00000040;
-  margin: 8px 0;
-  animation-duration: 1.6s;
-}
-.final-label {
-  display: block;
-  font-size: 12px;
-  color: var(--accent);
-  margin-bottom: 6px;
-}
-.line.typing {
-  display: flex;
-  gap: 5px;
-  padding: 12px 0 12px 14px;
-}
-.line.typing span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--on-sub);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-.line.typing span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.line.typing span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-.call-controls {
-  min-height: 40px;
-  padding-top: 6px;
-}
-.call {
   -webkit-touch-callout: none;
   touch-action: pan-y;
 }
+.has-badge .call {
+  padding-top: 44px;
+}
+.call-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--on-sub);
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+.voice-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 6px;
+}
+.voice-line {
+  margin: 0;
+  text-align: center;
+  line-height: 1.9;
+  letter-spacing: 0.05em;
+  animation: fade 0.8s ease both;
+}
+.voice-line.now {
+  font-size: 19px;
+  color: var(--on);
+}
+.voice-line.prev {
+  font-size: 15px;
+  color: var(--on-sub);
+  opacity: 0.4;
+}
+.ring-text {
+  color: var(--on-sub);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.call.ended .voice-area {
+  opacity: 0;
+}
+.call-controls {
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
 .hold-hint {
   margin: 0;
-  padding-top: 12px;
   text-align: center;
   font-size: 12px;
   color: var(--on-sub);
-  opacity: 0.8;
+  opacity: 0.6;
 }
-/* 返事の選択肢：テープで貼った付箋 */
-.choices {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-top: 8px;
-  animation: fade 0.4s ease both;
-}
-.note-btn {
-  position: relative;
-  min-height: 52px;
-  padding: 12px 20px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 0;
-  border-radius: 2px 3px 2px 4px;
-  box-shadow: 0 2px 0 #0000001f, 0 6px 10px #0000002e;
-  font-size: 16px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-.note-btn:nth-child(4n + 1) {
-  transform: rotate(-1.1deg);
-}
-.note-btn:nth-child(4n + 2) {
-  transform: rotate(0.7deg) translateX(6px);
-  background: var(--paper-2);
-}
-.note-btn:nth-child(4n + 3) {
-  transform: rotate(-0.4deg) translateX(-3px);
-}
-.note-btn:nth-child(4n) {
-  transform: rotate(1deg);
-}
-.choices .note-btn::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  left: 42%;
-  width: 54px;
-  height: 15px;
-  background: #ebe1c8bf;
-  transform: rotate(-3deg);
-}
-.note-btn:active {
-  transform: scale(0.98);
-}
-.note-btn.main {
-  background: var(--accent);
-  color: #fff;
-  text-align: center;
-}
-.note-btn:disabled {
-  opacity: 0.45;
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 
-/* 前に残した声が返ってくる */
-.tape,
-.keep {
+/* 声で答える */
+.listen {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: #00000033;
-  border: 1px dashed #f4ecdf44;
-  border-radius: 6px;
-  animation: fade 0.4s ease both;
+  align-items: center;
+  gap: 10px;
+  animation: fade 0.5s ease both;
 }
-.tape-label,
-.keep-label {
-  margin: 0;
-  font-size: 13px;
-  color: var(--on-sub);
-  letter-spacing: 0.06em;
-}
-.keep-label.center {
-  text-align: center;
-}
-.tape-note {
-  margin: 0;
-  font-size: 16px;
-}
-audio {
-  width: 100%;
-}
-
-/* 今日のひとことを残す */
-.rec-btn {
-  align-self: center;
-  width: 84px;
-  height: 84px;
+.talk-btn {
+  --p: 100%;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
-  border: 3px solid var(--on);
-  background: transparent;
+  border: 0;
+  padding: 5px;
+  cursor: pointer;
+  background: conic-gradient(var(--lamp) var(--p), #ffffff1f 0);
+  transition: transform 0.15s ease;
+}
+.talk-btn:active {
+  transform: scale(0.97);
+}
+.talk-inner {
   display: grid;
   place-items: center;
-  cursor: pointer;
-}
-.rec-dot {
-  width: 40px;
-  height: 40px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  background: #d9614a;
-  transition: all 0.2s ease;
+  background: #1b1924;
+  color: var(--on);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
-.rec-btn.on .rec-dot {
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  animation: pulse 1s ease-in-out infinite;
+.talk-btn.on .talk-inner {
+  background: #4a1f19;
+  font-size: 30px;
 }
-.keep-row {
-  display: flex;
-  gap: 10px;
-}
-.keep-row .note-btn {
-  flex: 1;
-  text-align: center;
-  transform: none;
-}
-.keep-links {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-.keep .text-btn {
-  color: var(--on-sub);
-}
-.keep-error {
+.listen-hint {
   margin: 0;
   font-size: 13px;
-  color: #f0b4a4;
+  color: var(--on-sub);
+  text-align: center;
+}
+.listen .text-btn,
+.tape-play .text-btn {
+  color: var(--on-sub);
 }
 
-/* ---------- カード ---------- */
+/* カセットテープ（返ってくる声・テープの束） */
+.cassette {
+  width: 120px;
+  height: 74px;
+  border-radius: 8px;
+  background: #2b2735;
+  border: 2px solid #4a4458;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 26px;
+  position: relative;
+}
+.cassette::after {
+  content: '';
+  position: absolute;
+  inset: 10px 12px auto;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--paper);
+  opacity: 0.85;
+}
+.cassette span {
+  width: 22px;
+  height: 22px;
+  margin-top: 16px;
+  border-radius: 50%;
+  border: 4px dashed #c9bfb1;
+}
+.cassette.spin span {
+  animation: spin 2s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.cassette.small {
+  width: 64px;
+  height: 40px;
+  border-radius: 5px;
+  gap: 12px;
+  flex: none;
+}
+.cassette.small::after {
+  inset: 5px 6px auto;
+  height: 7px;
+}
+.cassette.small span {
+  width: 12px;
+  height: 12px;
+  margin-top: 9px;
+  border-width: 2px;
+}
+.tape-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: fade 0.5s ease both;
+}
+.tape-label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--on-sub);
+  text-align: center;
+}
+.tape-row {
+  display: flex;
+  gap: 14px;
+  min-height: 44px;
+}
+
+/* ---------- 通話のあと・テープの束 ---------- */
 .done {
   justify-content: center;
   gap: 22px;
@@ -465,62 +367,55 @@ audio {
   color: var(--on-sub);
   line-height: 1.8;
 }
-.card {
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 20px 20px 10px;
-  box-shadow: 0 3px 0 #0000001a, 0 14px 26px #00000050;
-  transform: rotate(-0.6deg);
-  border-left: 14px solid #3d6555;
+.tape {
+  background: #1d1a26;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   animation: fade 0.6s ease both;
 }
-.card.back {
-  background: #efe5cc;
-  border-left-color: #8a6a3d;
-  transform: rotate(0.5deg);
-}
-.card-face {
+.tape-head {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 150px;
+  gap: 14px;
+  align-items: center;
 }
-.card-meta {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-sub);
-  letter-spacing: 0.04em;
-}
-.card-from {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--accent);
-}
-.card-line {
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.85;
-  font-weight: 500;
-}
-.card-note {
+.tape-date {
   margin: 0;
   font-size: 17px;
-  line-height: 1.8;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
-.card-note.sub {
-  color: var(--ink-sub);
+.tape-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--on-sub);
+}
+.tape-empty {
+  margin: 0;
   font-size: 14px;
+  color: var(--on-sub);
 }
-.card .text-btn {
-  align-self: flex-end;
+.clips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-
-/* カードの束 */
-.cards {
+.clip-label {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--on-sub);
+}
+audio {
+  width: 100%;
+  height: 40px;
+}
+.tapes {
   gap: 16px;
 }
 .cards-head {
@@ -538,29 +433,27 @@ audio {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .stack li {
-  transform: rotate(calc((var(--i) - 1.5) * 0.5deg));
+  transform: rotate(calc((var(--i) - 1.5) * 0.4deg));
 }
-.stack-card {
+.stack-tape {
   width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   text-align: left;
-  background: var(--paper);
-  color: var(--ink);
-  border: 0;
-  border-left: 10px solid #3d6555;
-  border-radius: 4px;
-  padding: 14px 16px;
+  background: #1d1a26;
+  color: var(--on);
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.stack-text {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  cursor: pointer;
-  box-shadow: 0 2px 0 #0000001a, 0 8px 14px #0000003a;
-}
-.stack-line {
-  font-size: 15px;
-  line-height: 1.7;
 }
 
 @media (prefers-reduced-motion: reduce) {
