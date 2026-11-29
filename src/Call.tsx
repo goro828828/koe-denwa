@@ -25,6 +25,8 @@ export function Call({ ctx, onEnd }: { ctx: CallCtx; onEnd: (r: CallResult) => v
   const [typing, setTyping] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const fast = useRef(false)
+  const [fastOn, setFastOn] = useState(false)
+  const holdTimer = useRef<number | undefined>(undefined)
   const started = useRef(false)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -37,7 +39,17 @@ export function Call({ ctx, onEnd }: { ctx: CallCtx; onEnd: (r: CallResult) => v
     started.current = true
     let n = 0
     const add = (who: Entry['who'], text: string) => setLog((l) => [...l, { id: n++, who, text }])
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, fast.current ? ms / 5 : ms))
+    // 長押しのあいだは5倍速。待っている途中で押しても、すぐ速くなる
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        let left = ms
+        const tick = () => {
+          left -= fast.current ? 250 : 50
+          if (left <= 0) resolve()
+          else window.setTimeout(tick, 50)
+        }
+        window.setTimeout(tick, 50)
+      })
     const say = async (lines: string[]) => {
       for (const line of lines) {
         setTyping(true)
@@ -89,12 +101,27 @@ export function Call({ ctx, onEnd }: { ctx: CallCtx; onEnd: (r: CallResult) => v
     })()
   }, [ctx, onEnd])
 
+  const stopFast = () => {
+    window.clearTimeout(holdTimer.current)
+    fast.current = false
+    setFastOn(false)
+  }
+
   return (
     <section
       className="scene call"
-      onPointerDown={() => (fast.current = true)}
-      onPointerUp={() => (fast.current = false)}
-      onPointerCancel={() => (fast.current = false)}
+      onPointerDown={(e) => {
+        // ボタンや入力欄を押したときは早送りしない
+        if ((e.target as HTMLElement).closest('button, input, audio, form')) return
+        holdTimer.current = window.setTimeout(() => {
+          fast.current = true
+          setFastOn(true)
+        }, 300)
+      }}
+      onPointerUp={stopFast}
+      onPointerCancel={stopFast}
+      onPointerLeave={stopFast}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <header className="call-head">
         <span className="dot" aria-hidden="true" />
@@ -127,6 +154,7 @@ export function Call({ ctx, onEnd }: { ctx: CallCtx; onEnd: (r: CallResult) => v
         )}
         {pending?.kind === 'return' && <ReturnPlayer record={pending.record} onDone={pending.resolve} />}
         {pending?.kind === 'record' && <Recorder onDone={pending.resolve} />}
+        {!pending && <p className="hold-hint">{fastOn ? '早送り中…' : '画面を長押しすると、早く進みます'}</p>}
       </div>
     </section>
   )

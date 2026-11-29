@@ -307,6 +307,18 @@ select {
   min-height: 40px;
   padding-top: 6px;
 }
+.call {
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+.hold-hint {
+  margin: 0;
+  padding-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--on-sub);
+  opacity: 0.8;
+}
 /* 返事の選択肢：テープで貼った付箋 */
 .choices {
   display: flex;
