@@ -4,33 +4,33 @@
  * - 声：IndexedDB（音声データは大きいので）
  *
  * URL に ?test をつけると、ふだんの記録とは別の場所を使い、開くたびに空にする（確認用）。
- * （声だけの版。前の版 /ab/ とは別の場所に保存する）
+ * （みらいテープ。前の版 /denwa/ ・ /ab/ とは別の場所に保存する）
  */
 export const TEST = new URLSearchParams(location.search).has('test')
-const NS = TEST ? 'koe-denwa-v2-test:' : 'koe-denwa-v2:'
-export const DB_NAME = TEST ? 'koe-denwa-v2-test' : 'koe-denwa-v2'
+const NS = TEST ? 'mirai-tape-test:' : 'mirai-tape:'
+export const DB_NAME = TEST ? 'mirai-tape-test' : 'mirai-tape'
 
 export type Sense = 'see' | 'hear' | 'smell' | 'air'
-/** 1回の電話で録る声：今日のこと／まわり／最後のひとこと */
+/** 1本のテープに録る声：今日のこと／まわり／最後のひとこと */
 export type ClipKind = 'day' | 'sense' | 'last'
 
 export interface Clip {
   id: string
   kind: ClipKind
-  /** 未来の自分が聞いたこと（テープのラベルに出す） */
+  /** 未来の自分が聞いたこと（テープの中身の一覧に出す） */
   prompt: string
   sec: number
 }
 
 export interface Tape {
   id: string
-  /** 通話した日時（ISO） */
+  /** 録音した日時（ISO） */
   at: string
-  /** 何回目の通話か（1から） */
+  /** 何本目のテープか（1から） */
   index: number
   sense: Sense
   clips: Clip[]
-  /** このテープが、のちの電話で返ってきた日時 */
+  /** このテープが、のちのテープで巻き戻された日時 */
   returnedAt?: string
 }
 
@@ -106,8 +106,8 @@ export function clearAll() {
 }
 
 /**
- * 今日の電話で返すテープを1つ選ぶ。
- * 14日以上前で、まだ返していないもののうち、いちばん古いもの（確認用 ?test では、前の通話ならすぐ返す）。
+ * 今日のテープで巻き戻す、前のテープを1つ選ぶ。
+ * 14日以上前で、まだ返していないもののうち、いちばん古いもの（確認用 ?test では、前のテープならすぐ返す）。
  */
 export function pickReturn(tapes: Tape[], now = new Date()): Tape | undefined {
   const minDays = TEST ? 0 : 14

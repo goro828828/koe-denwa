@@ -1,10 +1,11 @@
 /**
- * 電話の音（すべてその場で合成する。音声ファイルは使わない）
- * - 呼び出し音、受話器をとる音、通話中のかすかな回線ノイズ、録音の合図
- * 自分の声を録っているあいだは、回線ノイズを止める（声に混ざらないように）。
+ * ラジカセの音（すべてその場で合成する。音声ファイルは使わない）
+ * - ボタンを押す「ガチャ」、テープが回るあいだのかすかなノイズ、巻き戻しの「キュルキュル」
+ * 自分の声を録っているあいだは、ノイズを止める（声に混ざらないように）。
  */
 let ctx: AudioContext | null = null
 let hiss: { src: AudioBufferSourceNode; gain: GainNode } | null = null
+const HISS = 0.022
 
 function ac(): AudioContext | null {
   try {
@@ -16,62 +17,47 @@ function ac(): AudioContext | null {
   }
 }
 
-function tone(freq: number, start: number, dur: number, vol = 0.08) {
-  const c = ac()
-  if (!c) return
-  const o = c.createOscillator()
-  const g = c.createGain()
-  o.frequency.value = freq
-  g.gain.setValueAtTime(0, c.currentTime + start)
-  g.gain.linearRampToValueAtTime(vol, c.currentTime + start + 0.02)
-  g.gain.setValueAtTime(vol, c.currentTime + start + dur - 0.03)
-  g.gain.linearRampToValueAtTime(0, c.currentTime + start + dur)
-  o.connect(g).connect(c.destination)
-  o.start(c.currentTime + start)
-  o.stop(c.currentTime + start + dur + 0.05)
-}
-
-/** 「プルル……プルル……」（日本の呼び出し音に近い、400Hz を細かく揺らした音）。終わるまでの秒数を返す */
-export function ring(times = 2): number {
-  for (let i = 0; i < times; i++) {
-    for (let k = 0; k < 20; k++) tone(k % 2 ? 380 : 420, i * 3 + k * 0.05, 0.05, 0.05)
-  }
-  return times * 3 - 1
-}
-
-/** 受話器をとる「カチャ」 */
-export function click() {
-  const c = ac()
-  if (!c) return
-  const len = Math.floor(c.sampleRate * 0.06)
-  const buf = c.createBuffer(1, len, c.sampleRate)
+function noiseBuffer(c: AudioContext, sec: number, shape: (i: number, n: number) => number) {
+  const n = Math.floor(c.sampleRate * sec)
+  const buf = c.createBuffer(1, n, c.sampleRate)
   const d = buf.getChannelData(0)
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
-  const s = c.createBufferSource()
-  const g = c.createGain()
-  g.gain.value = 0.25
-  s.buffer = buf
-  s.connect(g).connect(c.destination)
-  s.start()
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * shape(i, n)
+  return buf
 }
 
-/** 通話中の、かすかな回線ノイズ */
+/** ボタンを押す「ガチャ」（短い打音を2つ重ねる） */
+export function clunk() {
+  const c = ac()
+  if (!c) return
+  for (const [at, vol, len] of [
+    [0, 0.35, 0.04],
+    [0.05, 0.2, 0.07],
+  ] as const) {
+    const s = c.createBufferSource()
+    s.buffer = noiseBuffer(c, len, (i, n) => Math.pow(1 - i / n, 4))
+    const f = c.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 1400
+    const g = c.createGain()
+    g.gain.value = vol
+    s.connect(f).connect(g).connect(c.destination)
+    s.start(c.currentTime + at)
+  }
+}
+
+/** テープが回っているあいだの、かすかなノイズ */
 export function startHiss() {
   const c = ac()
   if (!c || hiss) return
-  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
-  const d = buf.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   const src = c.createBufferSource()
-  src.buffer = buf
+  src.buffer = noiseBuffer(c, 2, () => 1)
   src.loop = true
   const band = c.createBiquadFilter()
-  band.type = 'bandpass'
-  band.frequency.value = 1800
-  band.Q.value = 0.6
+  band.type = 'highpass'
+  band.frequency.value = 2500
   const gain = c.createGain()
   gain.gain.value = 0
-  gain.gain.linearRampToValueAtTime(0.018, c.currentTime + 0.8)
+  gain.gain.linearRampToValueAtTime(HISS, c.currentTime + 0.6)
   src.connect(band).connect(gain).connect(c.destination)
   src.start()
   hiss = { src, gain }
@@ -81,20 +67,35 @@ export function setHiss(on: boolean) {
   const c = ac()
   if (!c || !hiss) return
   hiss.gain.gain.cancelScheduledValues(c.currentTime)
-  hiss.gain.gain.linearRampToValueAtTime(on ? 0.018 : 0, c.currentTime + 0.3)
+  hiss.gain.gain.linearRampToValueAtTime(on ? HISS : 0, c.currentTime + 0.2)
 }
 
 export function stopHiss() {
   if (!hiss || !ctx) return
   const h = hiss
   hiss = null
-  h.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.5)
-  window.setTimeout(() => h.src.stop(), 600)
+  h.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3)
+  window.setTimeout(() => h.src.stop(), 400)
 }
 
-/** 録音のはじまり「ピッ」／おわり「ピピッ」 */
-export const beepStart = () => tone(880, 0, 0.12, 0.06)
-export const beepEnd = () => {
-  tone(660, 0, 0.08, 0.05)
-  tone(660, 0.12, 0.08, 0.05)
+/** 巻き戻しの「キュルキュル」（音の高さを上げながら、少しのあいだ） */
+export function rewind(sec = 1.4) {
+  const c = ac()
+  if (!c) return
+  const o = c.createOscillator()
+  o.type = 'sawtooth'
+  o.frequency.setValueAtTime(180, c.currentTime)
+  o.frequency.linearRampToValueAtTime(900, c.currentTime + sec)
+  const f = c.createBiquadFilter()
+  f.type = 'bandpass'
+  f.frequency.value = 1200
+  f.Q.value = 2
+  const g = c.createGain()
+  g.gain.setValueAtTime(0, c.currentTime)
+  g.gain.linearRampToValueAtTime(0.03, c.currentTime + 0.1)
+  g.gain.setValueAtTime(0.03, c.currentTime + sec - 0.1)
+  g.gain.linearRampToValueAtTime(0, c.currentTime + sec)
+  o.connect(f).connect(g).connect(c.destination)
+  o.start()
+  o.stop(c.currentTime + sec + 0.05)
 }
