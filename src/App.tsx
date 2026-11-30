@@ -218,7 +218,7 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
               <br />
               中のテープのラベルには、
               <br />
-              自分の字で「10年後」とだけ書いてある。
+              自分の字で「いつか」とだけ書いてある。
             </>
           ) : (
             <>
@@ -280,7 +280,7 @@ function WeatherIcon({ kind, busy }: { kind: string | null; busy: boolean }) {
   )
 }
 
-/** カセットのラベル（インデックスカード）。日付・時間帯・天気・自分のひとこと・10年後の自分の一行 */
+/** カセットのラベル（インデックスカード）。日付・時間帯・天気・自分のひとこと・未来の自分の一行 */
 function Label({ tape, weather, note }: { tape: Tape; weather?: string; note?: string }) {
   const d = labelDate(tape.at)
   const w = weather ?? tape.weather
@@ -297,7 +297,7 @@ function Label({ tape, weather, note }: { tape: Tape; weather?: string; note?: s
       <p className={`label-note${n ? '' : ' empty'}`}>{n || '　'}</p>
       {tape.line && (
         <p className="label-line">
-          <span className="label-line-from">10年後の自分の字で：</span>
+          <span className="label-line-from">未来の自分の字で：</span>
           {tape.line}
         </p>
       )}

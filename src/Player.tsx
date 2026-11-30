@@ -420,7 +420,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             <span className="reel" />
           </span>
         </div>
-        <p className="deck-label">10年後</p>
+        <p className="deck-label">いつか</p>
         <span className={`rec-lamp${mode === 'recording' ? ' on' : mode === 'waiting' ? ' blink' : ''}`} aria-hidden="true" />
       </div>
 

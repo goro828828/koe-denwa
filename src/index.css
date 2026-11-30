@@ -647,7 +647,7 @@ audio {
   transform: rotate(0.4deg);
   word-break: auto-phrase;
 }
-/* 10年後の自分の字は、鉛筆のうすい灰色 */
+/* 未来の自分の字は、鉛筆のうすい灰色 */
 .label-line {
   margin: 0;
   font-size: 14px;
@@ -873,7 +873,7 @@ audio {
 .credit a {
   color: inherit;
 }
-/* 自分のひとことが無い背には、10年後の自分の一行（鉛筆の字） */
+/* 自分のひとことが無い背には、未来の自分の一行（鉛筆の字） */
 .spine-note.future {
   font-family: var(--font);
   font-size: 12px;

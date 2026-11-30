@@ -35,7 +35,7 @@ export interface Tape {
   weather?: string
   /** ラベル：自分で書いた、ひとこと（20字まで・書かなくてもいい） */
   note?: string
-  /** ラベル：10年後の自分が書いた一行 */
+  /** ラベル：未来の自分が書いた一行 */
   line?: string
   /** その日に重なった出来事（久しぶり・真夜中） */
   event?: TapeEvent
