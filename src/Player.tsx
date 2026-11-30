@@ -24,8 +24,8 @@ type ListenResult = Voice | null | 'nomic'
 type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
 
 type Side = 'left' | 'right'
-/** 長押しで、ボタンの色が一周して満ちるまでの時間 */
-const HOLD_MS = 700
+/** 色が一周して満ちるまでの時間（早送りは固定になる・巻き戻しは効きはじめる） */
+const HOLD_MS = 1000
 
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
@@ -278,35 +278,75 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
       press('rewind')
     } else if (mode === 'playing' || mode === 'rewinding') rewindReq.current = true
   }
+  // ---- 早送り（▶▶ ボタン、または画面の右を押す） ----
+  // 押した瞬間から早送り。そのまま 1 秒押していると、色が一周して「早送り固定」になる（離しても続く）。
+  // 固定中にもう一度押すと、解除。
+  const [ffLock, setFfLock] = useState(false)
+  const ffLockRef = useRef(false)
+  const ffTimer = useRef<number | undefined>(undefined)
+  const ffUnlocking = useRef(false)
+  const stopFast = () => {
+    window.clearTimeout(ffTimer.current)
+    ffLockRef.current = false
+    setFfLock(false)
+    fast.current = false
+    setFastOn(false)
+    setCharge((c) => (c === 'right' ? null : c))
+  }
   const ffDown = () => {
-    if (mode !== 'playing') return
+    if (ffLockRef.current) {
+      // 固定を解除する押し方（離したときには何もしない）
+      ffUnlocking.current = true
+      clunk()
+      stopFast()
+      return
+    }
+    if (modeRef.current !== 'playing') return
     fast.current = true
     setFastOn(true)
+    setCharge('right')
+    window.clearTimeout(ffTimer.current)
+    ffTimer.current = window.setTimeout(() => {
+      setCharge(null)
+      if (modeRef.current !== 'playing' || !fast.current) return
+      ffLockRef.current = true
+      setFfLock(true)
+      clunk()
+    }, HOLD_MS)
   }
   const ffUp = () => {
+    if (ffUnlocking.current) {
+      ffUnlocking.current = false
+      return
+    }
+    window.clearTimeout(ffTimer.current)
+    setCharge((c) => (c === 'right' ? null : c))
+    if (ffLockRef.current) return
     fast.current = false
     setFastOn(false)
   }
+  // テープが止まったら（録音待ち・巻き戻しを待つ・前のテープ・終わり）、早送りの固定も解く
+  useEffect(() => {
+    if (mode === 'waiting' || mode === 'cue' || mode === 'past' || mode === 'ended' || mode === 'recording') stopFast()
+  }, [mode])
 
-  // ---- 画面の左右の長押し（左＝巻き戻し・右＝早送り） ----
-  const canHold = (side: Side, m: Mode) => (side === 'right' ? m === 'playing' : m === 'playing' || m === 'rewinding' || m === 'waiting')
+  // ---- 画面の左右：右は早送り（上と同じ）、左は長押しで巻き戻し ----
+  const canRewindHold = (m: Mode) => m === 'playing' || m === 'rewinding' || m === 'waiting'
   const holdDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const r = e.currentTarget.getBoundingClientRect()
     const side: Side = e.clientX < r.left + r.width / 2 ? 'left' : 'right'
-    if (!canHold(side, mode)) return
-    setCharge(side)
+    if (side === 'right') return ffDown()
+    if (!canRewindHold(mode)) return
+    setCharge('left')
     window.clearTimeout(holdTimer.current)
     holdTimer.current = window.setTimeout(() => {
       setCharge(null)
       const m = modeRef.current
-      if (!canHold(side, m)) return
-      setHold(side)
+      if (!canRewindHold(m)) return
+      setHold('left')
       clunk()
-      if (side === 'right') {
-        fast.current = true
-        setFastOn(true)
-      } else if (m === 'waiting') press('rewind')
+      if (m === 'waiting') press('rewind')
       else {
         holdRewind.current = true
         rewindReq.current = true
@@ -315,7 +355,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   }
   const holdUp = () => {
     window.clearTimeout(holdTimer.current)
-    setCharge(null)
+    setCharge((c) => (c === 'left' ? null : c))
     setHold(null)
     holdRewind.current = false
     ffUp()
@@ -334,11 +374,13 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           : mode === 'past'
             ? pastHint
             : mode === 'playing'
-              ? fastOn
-                ? '早送り中…'
-                : charge
-                  ? 'そのまま押していて……'
-                  : '画面の左を長押しで巻き戻し、右で早送り'
+              ? ffLock
+                ? '早送り固定中……もう一度押すと、解除'
+                : fastOn
+                  ? '早送り中……そのまま押していると、固定'
+                  : charge === 'left'
+                    ? 'そのまま押していて……'
+                    : '画面の左を長押しで巻き戻し、右を押すと早送り'
               : ''
 
   return (
@@ -372,7 +414,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         <span className={`edge left${charge === 'left' || hold === 'left' ? ' show' : ''}`} aria-hidden="true">
           ◀◀
         </span>
-        <span className={`edge right${charge === 'right' || hold === 'right' ? ' show' : ''}`} aria-hidden="true">
+        <span className={`edge right${fastOn ? ' show' : ''}`} aria-hidden="true">
           ▶▶
         </span>
         <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
@@ -404,13 +446,13 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           </button>
           <button
             type="button"
-            className={`key${fastOn ? ' down' : ''}${charge === 'right' ? ' charge' : ''}${hold === 'right' ? ' held' : ''}`}
+            className={`key${fastOn ? ' down' : ''}${charge === 'right' ? ' charge' : ''}${ffLock ? ' held' : ''}`}
             onPointerDown={ffDown}
             onPointerUp={ffUp}
             onPointerLeave={ffUp}
             onPointerCancel={ffUp}
             onContextMenu={(e) => e.preventDefault()}
-            disabled={mode !== 'playing'}
+            disabled={mode !== 'playing' && !ffLock}
           >
 <svg className="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <circle cx="50" cy="50" r="36" pathLength="100" transform="rotate(-90 50 50)" />
