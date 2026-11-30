@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildTape, type TapeCtx } from './story'
 import { fmtDate, loadVoice, returnClip, type ClipKind, type Tape } from './lib/store'
 import { canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
@@ -20,6 +20,9 @@ type ListenResult = Voice | null | 'nomic'
  * playing：再生中（未来の自分の声）／waiting：止まって録音を待つ／recording：録音中
  * cue：巻き戻しを待つ／rewinding：巻き戻し中／past：前のテープを再生中／ended：テープの終わり
  */
+/** 字幕の一行。role：gone（上へ消える）／prev（ひとつ前）／now（今）／after・after2（巻き戻したときの、この先の言葉） */
+type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
+
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
 /** 1行を読む間（文字数に合わせる）。早送りのあいだは5倍速 */
@@ -27,7 +30,7 @@ const readMs = (t: string) => 900 + [...t].length * 75
 const NO_MIC = ['……録音が、うまくできないみたい。', '今日は、聞いてくれるだけでいいよ。']
 
 export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void }) {
-  const [lines, setLines] = useState<{ id: number; text: string }[]>([])
+  const [lines, setLines] = useState<Line[]>([])
   const [mode, setMode] = useState<Mode>('playing')
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
@@ -61,7 +64,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   useEffect(() => {
     if (started.current) return
     started.current = true
-    let n = 0
+    let n = 100000
     // 待つ。早送り中は5倍速。◀◀ が押されたら、途中でやめて true を返す
     const wait = (ms: number, rewindable = false) =>
       new Promise<boolean>((resolve) => {
@@ -81,18 +84,34 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     const seg: string[] = []
     let segStart = 0
     let pos = 0
+    // いちばん先まで流れた位置（巻き戻したあと、この先の言葉をぼんやり残すため）
+    let maxPos = 0
     // 字幕は、今の一行と、ひとつ前の一行だけ
+    // 同じ言葉は同じ id のまま（字幕が入れ替わらずに、上へ流れていくように）
     const show = () => {
-      const prev = pos - 1 >= segStart ? seg[pos - 1] : undefined
-      setLines(prev ? [{ id: n++, text: prev }, { id: n++, text: seg[pos] }] : [{ id: n++, text: seg[pos] }])
+      maxPos = Math.max(maxPos, pos)
+      const out: Line[] = []
+      for (let i = Math.max(segStart, pos - 2); i <= pos; i++) out.push({ id: i, text: seg[i], role: i === pos ? 'now' : i === pos - 1 ? 'prev' : 'gone' })
+      // 巻き戻したときは、もう聞いたこの先の言葉を、下にぼんやり残す
+      for (let i = pos + 1; i <= Math.min(maxPos, pos + 2); i++) out.push({ id: i, text: seg[i], role: i === pos + 1 ? 'after' : 'after2' })
+      setLines(out)
     }
+    // 巻き戻し：字幕がそのまま下へ流れて、ひとつ前の言葉に戻る。巻き戻し中にもう一度押すと、さらに戻る
     const windBack = async (to: number) => {
       rewindReq.current = false
       setMode('rewinding')
       clunk()
-      rewind(0.6)
-      await wait(700)
-      pos = Math.max(segStart, to)
+      for (;;) {
+        pos = Math.max(segStart, to)
+        show()
+        rewind(0.8)
+        await wait(850)
+        if (!rewindReq.current || pos <= segStart) break
+        rewindReq.current = false
+        to = pos - 1
+      }
+      rewindReq.current = false
+      await wait(250)
       clunk()
       setMode('playing')
     }
@@ -242,7 +261,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     if (mode === 'cue' || mode === 'waiting') {
       clunk()
       press('rewind')
-    } else if (mode === 'playing') rewindReq.current = true
+    } else if (mode === 'playing' || mode === 'rewinding') rewindReq.current = true
   }
   const ffDown = () => {
     if (mode !== 'playing') return
@@ -269,7 +288,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             : mode === 'playing'
               ? fastOn
                 ? '早送り中…'
-                : '◀◀ ひとつ前の言葉にもどる　▶▶ 押しているあいだ早送り'
+                : '◀◀ ひとつ前へ　▶▶ 押しているあいだ早送り'
               : ''
 
   return (
@@ -300,12 +319,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         onPointerCancel={ffUp}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {lines.map((l, i) => (
-          <p key={l.id} className={`sub${i === lines.length - 1 ? ' now' : ' prev'}`}>
-            {l.text}
-          </p>
-        ))}
-        {mode === 'ended' && <p className="sub now">……カチッ。テープが、終わった。</p>}
+        <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
       </div>
 
       <p className="key-hint" aria-live="polite">
@@ -321,7 +335,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
-          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting'}>
+          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
@@ -353,5 +367,65 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * 字幕：今の一行は大きく、ひとつ前は小さく薄く、さらに前の一行は上へ流れて消える。
+ * 行が入れ替わるたびに、それぞれの行の前の位置から新しい位置まで、なめらかに動かす（FLIP）。
+ * 巻き戻すと、同じ動きが逆向きになり、もう聞いたこの先の言葉は、下にぼんやり残る（遡っていることが分かるように）。
+ */
+function Subtitles({ lines }: { lines: Line[] }) {
+  const els = useRef(new Map<number, HTMLElement>())
+  const tops = useRef(new Map<number, number>())
+  useLayoutEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const next = new Map<number, number>()
+    els.current.forEach((el, id) => {
+      const top = el.offsetTop
+      next.set(id, top)
+      const before = tops.current.get(id)
+      if (reduce) return
+      // 新しく出てきた行は、少し下から浮かんでくる
+      if (before === undefined) {
+        const t = el.firstElementChild as HTMLElement | null
+        if (!t) return
+        t.style.transition = 'none'
+        t.style.opacity = '0'
+        t.style.transform = 'translateY(14px)'
+        void t.offsetHeight
+        t.style.transition = ''
+        t.style.opacity = ''
+        t.style.transform = ''
+        return
+      }
+      if (before === top) return
+      el.style.transition = 'none'
+      el.style.transform = `translateY(${before - top}px)`
+      void el.offsetHeight
+      el.style.transition = ''
+      el.style.transform = ''
+    })
+    tops.current = next
+  }, [lines])
+  return (
+    <>
+      {lines.map((l, i) => {
+        const role = l.role ?? (i === lines.length - 1 ? 'now' : i === lines.length - 2 ? 'prev' : 'gone')
+        return (
+          <p
+            key={l.id}
+            ref={(el) => {
+              if (el) els.current.set(l.id, el)
+              else els.current.delete(l.id)
+            }}
+            className={`sub ${role}`}
+            aria-hidden={role !== 'now' || undefined}
+          >
+            <span className="sub-text">{l.text}</span>
+          </p>
+        )
+      })}
+    </>
   )
 }

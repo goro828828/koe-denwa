@@ -272,6 +272,7 @@ select {
 }
 /* 未来の自分の声（字幕：今の一行と、ひとつ前の一行だけ） */
 .subs {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -286,16 +287,43 @@ select {
   word-break: auto-phrase;
   line-height: 1.9;
   letter-spacing: 0.05em;
-  animation: fade 0.8s ease both;
-}
-.sub.now {
   font-size: 19px;
   color: var(--on);
+  /* 位置が変わるときは、ゆっくり上へ流れる */
+  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
-.sub.prev {
-  font-size: 15px;
-  color: var(--on-sub);
+.sub-text {
+  display: inline-block;
+  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.9s ease, color 0.9s ease, filter 0.9s ease;
+  transform-origin: 50% 50%;
+}
+/* ひとつ前の一行は、小さく、薄く */
+.sub.prev .sub-text {
+  transform: scale(0.8);
   opacity: 0.4;
+  color: var(--on-sub);
+}
+/* 巻き戻したとき：もう聞いたこの先の言葉は、下にぼんやり残る */
+.sub.after .sub-text {
+  transform: scale(0.84);
+  opacity: 0.22;
+  filter: blur(1.2px);
+  color: var(--on-sub);
+}
+.sub.after2 .sub-text {
+  transform: scale(0.72);
+  opacity: 0.1;
+  filter: blur(2.2px);
+  color: var(--on-sub);
+}
+/* さらに前の一行は、上へ流れて消える（次の一行が来たら、取りのぞく） */
+.sub.gone {
+  pointer-events: none;
+}
+.sub.gone .sub-text {
+  transform: translateY(-24px) scale(0.7);
+  opacity: 0;
+  color: var(--on-sub);
 }
 .key-hint {
   margin: 0;
