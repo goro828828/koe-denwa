@@ -24,8 +24,8 @@ type ListenResult = Voice | null | 'nomic'
 type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
 
 type Side = 'left' | 'right'
-/** 長押しで、ボタンのまわりの線が一周するまでの時間 */
-const HOLD_MS = 700
+/** 長押しで、ボタンの色が一周して満ちるまでの時間 */
+const HOLD_MS = 3000
 
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
@@ -46,7 +46,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const rewindReq = useRef(false)
   // 画面の左を長押ししているあいだは、巻き戻し続ける
   const holdRewind = useRef(false)
-  // 画面の左右の長押し：charge＝ボタンのまわりを線が一周しているところ／hold＝一周して、効いているところ
+  // 画面の左右の長押し：charge＝ボタンの中心から、時計の針のように色が広がっているところ／hold＝一周して、効いているところ
   const [charge, setCharge] = useState<Side | null>(null)
   const [hold, setHold] = useState<Side | null>(null)
   const holdTimer = useRef<number | undefined>(undefined)
@@ -391,9 +391,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
-          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}${charge === 'left' ? ' charge' : ''}${hold === 'left' ? ' down' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
-<svg className="ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <rect x="1" y="1" width="98" height="98" rx="8" pathLength="100" />
+          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}${charge === 'left' ? ' charge' : ''}${hold === 'left' ? ' down held' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
+<svg className="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="50" cy="50" r="36" pathLength="100" transform="rotate(-90 50 50)" />
             </svg>
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
@@ -404,7 +404,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           </button>
           <button
             type="button"
-            className={`key${fastOn ? ' down' : ''}${charge === 'right' ? ' charge' : ''}`}
+            className={`key${fastOn ? ' down' : ''}${charge === 'right' ? ' charge' : ''}${hold === 'right' ? ' held' : ''}`}
             onPointerDown={ffDown}
             onPointerUp={ffUp}
             onPointerLeave={ffUp}
@@ -412,8 +412,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             onContextMenu={(e) => e.preventDefault()}
             disabled={mode !== 'playing'}
           >
-<svg className="ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <rect x="1" y="1" width="98" height="98" rx="8" pathLength="100" />
+<svg className="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <circle cx="50" cy="50" r="36" pathLength="100" transform="rotate(-90 50 50)" />
             </svg>
             <span className="key-icon">▶▶</span>
             <span className="key-label">早送り</span>

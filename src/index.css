@@ -757,33 +757,41 @@ audio {
   white-space: nowrap;
 }
 
-/* ---------- 画面の左右の長押し：ボタンのまわりを線が一周すると、効きはじめる ---------- */
+/* ---------- 画面の左右の長押し：ボタンの中心から、時計の針のように色が広がり、満ちると効きはじめる ---------- */
 .key {
   position: relative;
+  overflow: hidden;
 }
-.ring {
+.key-icon,
+.key-label {
+  position: relative;
+}
+/* 中心から外へ届く太い線を、円周に沿って描いていくと、扇形に色が広がる */
+.sweep {
   position: absolute;
-  inset: -5px;
-  width: calc(100% + 10px);
-  height: calc(100% + 10px);
-  overflow: visible;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-.ring rect {
+.sweep circle {
   fill: none;
   stroke: var(--lamp);
-  stroke-width: 3;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  stroke-width: 72;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   opacity: 0;
 }
-.key.charge .ring rect {
-  opacity: 1;
-  animation: ring-run 0.7s linear forwards;
+.key.charge .sweep circle {
+  opacity: 0.75;
+  animation: sweep 3s linear forwards;
 }
-@keyframes ring-run {
+/* 満ちたあとは、指を離すまで、色がついたまま */
+.key.held .sweep circle {
+  opacity: 0.75;
+  stroke-dashoffset: 0;
+}
+@keyframes sweep {
   to {
     stroke-dashoffset: 0;
   }
