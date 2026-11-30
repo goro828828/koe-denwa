@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Player, type TakenClip } from './Player'
-import { SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, fmtDate, loadTapes, loadVoice, newId, pickReturn, saveTapes, saveVoice, TEST, type Clip, type Tape } from './lib/store'
+import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
+import { clearAll, eventFor, fmtDate, labelDate, loadTapes, loadVoice, newId, pickReturn, saveTapes, saveVoice, TEST, type Clip, type Tape } from './lib/store'
+import { WEATHERS, weatherHere } from './lib/weather'
 
 type Screen = { name: 'home' } | { name: 'play'; ctx: TapeCtx } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
 
@@ -11,9 +12,17 @@ export function App() {
 
   const startTape = () => {
     const index = tapes.length + 1
+    const now = new Date()
     setScreen({
       name: 'play',
-      ctx: { index, now: new Date(), sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length], returning: pickReturn(tapes) },
+      ctx: {
+        index,
+        now,
+        sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length],
+        returning: pickReturn(tapes, now),
+        event: eventFor(tapes, now),
+        lastAt: tapes[tapes.length - 1]?.at,
+      },
     })
   }
 
@@ -27,7 +36,15 @@ export function App() {
         if (await saveVoice(id, c.blob)) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec })
       }
       const now = new Date().toISOString()
-      const tape: Tape = { id: newId(), at: now, index: ctx.index, sense: ctx.sense, clips }
+      const tape: Tape = {
+        id: newId(),
+        at: now,
+        index: ctx.index,
+        sense: ctx.sense,
+        clips,
+        event: ctx.event,
+        line: labelLine(ctx, clips.map((c) => c.kind)),
+      }
       const next = [...tapes.map((t) => (t.id === ctx.returning?.id ? { ...t, returnedAt: now } : t)), tape]
       setTapes(next)
       saveTapes(next)
@@ -41,7 +58,17 @@ export function App() {
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
       {screen.name === 'home' && <Home count={tapes.length} onPlay={startTape} onTapes={() => setScreen({ name: 'tapes' })} />}
       {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} />}
-      {screen.name === 'done' && <Done tape={screen.tape} onHome={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'done' && (
+        <Done
+          tape={screen.tape}
+          onSave={(label) => {
+            const next = tapes.map((t) => (t.id === screen.tape.id ? { ...t, ...label } : t))
+            setTapes(next)
+            saveTapes(next)
+            setScreen({ name: 'home' })
+          }}
+        />
+      )}
       {screen.name === 'tapes' && (
         <Tapes
           tapes={tapes}
@@ -131,22 +158,37 @@ function Home({ count, onPlay, onTapes }: { count: number; onPlay: () => void; o
   )
 }
 
-/** テープ1本：その日に録った声を、問いごとに聞ける */
+/** カセットのラベル（インデックスカード）。日付・時間帯・天気・自分のひとこと・10年後の自分の一行 */
+function Label({ tape, weather, note }: { tape: Tape; weather?: string; note?: string }) {
+  const d = labelDate(tape.at)
+  const w = weather ?? tape.weather
+  const n = note ?? tape.note
+  return (
+    <div className="label">
+      <div className="label-top">
+        <span className="label-no">No.{tape.index}</span>
+        <span className="label-date">
+          {d.year}　{d.day}　{d.time}
+          {w ? `　${w}` : ''}
+        </span>
+      </div>
+      <p className={`label-note${n ? '' : ' empty'}`}>{n || '　'}</p>
+      {tape.line && (
+        <p className="label-line">
+          <span className="label-line-from">10年後の自分の字で：</span>
+          {tape.line}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** テープ1本：ラベルと、その日に録った声 */
 function TapeView({ tape }: { tape: Tape }) {
   return (
     <div className="tape">
-      <div className="tape-head">
-        <span className="cassette small" aria-hidden="true">
-          <span />
-          <span />
-        </span>
-        <div>
-          <p className="tape-date">{fmtDate(tape.at)}</p>
-          <p className="tape-sub">
-            {tape.index}本目のテープ{tape.returnedAt ? `　／ ${fmtDate(tape.returnedAt)} に巻き戻して聞いた` : ''}
-          </p>
-        </div>
-      </div>
+      <Label tape={tape} />
+      {tape.returnedAt && <p className="tape-sub">{fmtDate(tape.returnedAt)} に、巻き戻して聞いた</p>}
       {tape.clips.length === 0 ? (
         <p className="tape-empty">この日は、何も録音しなかった。……テープの音だけが、入っている。</p>
       ) : (
@@ -179,20 +221,58 @@ function ClipRow({ clip }: { clip: Clip }) {
   )
 }
 
-function Done({ tape, onHome }: { tape: Tape; onHome: () => void }) {
+/** テープを取り出して、ラベルを書く（天気とひとことは、書かなくてもいい） */
+function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string; note?: string }) => void }) {
+  const [weather, setWeather] = useState<string | undefined>()
+  const [note, setNote] = useState('')
+  const [finding, setFinding] = useState<'idle' | 'busy' | 'fail'>('idle')
   return (
     <section className="scene done">
-      <p className="done-lead">テープを取り出すと、ラベルに今日の日付が書いてあった。</p>
-      <TapeView tape={tape} />
-      <div className="home-actions">
-        <button type="button" className="btn primary" onClick={onHome}>
-          テープを束にしまう
-        </button>
+      <p className="done-lead">
+        テープを取り出すと、ラベルに、見覚えのある字で一行だけ書いてあった。
+        <br />
+        残りは、自分で書く。
+      </p>
+      <Label tape={tape} weather={weather} note={note.trim()} />
+      <div className="label-form">
+        <p className="field-title">今日の天気</p>
+        <div className="chips" role="group" aria-label="今日の天気">
+          {WEATHERS.map((w) => (
+            <button key={w} type="button" className={`chip${weather === w ? ' on' : ''}`} aria-pressed={weather === w} onClick={() => setWeather(weather === w ? undefined : w)}>
+              {w}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="text-btn light small"
+            disabled={finding === 'busy'}
+            onClick={async () => {
+              setFinding('busy')
+              const w = await weatherHere()
+              if (w) {
+                setWeather(w)
+                setFinding('idle')
+              } else setFinding('fail')
+            }}
+          >
+            {finding === 'busy' ? '調べています…' : '現在地の天気を書く'}
+          </button>
+        </div>
+        {finding === 'fail' && <p className="fine">天気が分かりませんでした。自分で選んでください。</p>}
+        <label className="field-title" htmlFor="note">
+          ラベルに、ひとこと（書かなくてもいい）
+        </label>
+        <input id="note" className="note-input" value={note} maxLength={20} onChange={(e) => setNote(e.target.value)} placeholder="例：バイト帰り、雨の音" autoComplete="off" />
+        <p className="fine right">{[...note].length}/20</p>
       </div>
+      <button type="button" className="btn primary" onClick={() => onSave({ weather, note: note.trim() || undefined })}>
+        ラベルを貼って、しまう
+      </button>
     </section>
   )
 }
 
+/** テープの束：カセットの背（日付とひとこと）が並ぶ棚 */
 function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onClear: () => void }) {
   const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
@@ -209,24 +289,25 @@ function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: s
         <TapeView key={current.id} tape={current} />
       ) : (
         <>
-          <ul className="stack">
-            {sorted.map((t, i) => (
-              <li key={t.id} style={{ ['--i' as string]: i % 4 }}>
-                <button type="button" className="stack-tape" onClick={() => setOpen(t.id)}>
-                  <span className="cassette small" aria-hidden="true">
-                    <span />
-                    <span />
-                  </span>
-                  <span className="stack-text">
-                    <span className="tape-date">{fmtDate(t.at)}</span>
-                    <span className="tape-sub">
-                      {t.clips.length > 0 ? `声 ${t.clips.length}つ・${Math.round(t.clips.reduce((s, c) => s + c.sec, 0))}秒` : '声なし'}
+          <ul className="shelf">
+            {sorted.map((t, i) => {
+              const d = labelDate(t.at)
+              return (
+                <li key={t.id} style={{ ['--i' as string]: i % 5 }}>
+                  <button type="button" className="spine" onClick={() => setOpen(t.id)}>
+                    <span className="spine-date">
+                      {d.day}
+                      {t.weather ? `　${t.weather}` : ''}
+                    </span>
+                    <span className="spine-note">{t.note || t.line || '　'}</span>
+                    <span className="spine-meta">
+                      {t.clips.length > 0 ? `声 ${t.clips.length}` : '声なし'}
                       {t.returnedAt ? '・巻き戻した' : ''}
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
           {tapes.length > 0 && (
             <button

@@ -15,7 +15,7 @@
  *
  * 台詞は人が書いたもの。生成AIも合成音声も使わない。
  */
-import type { ClipKind, Sense, Tape } from './lib/store'
+import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
 import { agoLabel } from './lib/store'
 
 export type Step =
@@ -30,6 +30,10 @@ export interface TapeCtx {
   now: Date
   sense: Sense
   returning?: Tape
+  /** 久しぶり（前のテープから30日以上）・真夜中（2〜4時台） */
+  event?: TapeEvent
+  /** ひとつ前のテープの日時（久しぶりのときに使う） */
+  lastAt?: string
 }
 
 export const SENSE_ORDER: Sense[] = ['hear', 'see', 'smell', 'air']
@@ -111,13 +115,23 @@ export function buildTape(c: TapeCtx): Step[] {
             '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。',
           ],
         }
-      : {
-          kind: 'say',
-          lines: ['……あ。また、回ってる。', `${c.index}本目のテープだね。`, `今日は、${when}`],
-        }
+      : c.event === 'longago' && c.lastAt
+        ? {
+            kind: 'say',
+            lines: ['……あ。回ってる。', `……久しぶりだね。${agoLabel(c.lastAt).replace('前', '')}ぶり、かな。`, '待ってたわけじゃないよ。……でも、うれしい。', `${c.index}本目のテープ。今日は、${when}`],
+          }
+        : c.event === 'midnight'
+          ? {
+              kind: 'say',
+              lines: ['……あ。こんな時間に、回してくれたんだ。', '……小さい声で、話そうか。', `${c.index}本目のテープ。今日は、${when}`],
+            }
+          : {
+              kind: 'say',
+              lines: ['……あ。また、回ってる。', `${c.index}本目のテープだね。`, `今日は、${when}`],
+            }
   const steps: Step[] = [
     opening,
-    { kind: 'say', lines: [timeTouch(h), '……ねえ。今日は、どんな一日だった？'] },
+    { kind: 'say', lines: [c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : timeTouch(h), '……ねえ。今日は、どんな一日だった？'] },
     {
       kind: 'listen',
       clip: 'day',
@@ -145,7 +159,29 @@ export function buildTape(c: TapeCtx): Step[] {
       ack: ['……うん。ちゃんと、録れた。', 'このテープ、大事にしてね。……いつか、また巻き戻すから。'],
       skipAck: ['……うん。今日は、聞いてくれただけで、十分。'],
     },
-    { kind: 'say', lines: ['……そろそろ、テープが終わる。', 'また、なんでもない日に、再生して。', '……じゃあね。'] },
+    { kind: 'say', lines: ['……そろそろ、テープが終わる。', 'このテープのラベルに、ひとこと書いておいたよ。……取り出したら、見てみて。'] },
+    {
+      kind: 'say',
+      lines: c.event === 'midnight' ? ['……もう遅いから、あったかくして、寝てね。', '……おやすみ。'] : ['また、なんでもない日に、再生して。', '……じゃあね。'],
+    },
   )
   return steps
+}
+
+/**
+ * ラベルに書いてある、10年後の自分の一行（書き言葉）。
+ * 声の中身は分からないので、その日の出来事・まわりの何を感じたか・声を残したかで選ぶ。
+ */
+const SENSE_LINE: Record<Sense, string> = {
+  hear: '今日の、そっちの音。それが、いつか懐かしい音になる。',
+  see: '今日見えた景色。それが、いつか懐かしい景色になる。',
+  smell: '今日の匂いを、覚えておいて。匂いは、いちばん長く残るから。',
+  air: '今日の空気の温度。それも、ちゃんと今日の一部だった。',
+}
+export function labelLine(c: TapeCtx, recorded: ClipKind[]): string {
+  if (c.event === 'midnight') return '眠れない夜も、ちゃんと一日の続きだった。'
+  if (c.event === 'longago') return '久しぶりの今日も、ちゃんと続いていた。'
+  if (recorded.length === 0) return 'なんでもない今日も、いつかの思い出になる。'
+  if (recorded.includes('sense')) return SENSE_LINE[c.sense]
+  return 'この声を、10年後の自分は、ちゃんと覚えている。'
 }

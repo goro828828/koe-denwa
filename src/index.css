@@ -563,3 +563,168 @@ audio {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ---------- カセットのラベル（インデックスカード） ---------- */
+.label {
+  background: #f7f0de;
+  color: var(--ink);
+  border-radius: 3px;
+  padding: 12px 14px 14px;
+  border-top: 6px solid #b0533a;
+  background-image: repeating-linear-gradient(transparent 0 31px, #9fb4cc66 31px 32px);
+  background-position: 0 44px;
+  box-shadow: 0 3px 0 #0000001a, 0 10px 18px #00000040;
+  transform: rotate(-0.5deg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.label-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 32px;
+}
+.label-no {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b0533a;
+  letter-spacing: 0.08em;
+}
+/* 自分で書いたところは、ボールペンの青 */
+.label-date,
+.label-note {
+  color: #2b3a67;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.label-date {
+  font-size: 15px;
+  transform: rotate(-0.6deg);
+}
+.label-note {
+  margin: 0;
+  min-height: 32px;
+  font-size: 18px;
+  line-height: 32px;
+  transform: rotate(0.4deg);
+  word-break: auto-phrase;
+}
+/* 10年後の自分の字は、鉛筆のうすい灰色 */
+.label-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 32px;
+  color: #5d574f;
+  word-break: auto-phrase;
+}
+.label-line-from {
+  font-size: 11px;
+  color: #8a8279;
+  margin-right: 4px;
+}
+.label-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.field-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--on-sub);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 3px;
+  border: 1px solid #f4ecdf55;
+  background: transparent;
+  color: var(--on);
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--paper);
+  color: #2b3a67;
+  border-color: var(--paper);
+  font-weight: 700;
+}
+.text-btn.small {
+  font-size: 13px;
+  padding: 6px;
+}
+.note-input {
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 3px;
+  border: 0;
+  background: var(--paper);
+  color: #2b3a67;
+  font-size: 17px;
+}
+.fine.right {
+  text-align: right;
+  margin: -4px 0 0;
+}
+.done {
+  justify-content: flex-start;
+  gap: 18px;
+  padding-top: 32px;
+}
+.has-badge .done {
+  padding-top: 56px;
+}
+
+/* ---------- テープの束：カセットの背が並ぶ棚 ---------- */
+.shelf {
+  list-style: none;
+  margin: 0;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #241f2b;
+  border-radius: 6px;
+  border-bottom: 8px solid #3a3142;
+}
+.shelf li {
+  transform: translateX(calc((var(--i) - 2) * 2px));
+}
+.spine {
+  width: 100%;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  text-align: left;
+  border: 0;
+  border-radius: 2px;
+  background: #f7f0de;
+  border-left: 6px solid #b0533a;
+  color: #2b3a67;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #00000040;
+}
+.spine-date {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.spine-note {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spine-meta {
+  font-size: 11px;
+  color: #7a7269;
+  white-space: nowrap;
+}

@@ -13,6 +13,7 @@ export const DB_NAME = TEST ? 'mirai-tape-test' : 'mirai-tape'
 export type Sense = 'see' | 'hear' | 'smell' | 'air'
 /** 1本のテープに録る声：今日のこと／まわり／最後のひとこと */
 export type ClipKind = 'day' | 'sense' | 'last'
+export type TapeEvent = 'longago' | 'midnight'
 
 export interface Clip {
   id: string
@@ -30,6 +31,14 @@ export interface Tape {
   index: number
   sense: Sense
   clips: Clip[]
+  /** ラベル：天気（自分で選ぶか、現在地の天気） */
+  weather?: string
+  /** ラベル：自分で書いた、ひとこと（20字まで・書かなくてもいい） */
+  note?: string
+  /** ラベル：10年後の自分が書いた一行 */
+  line?: string
+  /** その日に重なった出来事（久しぶり・真夜中） */
+  event?: TapeEvent
   /** このテープが、のちのテープで巻き戻された日時 */
   returnedAt?: string
 }
@@ -133,6 +142,24 @@ export function agoLabel(iso: string, now = new Date()): string {
 export const fmtDate = (iso: string) => {
   const d = new Date(iso)
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`
+}
+
+const WD = ['日', '月', '火', '水', '木', '金', '土']
+/** ラベルに書く日付と時間帯（例：11.30（月）夜） */
+export function labelDate(iso: string) {
+  const d = new Date(iso)
+  const h = d.getHours()
+  const t = h < 4 ? '真夜中' : h < 10 ? '朝' : h < 16 ? '昼' : h < 19 ? '夕方' : '夜'
+  return { year: String(d.getFullYear()), day: `${d.getMonth() + 1}.${d.getDate()}（${WD[d.getDay()]}）`, time: t }
+}
+
+/** その日に重なる出来事：前のテープから30日以上あいた／真夜中（2〜4時台） */
+export function eventFor(tapes: Tape[], now = new Date()): TapeEvent | undefined {
+  const h = now.getHours()
+  if (h >= 2 && h < 5) return 'midnight'
+  const last = tapes[tapes.length - 1]
+  if (last && (now.getTime() - new Date(last.at).getTime()) / 864e5 >= 30) return 'longago'
+  return undefined
 }
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
