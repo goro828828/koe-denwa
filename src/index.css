@@ -756,3 +756,56 @@ audio {
   color: #7a7269;
   white-space: nowrap;
 }
+
+/* ---------- 画面の左右の長押し：ボタンのまわりを線が一周すると、効きはじめる ---------- */
+.key {
+  position: relative;
+}
+.ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  overflow: visible;
+  pointer-events: none;
+}
+.ring rect {
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+}
+.key.charge .ring rect {
+  opacity: 1;
+  animation: ring-run 0.7s linear forwards;
+}
+@keyframes ring-run {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* 押している側の端に、うすい矢印 */
+.edge {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 22px;
+  letter-spacing: -0.15em;
+  color: var(--lamp);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.edge.left {
+  left: 2px;
+}
+.edge.right {
+  right: 6px;
+}
+.edge.show {
+  opacity: 0.35;
+}

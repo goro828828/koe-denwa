@@ -23,6 +23,10 @@ type ListenResult = Voice | null | 'nomic'
 /** 字幕の一行。role：gone（上へ消える）／prev（ひとつ前）／now（今）／after・after2（巻き戻したときの、この先の言葉） */
 type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
 
+type Side = 'left' | 'right'
+/** 長押しで、ボタンのまわりの線が一周するまでの時間 */
+const HOLD_MS = 700
+
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
 /** 1行を読む間（文字数に合わせる）。早送りのあいだは5倍速 */
@@ -40,12 +44,23 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const fast = useRef(false)
   // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
   const rewindReq = useRef(false)
+  // 画面の左を長押ししているあいだは、巻き戻し続ける
+  const holdRewind = useRef(false)
+  // 画面の左右の長押し：charge＝ボタンのまわりを線が一周しているところ／hold＝一周して、効いているところ
+  const [charge, setCharge] = useState<Side | null>(null)
+  const [hold, setHold] = useState<Side | null>(null)
+  const holdTimer = useRef<number | undefined>(undefined)
+  const modeRef = useRef<Mode>('playing')
   const started = useRef(false)
   const clipsRef = useRef<TakenClip[]>([])
   // ボタンが押されるのを待つ（録音・答えずに進める・巻き戻す）
   const waiter = useRef<((v: ListenResult | 'rewind') => void) | null>(null)
   const rec = useRef<Recording | null>(null)
   const pastAudio = useRef<HTMLAudioElement | null>(null)
+
+  useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
 
   // テープカウンター（回っているあいだだけ進む。早送り中は速く）
   useEffect(() => {
@@ -106,7 +121,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         show()
         rewind(0.8)
         await wait(850)
-        if (!rewindReq.current || pos <= segStart) break
+        if (!(rewindReq.current || holdRewind.current) || pos <= segStart) break
         rewindReq.current = false
         to = pos - 1
       }
@@ -273,6 +288,39 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     setFastOn(false)
   }
 
+  // ---- 画面の左右の長押し（左＝巻き戻し・右＝早送り） ----
+  const canHold = (side: Side, m: Mode) => (side === 'right' ? m === 'playing' : m === 'playing' || m === 'rewinding' || m === 'waiting')
+  const holdDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const side: Side = e.clientX < r.left + r.width / 2 ? 'left' : 'right'
+    if (!canHold(side, mode)) return
+    setCharge(side)
+    window.clearTimeout(holdTimer.current)
+    holdTimer.current = window.setTimeout(() => {
+      setCharge(null)
+      const m = modeRef.current
+      if (!canHold(side, m)) return
+      setHold(side)
+      clunk()
+      if (side === 'right') {
+        fast.current = true
+        setFastOn(true)
+      } else if (m === 'waiting') press('rewind')
+      else {
+        holdRewind.current = true
+        rewindReq.current = true
+      }
+    }, HOLD_MS)
+  }
+  const holdUp = () => {
+    window.clearTimeout(holdTimer.current)
+    setCharge(null)
+    setHold(null)
+    holdRewind.current = false
+    ffUp()
+  }
+
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const hint =
     mode === 'waiting'
@@ -288,7 +336,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             : mode === 'playing'
               ? fastOn
                 ? '早送り中…'
-                : '◀◀ ひとつ前へ　▶▶ 押しているあいだ早送り'
+                : charge
+                  ? 'そのまま押していて……'
+                  : '画面の左を長押しで巻き戻し、右で早送り'
               : ''
 
   return (
@@ -313,12 +363,18 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
       <div
         className="subs"
         aria-live="polite"
-        onPointerDown={ffDown}
-        onPointerUp={ffUp}
-        onPointerLeave={ffUp}
-        onPointerCancel={ffUp}
+        onPointerDown={holdDown}
+        onPointerUp={holdUp}
+        onPointerLeave={holdUp}
+        onPointerCancel={holdUp}
         onContextMenu={(e) => e.preventDefault()}
       >
+        <span className={`edge left${charge === 'left' || hold === 'left' ? ' show' : ''}`} aria-hidden="true">
+          ◀◀
+        </span>
+        <span className={`edge right${charge === 'right' || hold === 'right' ? ' show' : ''}`} aria-hidden="true">
+          ▶▶
+        </span>
         <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
       </div>
 
@@ -335,7 +391,10 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
-          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
+          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}${charge === 'left' ? ' charge' : ''}${hold === 'left' ? ' down' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
+<svg className="ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="1" y="1" width="98" height="98" rx="8" pathLength="100" />
+            </svg>
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
@@ -345,7 +404,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           </button>
           <button
             type="button"
-            className={`key${fastOn ? ' down' : ''}`}
+            className={`key${fastOn ? ' down' : ''}${charge === 'right' ? ' charge' : ''}`}
             onPointerDown={ffDown}
             onPointerUp={ffUp}
             onPointerLeave={ffUp}
@@ -353,6 +412,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             onContextMenu={(e) => e.preventDefault()}
             disabled={mode !== 'playing'}
           >
+<svg className="ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="1" y="1" width="98" height="98" rx="8" pathLength="100" />
+            </svg>
             <span className="key-icon">▶▶</span>
             <span className="key-label">早送り</span>
           </button>
