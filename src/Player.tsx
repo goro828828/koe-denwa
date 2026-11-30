@@ -25,7 +25,7 @@ type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after'
 
 type Side = 'left' | 'right'
 /** 長押しで、ボタンの色が一周して満ちるまでの時間 */
-const HOLD_MS = 1000
+const HOLD_MS = 700
 
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 

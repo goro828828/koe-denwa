@@ -784,7 +784,7 @@ audio {
 }
 .key.charge .sweep circle {
   opacity: 0.75;
-  animation: sweep 1s linear forwards;
+  animation: sweep 0.7s linear forwards;
 }
 /* 満ちたあとは、指を離すまで、色がついたまま */
 .key.held .sweep circle {
