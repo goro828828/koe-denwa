@@ -31,7 +31,7 @@ export interface Tape {
   index: number
   sense: Sense
   clips: Clip[]
-  /** ラベル：天気（自分で選ぶか、現在地の天気） */
+  /** ラベル：天気（現在地の天気。自分で選びなおせる） */
   weather?: string
   /** ラベル：自分で書いた、ひとこと（20字まで・書かなくてもいい） */
   note?: string
@@ -69,6 +69,12 @@ if (TEST && !sessionStorage.getItem(NS + 'cleared')) {
 }
 
 export const loadTapes = () => read<Tape[]>('tapes', [])
+/** はじめの話とボタンの解説を見たか */
+export const loadSeenIntro = () => read<boolean>('seen-intro', false)
+export const saveSeenIntro = () => write('seen-intro', true)
+/** 天気をテープとラベルに入れるか（位置そのものは保存しない） */
+export const loadWeatherOn = () => read<boolean>('weather-on', false)
+export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)
 
 // ---------- 声（IndexedDB） ----------

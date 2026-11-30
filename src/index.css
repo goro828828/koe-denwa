@@ -879,3 +879,161 @@ audio {
   font-size: 12px;
   color: #6b645c;
 }
+
+/* ---------- ホーム右上：天気・はじめの話 ---------- */
+.corner {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+  display: flex;
+  gap: 10px;
+  z-index: 2;
+}
+.has-badge .corner {
+  top: 40px;
+}
+.corner-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #f4ecdf33;
+  background: #2b2735;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.corner-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--on-sub);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.corner-btn svg.off {
+  stroke-dasharray: 3 2.5;
+}
+.corner-btn.on {
+  border-color: var(--lamp);
+}
+.corner-btn.on svg {
+  stroke: var(--lamp);
+}
+.corner-btn .spin {
+  transform-origin: 12px 12px;
+  animation: spin 1.2s linear infinite;
+}
+.corner-note {
+  position: absolute;
+  top: calc(66px + env(safe-area-inset-top));
+  right: 14px;
+  max-width: 220px;
+  margin: 0;
+  font-size: 12px;
+  color: #f0b4a4;
+  text-align: right;
+  z-index: 2;
+}
+.has-badge .corner-note {
+  top: 92px;
+}
+
+/* ---------- はじめの話 ---------- */
+.intro {
+  position: relative;
+  cursor: pointer;
+  justify-content: space-between;
+  background: #0b0a10;
+}
+.intro .skip {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+}
+.has-badge .intro .skip {
+  top: 40px;
+}
+.intro-lines {
+  margin-top: 16vh;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  font-size: 17px;
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+}
+.intro-line {
+  margin: 0;
+  animation: fade 1.4s ease-out both;
+}
+.intro-line:last-child:nth-child(4) {
+  color: var(--lamp);
+}
+.intro-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  min-height: 60px;
+  justify-content: flex-end;
+}
+
+/* ---------- ボタンの解説（はじめて開いたときだけ） ---------- */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.tour-hole {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px #07060cd9;
+  outline: 2px solid var(--lamp);
+  transition: all 0.4s cubic-bezier(0.22, 0.8, 0.3, 1);
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  max-width: 488px;
+  margin: 0 auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 14px 16px 10px;
+  box-shadow: 0 10px 24px #00000066;
+  transform: rotate(-0.4deg);
+  animation: fade 0.4s ease both;
+}
+.tour-count {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ink-sub);
+}
+.tour-title {
+  margin: 2px 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.tour-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.tour-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+.tour-row .note-btn {
+  min-height: 44px;
+  padding: 8px 22px;
+  transform: none;
+}
+.tour-row .note-btn.main {
+  background: var(--accent);
+  color: #fff;
+}

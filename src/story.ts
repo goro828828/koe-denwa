@@ -34,6 +34,16 @@ export interface TapeCtx {
   event?: TapeEvent
   /** ひとつ前のテープの日時（久しぶりのときに使う） */
   lastAt?: string
+  /** 窓の外の天気（天気のボタンで許可したときだけ。晴れ・くもり・雨・雪） */
+  weather?: string
+}
+
+/** 録音のはずなのに、なぜか今の天気を言い当てる */
+const WEATHER_LINE: Record<string, string> = {
+  晴れ: '……そっちは、晴れてるんだね。窓のほう、明るいでしょ。',
+  くもり: '……そっちは、くもってるんだね。静かな空の日だ。',
+  雨: '……そっちは、雨なんだね。音で、分かるよ。',
+  雪: '……雪、降ってるんだね。そっちは、寒いでしょ。',
 }
 
 export const SENSE_ORDER: Sense[] = ['hear', 'see', 'smell', 'air']
@@ -131,6 +141,7 @@ export function buildTape(c: TapeCtx): Step[] {
             }
   const steps: Step[] = [
     opening,
+    ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
     { kind: 'say', lines: [c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : timeTouch(h), '……ねえ。今日は、どんな一日だった？'] },
     {
       kind: 'listen',
