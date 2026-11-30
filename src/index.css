@@ -206,6 +206,7 @@ select {
   transform: rotate(-0.6deg);
 }
 .window {
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -816,4 +817,38 @@ audio {
 }
 .edge.show {
   opacity: 0.35;
+}
+
+/* ---------- テープの残り：リールに巻かれたテープの量 ---------- */
+.reel-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+.pack {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, #5a4433 0 60%, #4b3a2c 61% 100%);
+  box-shadow: inset 0 0 0 1px #00000055;
+  transition: width 0.9s ease, height 0.9s ease, margin 0.9s ease;
+}
+.reel {
+  position: relative;
+}
+/* 終わり際：テープが、透明なリーダーに変わる */
+.tape-bridge {
+  position: relative;
+  z-index: 1;
+  transition: background-color 1.2s ease, box-shadow 1.2s ease;
+}
+.deck.leader .tape-bridge {
+  background: #ffffff22;
+  box-shadow: inset 0 0 0 1px #ffffff40;
 }

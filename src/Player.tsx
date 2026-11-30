@@ -40,6 +40,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const [fastOn, setFastOn] = useState(false)
   const [counter, setCounter] = useState(0)
   const [left, setLeft] = useState(MAX_SEC)
+  // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
+  const [tapeDone, setTapeDone] = useState(0)
+  const [tapeTotal] = useState(() => buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : 3), 0))
   const [pastHint, setPastHint] = useState('')
   const fast = useRef(false)
   // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
@@ -101,6 +104,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     let pos = 0
     // いちばん先まで流れた位置（巻き戻したあと、この先の言葉をぼんやり残すため）
     let maxPos = 0
+    // 録音・前のテープを聞いた分
+    let extra = 0
     // 字幕は、今の一行と、ひとつ前の一行だけ
     // 同じ言葉は同じ id のまま（字幕が入れ替わらずに、上へ流れていくように）
     const show = () => {
@@ -110,6 +115,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
       // 巻き戻したときは、もう聞いたこの先の言葉を、下にぼんやり残す
       for (let i = pos + 1; i <= Math.min(maxPos, pos + 2); i++) out.push({ id: i, text: seg[i], role: i === pos + 1 ? 'after' : 'after2' })
       setLines(out)
+      setTapeDone(pos + extra)
     }
     // 巻き戻し：字幕がそのまま下へ流れて、ひとつ前の言葉に戻る。巻き戻し中にもう一度押すと、さらに戻る
     const windBack = async (to: number) => {
@@ -146,7 +152,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     }
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
-      let micOk = canRecord()
+      const tapeTotalRef = buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : 3), 0)
+    let micOk = canRecord()
       let toldNoMic = false
       startHiss()
       await wait(1200)
@@ -182,6 +189,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             await say(NO_MIC)
             continue
           }
+          extra += 3
+          setTapeDone(pos + extra)
           if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r })
           await wait(700)
           await say(r ? step.ack : step.skipAck)
@@ -198,6 +207,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           await playPast(step.tape)
           segStart = seg.length
           pos = seg.length
+          extra += 3
+          setTapeDone(pos + extra)
           clunk()
           setMode('playing')
           setHiss(true)
@@ -208,6 +219,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
       stopHiss()
       clunk()
       setLines([])
+      setTapeDone(tapeTotalRef)
       setMode('ended')
     })()
 
@@ -361,6 +373,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     ffUp()
   }
 
+  // 録音しているあいだも、テープは少しずつ進む
+  const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((MAX_SEC - left) / MAX_SEC) * 3 : 0)) / Math.max(1, tapeTotal))
+
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const hint =
     mode === 'waiting'
@@ -392,11 +407,18 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </span>
       </header>
 
-      <div className={`deck${running ? ' running' : ''}${mode === 'rewinding' ? ' back' : ''}${fastOn ? ' fast' : ''}`}>
-        <div className="window">
-          <span className="reel" />
+      <div className={`deck${running ? ' running' : ''}${mode === 'rewinding' ? ' back' : ''}${fastOn ? ' fast' : ''}${progress >= 0.9 ? ' leader' : ''}`}>
+        {/* 左のリールのテープが減って、右が増えていく（あと、どのくらいか）。終わり際は、透明なリーダーになる */}
+        <div className="window" role="img" aria-label={`テープの残り、およそ${Math.round((1 - progress) * 100)}パーセント`}>
+          <span className="reel-wrap">
+            <span className="pack" style={{ ['--d' as string]: `${packD(1 - progress)}px` }} />
+            <span className="reel" />
+          </span>
           <span className="tape-bridge" />
-          <span className="reel" />
+          <span className="reel-wrap">
+            <span className="pack" style={{ ['--d' as string]: `${packD(progress)}px` }} />
+            <span className="reel" />
+          </span>
         </div>
         <p className="deck-label">10年後</p>
         <span className={`rec-lamp${mode === 'recording' ? ' on' : mode === 'waiting' ? ' blink' : ''}`} aria-hidden="true" />
@@ -533,3 +555,6 @@ function Subtitles({ lines }: { lines: Line[] }) {
     </>
   )
 }
+
+/** リールに巻かれたテープの直径（空のときは芯だけ・満ちると大きく） */
+const packD = (amount: number) => Math.round(50 + 34 * Math.max(0, Math.min(1, amount)))
