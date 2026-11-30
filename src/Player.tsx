@@ -35,6 +35,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const [left, setLeft] = useState(MAX_SEC)
   const [pastHint, setPastHint] = useState('')
   const fast = useRef(false)
+  // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
+  const rewindReq = useRef(false)
   const started = useRef(false)
   const clipsRef = useRef<TakenClip[]>([])
   // ボタンが押されるのを待つ（録音・答えずに進める・巻き戻す）
@@ -60,22 +62,53 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     if (started.current) return
     started.current = true
     let n = 0
-    const wait = (ms: number) =>
-      new Promise<void>((resolve) => {
+    // 待つ。早送り中は5倍速。◀◀ が押されたら、途中でやめて true を返す
+    const wait = (ms: number, rewindable = false) =>
+      new Promise<boolean>((resolve) => {
         let rest = ms
         const tick = () => {
+          if (rewindable && rewindReq.current) return resolve(true)
           rest -= fast.current ? 250 : 50
-          if (rest <= 0) resolve()
+          if (rest <= 0) resolve(false)
           else window.setTimeout(tick, 50)
         }
         window.setTimeout(tick, 50)
       })
+    /**
+     * テープに入っている言葉（このテープで流れた順）。
+     * ◀◀ で戻れるのは、最後に録音したところ（または前のテープを聞いたところ）まで。録音した声は、もう巻き戻せない。
+     */
+    const seg: string[] = []
+    let segStart = 0
+    let pos = 0
     // 字幕は、今の一行と、ひとつ前の一行だけ
-    const say = async (ls: string[]) => {
-      for (const text of ls) {
-        setLines((l) => [...l.slice(-1), { id: n++, text }])
-        await wait(readMs(text))
+    const show = () => {
+      const prev = pos - 1 >= segStart ? seg[pos - 1] : undefined
+      setLines(prev ? [{ id: n++, text: prev }, { id: n++, text: seg[pos] }] : [{ id: n++, text: seg[pos] }])
+    }
+    const windBack = async (to: number) => {
+      rewindReq.current = false
+      setMode('rewinding')
+      clunk()
+      rewind(0.6)
+      await wait(700)
+      pos = Math.max(segStart, to)
+      clunk()
+      setMode('playing')
+    }
+    const playFrom = async () => {
+      while (pos < seg.length) {
+        show()
+        if (await wait(readMs(seg[pos]), true)) {
+          await windBack(pos - 1)
+          continue
+        }
+        pos++
       }
+    }
+    const say = async (ls: string[]) => {
+      seg.push(...ls)
+      await playFrom()
     }
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
@@ -94,9 +127,20 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           clunk()
           setHiss(false)
           setAmbient(!!step.ambient)
-          setMode('waiting')
-          const r = (await pressed()) as ListenResult
+          let r: ListenResult | 'rewind'
+          for (;;) {
+            setMode('waiting')
+            r = await pressed()
+            if (r !== 'rewind') break
+            // 問いかけを、もう一度聞く（最後の2行を流しなおして、また録音を待つ）
+            setHiss(true)
+            await windBack(seg.length - 2)
+            await playFrom()
+            clunk()
+            setHiss(false)
+          }
           setMode('playing')
+          segStart = seg.length
           setHiss(true)
           if (r === 'nomic') {
             micOk = false
@@ -118,6 +162,8 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
           clunk()
           setMode('past')
           await playPast(step.tape)
+          segStart = seg.length
+          pos = seg.length
           clunk()
           setMode('playing')
           setHiss(true)
@@ -193,10 +239,10 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     } else if (mode === 'past' && pastHint) press(null)
   }
   const onRewind = () => {
-    if (mode === 'cue') {
+    if (mode === 'cue' || mode === 'waiting') {
       clunk()
       press('rewind')
-    }
+    } else if (mode === 'playing') rewindReq.current = true
   }
   const ffDown = () => {
     if (mode !== 'playing') return
@@ -213,7 +259,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     mode === 'waiting'
       ? ambient
         ? '● 録音を押して、まわりの音を10秒入れる'
-        : '● 録音を押して、答える（10秒まで）'
+        : '● 録音を押して、答える（10秒まで）　◀◀ 聞きなおす'
       : mode === 'recording'
         ? `${ambient ? 'まわりの音を録音中' : '録音中'}……あと ${Math.ceil(left)} 秒（■ 停止で止まる）`
         : mode === 'cue'
@@ -223,7 +269,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             : mode === 'playing'
               ? fastOn
                 ? '早送り中…'
-                : '▶▶ 早送りは、押しているあいだだけ（字幕を長押ししても早送り）'
+                : '◀◀ ひとつ前の言葉にもどる　▶▶ 押しているあいだ早送り'
               : ''
 
   return (
@@ -275,7 +321,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
-          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}`} onClick={onRewind} disabled={mode !== 'cue'}>
+          <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting'}>
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
