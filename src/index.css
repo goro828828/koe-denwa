@@ -1,3 +1,10 @@
+/* モギハ・ペン字（ahito.com のフリーフォント。万年筆で書いた字）：ラベルに自分で書く字に使う。
+   規約により、ファイルは配布されたまま使う（分割・変換・改変はしない） */
+@font-face {
+  font-family: 'Mogiha Pen';
+  src: url('/fonts/mogihaPen.ttf') format('truetype');
+  font-display: swap;
+}
 :root {
   --font: 'Zen Maru Gothic', system-ui, sans-serif;
   --night: #14131c;
@@ -623,6 +630,7 @@ audio {
 /* 自分で書いたところは、ボールペンの青 */
 .label-date,
 .label-note {
+  font-family: 'Mogiha Pen', var(--font);
   color: #2b3a67;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -688,6 +696,7 @@ audio {
   padding: 6px;
 }
 .note-input {
+  font-family: 'Mogiha Pen', var(--font);
   min-height: 48px;
   padding: 10px 12px;
   border-radius: 3px;
@@ -740,6 +749,10 @@ audio {
   color: #2b3a67;
   cursor: pointer;
   box-shadow: 0 2px 0 #00000040;
+}
+.spine-date,
+.spine-note {
+  font-family: 'Mogiha Pen', var(--font);
 }
 .spine-date {
   font-size: 13px;
@@ -851,4 +864,18 @@ audio {
 .deck.leader .tape-bridge {
   background: #ffffff22;
   box-shadow: inset 0 0 0 1px #ffffff40;
+}
+
+.credit {
+  font-size: 11px;
+  opacity: 0.6;
+}
+.credit a {
+  color: inherit;
+}
+/* 自分のひとことが無い背には、10年後の自分の一行（鉛筆の字） */
+.spine-note.future {
+  font-family: var(--font);
+  font-size: 12px;
+  color: #6b645c;
 }

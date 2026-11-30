@@ -153,6 +153,12 @@ function Home({ count, onPlay, onTapes }: { count: number; onPlay: () => void; o
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
         <p className="fine">録音した声は、この端末の中だけに保存します。</p>
+        <p className="fine credit">
+          ラベルの字：
+          <a href="http://ahito.com/" target="_blank" rel="noopener noreferrer">
+            モギハ・ペン字（ahito.com）
+          </a>
+        </p>
       </div>
     </section>
   )
@@ -299,7 +305,7 @@ function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: s
                       {d.day}
                       {t.weather ? `　${t.weather}` : ''}
                     </span>
-                    <span className="spine-note">{t.note || t.line || '　'}</span>
+                    <span className={`spine-note${t.note ? '' : ' future'}`}>{t.note || t.line || '　'}</span>
                     <span className="spine-meta">
                       {t.clips.length > 0 ? `声 ${t.clips.length}` : '声なし'}
                       {t.returnedAt ? '・巻き戻した' : ''}

@@ -47,6 +47,10 @@ SNSで日常を簡単に残せる今、誰かに見せることを意識する�
   - 声だけの電話版（ソースは `denwa-version` ブランチ）：https://goro828828.github.io/koe-denwa/denwa/
   - 選択肢で答えて、最後だけ声で残す版（ソースは `ab-version` ブランチ）：https://goro828828.github.io/koe-denwa/ab/
 
+## フォント
+- ラベルに自分で書く字（日付・天気・ひとこと）は「モギハ・ペン字」（http://ahito.com/ のフリーフォント。万年筆で書いた字）。規約に合わせて、配布されたファイルをそのまま `public/fonts/mogihaPen.ttf` に置いて使い、分割・変換・改変はしていない。フォント単体での再配布は禁止されているので、このファイルだけを取り出して配らないこと
+- それ以外の字は Zen Maru Gothic（Google Fonts）
+
 ## 作り
 - React + TypeScript + Vite。`npm run dev` で起動、`npm run build` で `dist/` に出力
 - 録音：MediaRecorder（1回10秒まで）。保存：IndexedDB（声）と localStorage（テープの一覧）
