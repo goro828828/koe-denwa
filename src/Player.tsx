@@ -399,7 +399,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
               : ''
 
   return (
-    <section className="scene player">
+    <section className={`scene player${REAL ? ' real' : ''}`}>
       <header className="player-head">
         <span>みらいテープ　{ctx.index}本目</span>
         <span className="counter" aria-label={`テープカウンター ${counter}`}>
@@ -411,12 +411,12 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
         {/* 左のリールのテープが減って、右が増えていく（あと、どのくらいか）。終わり際は、透明なリーダーになる */}
         <div className="window" role="img" aria-label={`テープの残り、およそ${Math.round((1 - progress) * 100)}パーセント`}>
           <span className="reel-wrap">
-            <span className="pack" style={{ ['--d' as string]: `${packD(1 - progress)}px` }} />
+            <span className="pack" style={{ ['--d' as string]: `${packD(1 - progress)}px`, ['--a' as string]: Math.max(0, Math.min(1, 1 - progress)) }} />
             <span className="reel" />
           </span>
           <span className="tape-bridge" />
           <span className="reel-wrap">
-            <span className="pack" style={{ ['--d' as string]: `${packD(progress)}px` }} />
+            <span className="pack" style={{ ['--d' as string]: `${packD(progress)}px`, ['--a' as string]: Math.max(0, Math.min(1, progress)) }} />
             <span className="reel" />
           </span>
         </div>
@@ -448,10 +448,15 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
 
       {mode === 'ended' ? (
         <div className="keys">
+          {/* 写真のラジカセでは、5つの鍵盤のまんなかが取り出しボタンになる（ほかは押せない飾り） */}
+          {REAL && <span className="key deco" aria-hidden="true" />}
+          {REAL && <span className="key deco" aria-hidden="true" />}
           <button type="button" className="key wide" onClick={() => (clunk(), onEject(clipsRef.current))}>
             <span className="key-icon">⏏︎</span>
             <span className="key-label">テープを取り出す</span>
           </button>
+          {REAL && <span className="key deco" aria-hidden="true" />}
+          {REAL && <span className="key deco" aria-hidden="true" />}
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
@@ -557,4 +562,6 @@ function Subtitles({ lines }: { lines: Line[] }) {
 }
 
 /** リールに巻かれたテープの直径（空のときは芯だけ・満ちると大きく） */
+/** 試作：URL に real をつけると、ラジカセを写真で描く（カセットの窓と鍵盤） */
+const REAL = new URLSearchParams(location.search).has('real')
 const packD = (amount: number) => Math.round(50 + 34 * Math.max(0, Math.min(1, amount)))

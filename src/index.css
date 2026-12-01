@@ -1181,3 +1181,219 @@ audio {
 .movie-line.accent {
   color: var(--lamp);
 }
+
+/* ---------- 試作：写真のラジカセ（URL に real をつけたとき） ---------- */
+/* カセットの窓：写真の上に、テープの巻き（減る・増える）と、回るリールのハブを重ねる */
+.real .deck {
+  width: min(88vw, 340px);
+  aspect-ratio: 1152 / 712;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  transform: none;
+  background: url('/deck/deck.jpg') center / 100% 100% no-repeat;
+  box-shadow: 0 10px 30px #000a, 0 0 0 1px #0008;
+}
+.real .window {
+  position: absolute;
+  left: 14.71%;
+  top: 32.63%;
+  width: 70.51%;
+  height: 32.21%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: hidden;
+}
+/* 窓のガラスの映り込み */
+.real .window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #ffffff14 0%, #ffffff05 35%, transparent 60%);
+  pointer-events: none;
+  z-index: 2;
+}
+.real .reel-wrap {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  display: block;
+  --cx: 25.81%;
+}
+.real .reel-wrap:last-child {
+  --cx: 74.19%;
+}
+.real .pack,
+.real .reel {
+  position: absolute;
+  left: var(--cx);
+  top: 40.58%;
+}
+/* テープの巻き：量に合わせて、ハブのすぐ外から写真の大きさまで */
+.real .pack {
+  --w: calc(23.04% + 23.04% * var(--a));
+  width: var(--w);
+  height: auto;
+  aspect-ratio: 1;
+  margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2);
+  border-radius: 50%;
+  background: url('/deck/pack.png') center / 100% 100% no-repeat;
+  box-shadow: 0 0 6px #0007;
+  transition: width 0.9s ease, margin 0.9s ease;
+}
+.real .reel {
+  width: 22.12%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: -11.06% 0 0 -11.06%;
+  border: 0;
+  border-radius: 50%;
+  background: url('/deck/hub-l.png') center / 100% 100%;
+  z-index: 1;
+}
+.real .reel-wrap:last-child .reel {
+  background-image: url('/deck/hub-r.png');
+}
+.real .tape-bridge {
+  display: none;
+}
+/* ラベル：鉛筆の走り書き */
+.real .deck-label {
+  position: absolute;
+  left: 14.45%;
+  top: 19.4%;
+  width: 70.96%;
+  height: 13.2%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  font-family: 'Mogiha Pen', var(--font);
+  font-size: clamp(16px, 5.4vw, 21px);
+  letter-spacing: 0.3em;
+  color: #2b2a33d9;
+  transform: rotate(-1.2deg);
+}
+/* 録音ランプ：金属の枠に埋めこまれた、赤い小さなレンズ */
+.real .rec-lamp {
+  top: 45%;
+  right: 2.6%;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 35% 30%, #a0473b, #4a1712 70%);
+  box-shadow: 0 0 0 2px #2a2624, inset 0 -1px 2px #0008;
+}
+.real .rec-lamp.on {
+  background: radial-gradient(circle at 35% 30%, #ffd0c0, #ff4a2c 45%, #b3200c);
+  box-shadow: 0 0 0 2px #2a2624, 0 0 12px 3px #ff4a2c99;
+}
+
+/* 鍵盤：写真の金属のキー。押すと沈む。記号はキーの上に刻印、名前はパネルに印刷 */
+.real .keys {
+  position: relative;
+  display: block;
+  width: min(100%, 420px);
+  align-self: center;
+  aspect-ratio: 1152 / 472;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: url('/deck/panel.jpg') center / 100% 100%;
+  box-shadow: 0 8px 24px #000a, 0 0 0 1px #0008;
+}
+.real .key {
+  position: absolute;
+  top: 4.29%;
+  height: 85.71%;
+  min-height: 0;
+  padding: 0 0 18%;
+  justify-content: center;
+  border-radius: 3px;
+  box-shadow: 0 2px 3px #000c;
+  background: center / 100% 100% no-repeat;
+  color: #24221fd9;
+  overflow: visible;
+  transition: transform 0.08s ease, filter 0.08s ease, box-shadow 0.08s ease;
+}
+.real .key:nth-child(1) {
+  left: 3.45%;
+  width: 18.55%;
+  background-image: url('/deck/key1.jpg');
+}
+.real .key:nth-child(2) {
+  left: 22.46%;
+  width: 18.03%;
+  background-image: url('/deck/key2.jpg');
+}
+.real .key:nth-child(3) {
+  left: 41.34%;
+  width: 17.77%;
+  background-image: url('/deck/key3.jpg');
+}
+.real .key:nth-child(4) {
+  left: 59.9%;
+  width: 17.97%;
+  background-image: url('/deck/key4.jpg');
+}
+.real .key:nth-child(5) {
+  left: 78.58%;
+  width: 18.42%;
+  background-image: url('/deck/key5.jpg');
+}
+.real .key:active:not(:disabled),
+.real .key.down {
+  transform: translateY(3px);
+  filter: brightness(0.82);
+  box-shadow: 0 0 1px #000c;
+}
+.real .key:disabled,
+.real .key.deco {
+  opacity: 1;
+}
+.real .key:disabled .key-icon {
+  opacity: 0.45;
+}
+.real .key.rec {
+  color: #b3301f;
+  box-shadow: 0 2px 3px #000c;
+}
+.real .key.ready {
+  outline: none;
+  animation: none;
+  box-shadow: 0 2px 3px #000c, 0 0 0 2px #e9b45a99, 0 0 14px #e9b45a66;
+}
+/* 刻印：少し沈んだ、濃い記号 */
+.real .key-icon {
+  font-size: 15px;
+  text-shadow: 0 1px 0 #ffffff59;
+}
+/* 名前：キーの下の、黒いパネルに白で印刷 */
+.real .key-label {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: calc(100% + 3px);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #e8e2d6b3;
+  text-align: center;
+  white-space: nowrap;
+}
+.real .key:disabled .key-label {
+  color: #e8e2d659;
+}
+.real .key.wide .key-label {
+  left: -40%;
+  right: -40%;
+  font-size: 10px;
+}
+.real .sweep {
+  mix-blend-mode: multiply;
+  border-radius: 3px;
+  overflow: hidden;
+}
