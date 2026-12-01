@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Player, type TakenClip } from './Player'
 import { Intro, Tour } from './Onboarding'
+import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { clearAll, eventFor, fmtDate, labelDate, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type Tape } from './lib/store'
 import { WEATHERS, weatherHere } from './lib/weather'
@@ -89,6 +90,8 @@ export function App() {
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
+      {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
+      {screen.name !== 'intro' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} />}
       {screen.name === 'intro' && (
         <Intro
           onDone={() => {
@@ -140,39 +143,6 @@ export function App() {
   )
 }
 
-/** 夜の机の上の、古いラジカセ（手で描いたような、少し傾いた線） */
-function Radio() {
-  return (
-    <svg className="radio" viewBox="0 0 320 210" aria-hidden="true">
-      <defs>
-        <radialGradient id="lamp" cx="50%" cy="40%" r="60%">
-          <stop offset="0" stopColor="#f6d68a" stopOpacity=".35" />
-          <stop offset="1" stopColor="#f6d68a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <ellipse cx="160" cy="110" rx="170" ry="110" fill="url(#lamp)" />
-      <path d="M96 52 Q98 22 160 21 Q222 22 225 52" stroke="#8d8576" strokeWidth="7" fill="none" strokeLinecap="round" />
-      <path d="M22 56 Q160 47 299 55 L297 186 Q160 192 24 187 Z" fill="#3a3644" stroke="#5a5466" strokeWidth="2" />
-      <circle cx="70" cy="122" r="40" fill="#2a2731" />
-      <circle cx="250" cy="122" r="40" fill="#2a2731" />
-      {[0, 1, 2, 3, 4].flatMap((r) =>
-        [0, 1, 2, 3, 4].map((c) => <circle key={`l${r}${c}`} cx={50 + c * 10} cy={102 + r * 10} r="2.2" fill="#4c4757" />),
-      )}
-      {[0, 1, 2, 3, 4].flatMap((r) =>
-        [0, 1, 2, 3, 4].map((c) => <circle key={`r${r}${c}`} cx={230 + c * 10} cy={102 + r * 10} r="2.2" fill="#4c4757" />),
-      )}
-      <rect x="121" y="96" width="78" height="52" rx="5" fill="#1d1b22" stroke="#6a6377" strokeWidth="2" />
-      <rect x="130" y="102" width="60" height="11" rx="2" fill="#efe5cc" />
-      <circle cx="145" cy="130" r="8" fill="none" stroke="#c9bfb1" strokeWidth="3" strokeDasharray="4 3" />
-      <circle cx="175" cy="130" r="8" fill="none" stroke="#c9bfb1" strokeWidth="3" strokeDasharray="4 3" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <rect key={i} x={124 + i * 15} y="160" width="12" height="9" rx="2" fill={i === 3 ? '#b0533a' : '#8d8576'} />
-      ))}
-      <circle cx="280" cy="68" r="3" fill="#d9614a" opacity=".8" />
-    </svg>
-  )
-}
-
 interface HomeProps {
   count: number
   onPlay: () => void
@@ -194,7 +164,6 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
       : '天気を入れる設定（押すと、入れないようにする）'
   return (
     <section className="scene home">
-      <div className="stars" aria-hidden="true" />
       <div className="corner">
         <button type="button" className={`corner-btn${weatherOn ? ' on' : ''}`} data-tour="weather" onClick={onWeather} disabled={weatherState === 'busy'} aria-label={weatherLabel} title={weatherLabel}>
           <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} />
@@ -212,7 +181,7 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
         <p className="lead">
           {count === 0 ? (
             <>
-              ある夜、机の上に、
+              ある夜、屋根裏部屋の机の上に、
               <br />
               見覚えのないラジカセがあった。
               <br />
@@ -229,7 +198,7 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
           )}
         </p>
       </div>
-      <Radio />
+      <div className="home-space" />
       <div className="home-actions">
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
