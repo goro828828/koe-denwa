@@ -25,14 +25,16 @@ interface Scene {
   /** カーテンの色（光の色に合わせる）と、明るさ */
   cloth: [number, number, number]
   clothAlpha: number
-  /** 光の中のほこりの色（夜は出さない） */
+  /** 光の中のほこり・木漏れ日の色（夜は出さない） */
   dust?: [number, number, number]
+  /** 木漏れ日の光の筋が、床に届くまでに横へずれる量（太陽の向き） */
+  slant?: number
 }
 
 const SCENES: Record<TimeOfDay, Scene> = {
-  morning: { glass: { x0: 204, y0: 396, x1: 668, y1: 798 }, rod: { y: 352, x0: 160, x1: 730 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220] },
-  noon: { glass: { x0: 214, y0: 360, x1: 690, y1: 800 }, rod: { y: 322, x0: 180, x1: 760 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235] },
-  evening: { glass: { x0: 204, y0: 344, x1: 670, y1: 758 }, rod: { y: 286, x0: 130, x1: 750 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140] },
+  morning: { glass: { x0: 204, y0: 396, x1: 668, y1: 798 }, rod: { y: 352, x0: 160, x1: 730 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
+  noon: { glass: { x0: 214, y0: 360, x1: 690, y1: 800 }, rod: { y: 322, x0: 180, x1: 760 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
+  evening: { glass: { x0: 204, y0: 344, x1: 670, y1: 758 }, rod: { y: 286, x0: 130, x1: 750 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
   night: { glass: { x0: 206, y0: 356, x1: 664, y1: 796 }, rod: { y: 300, x0: 140, x1: 720 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
 }
 
@@ -76,7 +78,84 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
     const drops = Array.from({ length: 70 }, () => ({ x: g.x0 + Math.random() * (g.x1 - g.x0), y: g.y0 + Math.random() * (g.y1 - g.y0), v: 600 + Math.random() * 400, l: 12 + Math.random() * 16 }))
     const beads = Array.from({ length: 26 }, () => ({ x: g.x0 + Math.random() * (g.x1 - g.x0), y: g.y0 + Math.random() * (g.y1 - g.y0), r: 1.5 + Math.random() * 3, v: Math.random() < 0.3 ? 6 + Math.random() * 14 : 0 }))
     const flakes = Array.from({ length: 60 }, () => ({ x: g.x0 + Math.random() * (g.x1 - g.x0), y: g.y0 + Math.random() * (g.y1 - g.y0), v: 25 + Math.random() * 35, r: 1.2 + Math.random() * 2.2, p: Math.random() * 6 }))
-    const dust = Array.from({ length: 36 }, () => ({ x: g.x0 + Math.random() * (g.x1 - g.x0 + 200) - 100, y: g.y0 + Math.random() * 600, vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 4, r: 0.6 + Math.random() * 1.4, p: Math.random() * 6 }))
+    const FLOOR = 1360
+    const slant = sc.slant ?? 0
+    const dustSpawn = () => {
+      const k = Math.random()
+      return { x: g.x0 - 40 + Math.random() * (g.x1 - g.x0 + 80) + slant * k, y: g.y0 + 40 + k * (FLOOR - g.y0 - 40) }
+    }
+    const dust = Array.from({ length: 90 }, () => ({ ...dustSpawn(), vx: (Math.random() - 0.5) * 5, vy: -1.5 - Math.random() * 3.5, r: 0.5 + Math.random() * 1.5, p: Math.random() * 6, rate: 0.6 + Math.random() * 1.8 }))
+
+    /**
+     * 木漏れ日：窓から床へ、斜めに差しこむ光の筋。外の木の葉が揺れるので、筋ごとに明るさがゆらぐ。
+     * 筋はぼかして一度だけ描いておき（重い処理を毎回しないため）、毎回は明るさだけ変えて重ねる。
+     */
+    const beams = sc.dust
+      ? Array.from({ length: 6 }, (_, i) => {
+          const span = g.x1 - g.x0
+          const bx = g.x0 + span * (0.08 + i * 0.16) + (i % 2 ? 14 : -10)
+          const w = 26 + ((i * 37) % 40)
+          const top = g.y0 + 40 + ((i * 29) % 90)
+          const pad = 40
+          const minX = Math.min(bx, bx + slant) - pad
+          const maxX = Math.max(bx + w, bx + w * 2.4 + slant) + pad
+          const c = document.createElement('canvas')
+          c.width = Math.ceil(maxX - minX)
+          c.height = FLOOR - top + pad
+          const bc = c.getContext('2d')!
+          const [r, gg, b] = sc.dust!
+          bc.filter = 'blur(10px)'
+          const grad = bc.createLinearGradient(0, 0, 0, c.height)
+          grad.addColorStop(0, `rgba(${r},${gg},${b},0)`)
+          grad.addColorStop(0.15, `rgba(${r},${gg},${b},0.5)`)
+          grad.addColorStop(0.7, `rgba(${r},${gg},${b},0.22)`)
+          grad.addColorStop(1, `rgba(${r},${gg},${b},0)`)
+          bc.fillStyle = grad
+          bc.beginPath()
+          bc.moveTo(bx - minX, 0)
+          bc.lineTo(bx + w - minX, 0)
+          bc.lineTo(bx + w * 2.4 + slant - minX, FLOOR - top)
+          bc.lineTo(bx + slant - minX, FLOOR - top)
+          bc.closePath()
+          bc.fill()
+          return { canvas: c, x: minX, y: top, bx, w, top, rate: 0.5 + ((i * 13) % 10) / 10, p: i * 1.7 }
+        })
+      : []
+    // 机と床に落ちる、光の斑点（葉の影のすきま）
+    const spot = document.createElement('canvas')
+    spot.width = spot.height = 64
+    {
+      const sp = spot.getContext('2d')!
+      const rg = sp.createRadialGradient(32, 32, 2, 32, 32, 32)
+      const [r, gg, b] = sc.dust ?? [255, 240, 220]
+      rg.addColorStop(0, `rgba(${r},${gg},${b},0.9)`)
+      rg.addColorStop(1, `rgba(${r},${gg},${b},0)`)
+      sp.fillStyle = rg
+      sp.fillRect(0, 0, 64, 64)
+    }
+    // 机の天板の上と、床の上だけに落とす（机の前の板には落とさない）
+    const dapples = Array.from({ length: 18 }, (_, i) => {
+      const onDesk = i < 8
+      return {
+        x: g.x0 + slant * (onDesk ? 0.3 : 0.9) + ((i * 71) % (g.x1 - g.x0 + 100)) - 50,
+        y: onDesk ? g.y1 + 88 + ((i * 13) % 26) : 1290 + ((i * 37) % 120),
+        s: onDesk ? 12 + ((i * 7) % 12) : 22 + ((i * 23) % 26),
+        flat: onDesk ? 0.3 : 0.38,
+        p: i * 1.3,
+      }
+    })
+    /** その高さで、光の筋の中にいるか（0〜1） */
+    const inBeam = (x: number, y: number) => {
+      let v = 0
+      for (const bm of beams) {
+        const k = (y - bm.top) / (FLOOR - bm.top)
+        if (k < 0 || k > 1) continue
+        const l = bm.bx + slant * k
+        const r = bm.bx + bm.w + (bm.w * 1.4 + slant) * k
+        if (x > l && x < r) v = Math.max(v, 1 - Math.abs((x - (l + r) / 2) / ((r - l) / 2)))
+      }
+      return v
+    }
     const stars = Array.from({ length: 26 }, (_, i) => ({ x: g.x0 + 10 + ((i * 97) % (g.x1 - g.x0 - 20)), y: g.y0 + 8 + ((i * 53) % ((g.y1 - g.y0) * 0.55)), r: 0.6 + (i % 3) * 0.4, p: i * 0.7 }))
 
     const fit = () => {
@@ -245,21 +324,54 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       drawCurtain(t, -1)
       drawCurtain(t, 1)
 
-      // 光の中のほこり
+      // 木漏れ日（晴れの朝・昼・夕だけ。雨・くもり・雪の日は出さない）
+      const sunny = sc.dust && (sky === null || sky === '晴れ')
+      if (sunny) {
+        ctx.globalCompositeOperation = 'lighter'
+        // 葉の揺れで、筋ごとに明るさがゆらぐ
+        for (const bm of beams) {
+          const leaf = 0.55 + 0.25 * Math.sin(t * bm.rate + bm.p) + 0.2 * Math.sin(t * bm.rate * 2.7 + bm.p * 2)
+          ctx.globalAlpha = Math.max(0, leaf) * (sky === '晴れ' || sky === null ? 0.55 : 0)
+          ctx.drawImage(bm.canvas, bm.x, bm.y)
+        }
+        // 机と床の光の斑点
+        for (const d of dapples) {
+          const a = 0.14 + 0.12 * Math.sin(t * 0.9 + d.p) + 0.07 * Math.sin(t * 2.3 + d.p * 3)
+          ctx.globalAlpha = Math.max(0, a)
+          const dx = Math.sin(t * 0.5 + d.p) * 4
+          ctx.drawImage(spot, d.x + dx - d.s, d.y - d.s * d.flat, d.s * 2, d.s * d.flat * 2)
+        }
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'source-over'
+      }
+
+      // 光の中のほこり：筋の中に入ると明るくなり、ときどきキラッと光る
       if (sc.dust && sky !== '雨' && !reduce) {
         const [r, gg, b] = sc.dust
         ctx.globalCompositeOperation = 'lighter'
         for (const d of dust) {
-          d.x += d.vx * dt + Math.sin(t + d.p) * 0.15
+          d.x += d.vx * dt + Math.sin(t * 0.7 + d.p) * 0.12
           d.y += d.vy * dt * 0.5
-          if (d.y < g.y0) {
-            d.y = g.y1 + 150
-            d.x = g.x0 - 100 + Math.random() * (g.x1 - g.x0 + 200)
-          }
-          ctx.fillStyle = `rgba(${r},${gg},${b},${0.14 + 0.12 * Math.sin(t * 0.8 + d.p)})`
+          if (d.y < g.y0 + 30 || d.x < -50 || d.x > W + 50) Object.assign(d, dustSpawn())
+          const lit = sunny ? inBeam(d.x, d.y) : 0
+          const glint = Math.max(0, Math.sin(t * d.rate * 2 + d.p)) ** 12
+          const a = 0.06 + lit * (0.28 + 0.6 * glint)
+          ctx.fillStyle = `rgba(${r},${gg},${b},${a})`
           ctx.beginPath()
-          ctx.arc(d.x, d.y, d.r, 0, 7)
+          ctx.arc(d.x, d.y, d.r * (1 + lit * glint), 0, 7)
           ctx.fill()
+          // キラッ：小さな十字の光
+          if (lit > 0.3 && glint > 0.5) {
+            const L = 5 + 7 * glint
+            ctx.strokeStyle = `rgba(255,252,240,${0.55 * glint * lit})`
+            ctx.lineWidth = 0.9
+            ctx.beginPath()
+            ctx.moveTo(d.x - L, d.y)
+            ctx.lineTo(d.x + L, d.y)
+            ctx.moveTo(d.x, d.y - L)
+            ctx.lineTo(d.x, d.y + L)
+            ctx.stroke()
+          }
         }
         ctx.globalCompositeOperation = 'source-over'
       }
