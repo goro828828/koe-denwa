@@ -1270,6 +1270,33 @@ audio {
 .real .tape-bridge {
   display: none;
 }
+/*
+ * 終わり際（残り1割）：テープの端の、透明なリーダーが出てくる。
+ * 左のリールに残ったテープは、茶色から透明なフィルムに変わり、右の巻きのいちばん外にも、透明な一巻きが重なる
+ */
+.real .pack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+  pointer-events: none;
+}
+.real .reel-wrap:first-child .pack::after {
+  background:
+    radial-gradient(circle, transparent 0 40%, #ffffff30 60%, #ffffff12 80%, #ffffff3a 97%, transparent 100%),
+    repeating-radial-gradient(circle, #ffffff10 0 1px, transparent 1.5px 3px),
+    #3a332e;
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+.real .reel-wrap:last-child .pack::after {
+  inset: -3px;
+  background: radial-gradient(circle, transparent 0 94%, #ffffff2e 96%, #ffffff14 99%, transparent 100%);
+}
+.real .deck.leader .pack::after {
+  opacity: 1;
+}
 /* ラベル：鉛筆の走り書き */
 .real .deck-label {
   position: absolute;
