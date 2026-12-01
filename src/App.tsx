@@ -181,7 +181,11 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
         <h1 className="title">みらいテープ</h1>
         <p className="lead">
           {count === 0 ? (
-            <>屋根裏の机の上に、古いラジカセが一台。</>
+            <>
+              机の上に、古いラジカセが一台。
+              <br />
+              拾ったテープを、入れてみる。
+            </>
           ) : (
             <>
               今日も、屋根裏に上がる。

@@ -5,13 +5,18 @@ import { Room } from './Room'
  * はじめのムービー（はじめて開いたときと、ホーム右上の「はじめの話」から）
  *
  * 1. 真っ暗な画面に、このアプリの目的（見せない今日を残す）
- * 2. 屋根裏部屋がうっすら浮かび上がり、物語の始まり（古い一軒家に越してきた → 屋根裏のラジカセ → 自分の字のテープ）
- * 3. 部屋がゆっくり机のラジカセへ寄っていき、最後の一行（いつかの自分、以外には）
- * テープの仕組み（録音なのに会話になること）は言わない。不思議さは、テープに任せる。
+ * 2. 帰り道の写真 → 足もとに落ちているカセットテープ（見覚えはないのに、ラベルは自分の字）
+ * 3. いったん暗くなり、気がつくと屋根裏部屋（ここから部屋の絵が浮かび上がる）
+ * 4. 部屋がゆっくり机のラジカセへ寄っていき、最後の一行（いつかの自分、以外には）
+ * なぜ屋根裏にいるのか、なぜ自分の字なのかは言わない。不思議さは、テープに任せる。
+ * 引っ越しなど、使う人の暮らしを決めつける出来事は入れない（主人公は、使う人本人）。
  * 画面をタップすると次の文へ。長押ししているあいだは、次々に進む。
  */
+type Photo = 'street' | 'tape'
 interface Shot {
   text: string
+  /** 写真（帰り道・落ちているテープ） */
+  photo?: Photo
   /** 部屋を見せるか（false は真っ暗） */
   room?: boolean
   /** 部屋の暗さ（0〜1）と、ラジカセへの寄り（0〜1） */
@@ -22,13 +27,14 @@ interface Shot {
 const SHOTS: Shot[] = [
   { text: '日常は、いつでも誰かに見せられるようになった。' },
   { text: 'でも、素直な気持ちや、\nなんでもない一日は、\n意外と残せていない。' },
-  { text: '古い一軒家に、越してきた。', room: true, dim: 0.82, push: 0 },
-  { text: '屋根裏には、\n前の人の荷物が置かれたままだった。', room: true, dim: 0.55, push: 0.15 },
-  { text: '段ボールのあいだに、\n古いラジカセが一台。', room: true, dim: 0.45, push: 0.55 },
-  { text: '中のテープのラベルには、\n自分の字で「いつか」とだけ書いてある。', room: true, dim: 0.45, push: 0.8 },
-  { text: 'このラジカセに残した声は、\n誰にも届かない。', room: true, dim: 0.55, push: 0.9 },
+  { text: '帰り道、足もとに、\nカセットテープが一本落ちていた。', photo: 'street' },
+  { text: '見覚えはない。\nなのに、ラベルは自分の字で\n「いつか」とだけ。', photo: 'tape' },
+  { text: '気がつくと、古い屋根裏にいた。', room: true, dim: 0.6, push: 0 },
+  { text: '机の上に、古いラジカセが一台。', room: true, dim: 0.45, push: 0.55 },
+  { text: 'このラジカセに残した声は、\n誰にも届かない。', room: true, dim: 0.5, push: 0.85 },
   { text: '……いつかの自分、以外には。', room: true, dim: 0.6, push: 1, accent: true },
 ]
+const PHOTOS: Photo[] = ['street', 'tape']
 const readMs = (line: string) => 2800 + [...line].length * 85
 
 export function Intro({ onDone, weather }: { onDone: () => void; weather?: string | null }) {
@@ -55,6 +61,10 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
   }, [shown, ready])
   // 部屋は、一度出たら出したまま（暗さと寄りだけを変える）
   const roomOn = SHOTS.slice(0, shown).some((x) => x.room)
+  // 写真は先に読み込んでおく
+  useEffect(() => {
+    PHOTOS.forEach((p) => (new Image().src = `./movie/${p}.jpg`))
+  }, [])
   return (
     <section
       className="scene intro movie"
@@ -80,6 +90,14 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
         if (!ready) setShown((n) => n + 1)
       }}
     >
+      {PHOTOS.map((p) => (
+        <div
+          key={p}
+          className={`movie-photo ${p}${shot.photo === p ? ' on' : ''}`}
+          style={{ backgroundImage: `url(./movie/${p}.jpg)` }}
+          aria-hidden="true"
+        />
+      ))}
       <div className={`movie-room${roomOn ? ' on' : ''}`} aria-hidden="true">
         <Room weather={weather} dim={shot.dim ?? 1} push={shot.push ?? 0} />
       </div>

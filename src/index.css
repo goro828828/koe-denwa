@@ -1109,6 +1109,46 @@ audio {
   transition: opacity 3s ease;
   pointer-events: none;
 }
+/* 「気がつくと」：写真が消えて、いったん暗くなってから部屋が浮かぶ */
+.movie-room.on {
+  transition: opacity 3.5s ease 1.2s;
+}
+/* 帰り道とテープの写真：ゆっくり近づいていく */
+.movie-photo {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+  pointer-events: none;
+  filter: brightness(0.72);
+}
+.movie-photo.on {
+  opacity: 1;
+  animation: walk 14s linear both;
+}
+.movie-photo.street {
+  transform-origin: 62% 55%;
+}
+.movie-photo.tape {
+  /* テープが字幕に重ならないよう、写真を上にはみ出させて、テープを画面の上寄りに置く */
+  top: -24%;
+  transform-origin: 50% 72%;
+}
+/* 横長の画面（パソコン）では写真の上下が大きく切れるので、テープのあたりを見せる */
+@media (min-aspect-ratio: 3/4) {
+  .movie-photo.tape {
+    top: 0;
+    background-position: center 88%;
+    transform-origin: 50% 45%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .movie-photo.on {
+    animation: none;
+  }
+}
 .movie-room.on {
   opacity: 1;
 }
