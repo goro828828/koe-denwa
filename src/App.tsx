@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type TakenClip } from './Player'
 import { Intro, Tour } from './Onboarding'
 import { Room } from './Room'
@@ -316,7 +316,24 @@ function ClipRow({ clip }: { clip: Clip }) {
 function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string; note?: string }) => void }) {
   const [weather, setWeather] = useState<string | undefined>(tape.weather)
   const [note, setNote] = useState('')
-  const [finding, setFinding] = useState<'idle' | 'busy' | 'fail'>('idle')
+  // 今日の天気は、自動で書く（分かっていればそのまま、分からなければ現在地の天気を調べる。違っていたら選びなおせる）
+  const [finding, setFinding] = useState<'idle' | 'busy' | 'auto' | 'fail'>(tape.weather ? 'auto' : 'busy')
+  const touched = useRef(false)
+  const lookup = useCallback(async () => {
+    setFinding('busy')
+    const w = await weatherHere()
+    if (w) {
+      if (!touched.current) setWeather(w)
+      setFinding('auto')
+    } else setFinding('fail')
+  }, [])
+  useEffect(() => {
+    if (!tape.weather) void lookup()
+  }, [tape.weather, lookup])
+  const pick = (w: string) => {
+    touched.current = true
+    setWeather(weather === w ? undefined : w)
+  }
   return (
     <section className="scene done">
       <p className="done-lead">
@@ -326,30 +343,25 @@ function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string
       </p>
       <Label tape={tape} weather={weather} note={note.trim()} />
       <div className="label-form">
-        <p className="field-title">今日の天気</p>
+        <p className="field-title">
+          今日の天気
+          <span className="field-note" aria-live="polite">
+            {finding === 'busy' ? '　調べています…' : finding === 'auto' && weather ? '　自動で書きました（違っていたら選びなおせます）' : ''}
+          </span>
+        </p>
         <div className="chips" role="group" aria-label="今日の天気">
           {WEATHERS.map((w) => (
-            <button key={w} type="button" className={`chip${weather === w ? ' on' : ''}`} aria-pressed={weather === w} onClick={() => setWeather(weather === w ? undefined : w)}>
+            <button key={w} type="button" className={`chip${weather === w ? ' on' : ''}`} aria-pressed={weather === w} onClick={() => pick(w)}>
               {w}
             </button>
           ))}
-          <button
-            type="button"
-            className="text-btn light small"
-            disabled={finding === 'busy'}
-            onClick={async () => {
-              setFinding('busy')
-              const w = await weatherHere()
-              if (w) {
-                setWeather(w)
-                setFinding('idle')
-              } else setFinding('fail')
-            }}
-          >
-            {finding === 'busy' ? '調べています…' : '現在地の天気を書く'}
-          </button>
+          {finding === 'fail' && (
+            <button type="button" className="text-btn light small" onClick={() => void lookup()}>
+              もう一度調べる
+            </button>
+          )}
         </div>
-        {finding === 'fail' && <p className="fine">天気が分かりませんでした。自分で選んでください。</p>}
+        {finding === 'fail' && <p className="fine">天気が分かりませんでした（位置情報が使えないときは、自分で選んでください）。</p>}
         <label className="field-title" htmlFor="note">
           ラベルに、ひとこと（書かなくてもいい）
         </label>

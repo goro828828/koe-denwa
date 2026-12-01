@@ -1092,3 +1092,8 @@ audio {
   border-radius: 10px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+.field-note {
+  font-size: 11px;
+  color: var(--on-sub);
+  opacity: 0.85;
+}
