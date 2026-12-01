@@ -52,7 +52,14 @@ const FORCE_SKY = params.get('sky')
 
 const base = import.meta.env.BASE_URL
 
-export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: number }) {
+/**
+ * push：0〜1。上げると、机のラジカセへゆっくり寄っていく（はじめのムービーで使う）
+ */
+export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; dim?: number; push?: number }) {
+  const pushRef = useRef(push)
+  useEffect(() => {
+    pushRef.current = push
+  }, [push])
   const ref = useRef<HTMLCanvasElement>(null)
   const dimRef = useRef(dim)
   const weatherRef = useRef(weather)
@@ -255,6 +262,7 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
 
     let raf = 0
     let last = performance.now()
+    let pushNow = pushRef.current
     const frame = (now: number) => {
       const t = reduce ? 0 : now / 1000
       const dt = Math.min(0.05, (now - last) / 1000)
@@ -262,11 +270,16 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       const cw = cv.width
       const ch = cv.height
       // 少し寄って、窓が画面の真ん中に来るように（横はみ出さない範囲で）
-      const zoom = 1.06 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
+      // 寄り：目標の値へ、ゆっくり近づける（カメラが静かに動くように）
+      pushNow += (pushRef.current - pushNow) * Math.min(1, dt * 0.6)
+      const zoom = 1.06 + pushNow * 0.5 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
       const s = Math.max(cw / W, ch / H) * zoom
       const cx = (g.x0 + g.x1) / 2
       const ox = Math.min(0, Math.max(cw - W * s, cw / 2 - cx * s))
-      ctx.setTransform(s, 0, 0, s, ox, (ch - H * s) / 2)
+      // 寄るほど、見る高さを机のラジカセのあたりへ
+      const cy = H / 2 + (g.y1 + 40 - H / 2) * pushNow
+      const oy = Math.min(0, Math.max(ch - H * s, ch / 2 - cy * s))
+      ctx.setTransform(s, 0, 0, s, ox, oy)
       if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, W, H)
       else {
         ctx.fillStyle = '#0b0a10'

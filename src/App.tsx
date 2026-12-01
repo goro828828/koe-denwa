@@ -94,6 +94,7 @@ export function App() {
       {screen.name !== 'intro' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} />}
       {screen.name === 'intro' && (
         <Intro
+          weather={weatherOn ? weather : null}
           onDone={() => {
             setScreen({ name: 'home' })
             if (screen.first) {
@@ -180,20 +181,12 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
         <h1 className="title">みらいテープ</h1>
         <p className="lead">
           {count === 0 ? (
-            <>
-              ある夜、屋根裏部屋の机の上に、
-              <br />
-              見覚えのないラジカセがあった。
-              <br />
-              中のテープのラベルには、
-              <br />
-              自分の字で「いつか」とだけ書いてある。
-            </>
+            <>屋根裏の机の上に、古いラジカセが一台。</>
           ) : (
             <>
-              今日も、机の上に、あのラジカセがある。
+              今日も、屋根裏に上がる。
               <br />
-              中には、新しいテープが一本。
+              机の上には、あのラジカセ。
             </>
           )}
         </p>

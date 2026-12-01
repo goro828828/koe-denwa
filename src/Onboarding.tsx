@@ -1,21 +1,40 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Room } from './Room'
 
 /**
- * はじめの話：このアプリの目的と約束だけを伝える（テープの仕組みは言わない。不思議さは、テープに任せる）。
- * はじめて開いたときと、ホーム右上の「はじめの話」から流れる。画面をタップすると次の文へ。
- * 長押ししているあいだは、次々に進む（テープの早送りと同じ）。
+ * はじめのムービー（はじめて開いたときと、ホーム右上の「はじめの話」から）
+ *
+ * 1. 真っ暗な画面に、このアプリの目的（見せない今日を残す）
+ * 2. 屋根裏部屋がうっすら浮かび上がり、物語の始まり（古い一軒家に越してきた → 屋根裏のラジカセ → 自分の字のテープ）
+ * 3. 部屋がゆっくり机のラジカセへ寄っていき、最後の一行（いつかの自分、以外には）
+ * テープの仕組み（録音なのに会話になること）は言わない。不思議さは、テープに任せる。
+ * 画面をタップすると次の文へ。長押ししているあいだは、次々に進む。
  */
-const INTRO = [
-  '日常は、いつでも誰かに見せられるようになった。',
-  'でも、素直な気持ちや、\nなんでもない一日は、\n意外と残せていない。',
-  'このラジカセに残した声は、\n誰にも届かない。',
-  '……いつかの自分、以外には。',
+interface Shot {
+  text: string
+  /** 部屋を見せるか（false は真っ暗） */
+  room?: boolean
+  /** 部屋の暗さ（0〜1）と、ラジカセへの寄り（0〜1） */
+  dim?: number
+  push?: number
+  accent?: boolean
+}
+const SHOTS: Shot[] = [
+  { text: '日常は、いつでも誰かに見せられるようになった。' },
+  { text: 'でも、素直な気持ちや、\nなんでもない一日は、\n意外と残せていない。' },
+  { text: '古い一軒家に、越してきた。', room: true, dim: 0.82, push: 0 },
+  { text: '屋根裏には、\n前の人の荷物が置かれたままだった。', room: true, dim: 0.55, push: 0.15 },
+  { text: '段ボールのあいだに、\n古いラジカセが一台。', room: true, dim: 0.45, push: 0.55 },
+  { text: '中のテープのラベルには、\n自分の字で「いつか」とだけ書いてある。', room: true, dim: 0.45, push: 0.8 },
+  { text: 'このラジカセに残した声は、\n誰にも届かない。', room: true, dim: 0.55, push: 0.9 },
+  { text: '……いつかの自分、以外には。', room: true, dim: 0.6, push: 1, accent: true },
 ]
-const readMs = (line: string) => 2600 + [...line].length * 80
+const readMs = (line: string) => 2800 + [...line].length * 85
 
-export function Intro({ onDone }: { onDone: () => void }) {
+export function Intro({ onDone, weather }: { onDone: () => void; weather?: string | null }) {
   const [shown, setShown] = useState(1)
-  const ready = shown >= INTRO.length
+  const ready = shown >= SHOTS.length
+  const shot = SHOTS[shown - 1]
   // 長押し：0.3秒押したら、押しているあいだ 0.45秒ごとに次の文へ（離したあとのタップでは、もう進めない）
   const holdTimer = useRef<number | undefined>(undefined)
   const held = useRef(false)
@@ -31,20 +50,22 @@ export function Intro({ onDone }: { onDone: () => void }) {
   useEffect(() => stopHold, [])
   useEffect(() => {
     if (ready) return
-    const t = window.setTimeout(() => setShown((n) => n + 1), readMs(INTRO[shown - 1]))
+    const t = window.setTimeout(() => setShown((n) => n + 1), readMs(SHOTS[shown - 1].text))
     return () => window.clearTimeout(t)
   }, [shown, ready])
+  // 部屋は、一度出たら出したまま（暗さと寄りだけを変える）
+  const roomOn = SHOTS.slice(0, shown).some((x) => x.room)
   return (
     <section
-      className="scene intro"
+      className="scene intro movie"
       onPointerDown={(e) => {
         if (ready || (e.target as HTMLElement).closest('button')) return
         held.current = false
         holdTimer.current = window.setTimeout(() => {
           held.current = true
           setHolding(true)
-          setShown((n) => Math.min(INTRO.length, n + 1))
-          holdTimer.current = window.setInterval(() => setShown((n) => Math.min(INTRO.length, n + 1)), 450)
+          setShown((n) => Math.min(SHOTS.length, n + 1))
+          holdTimer.current = window.setInterval(() => setShown((n) => Math.min(SHOTS.length, n + 1)), 450)
         }, 300)
       }}
       onPointerUp={stopHold}
@@ -59,20 +80,22 @@ export function Intro({ onDone }: { onDone: () => void }) {
         if (!ready) setShown((n) => n + 1)
       }}
     >
+      <div className={`movie-room${roomOn ? ' on' : ''}`} aria-hidden="true">
+        <Room weather={weather} dim={shot.dim ?? 1} push={shot.push ?? 0} />
+      </div>
       <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), onDone())}>
         とばす
       </button>
-      <div className="intro-lines" aria-live="polite">
-        {INTRO.slice(0, shown).map((l) => (
-          <p key={l} className="intro-line">
-            {l.split('\n').map((part, i) => (
-              <span key={i}>
-                {i > 0 && <br />}
-                {part}
-              </span>
-            ))}
-          </p>
-        ))}
+      {/* 字幕：今の一文だけを、映画の字幕のように */}
+      <div className="movie-lines" aria-live="polite">
+        <p key={shown} className={`movie-line${shot.accent ? ' accent' : ''}`}>
+          {shot.text.split('\n').map((part, i) => (
+            <span key={i}>
+              {i > 0 && <br />}
+              {part}
+            </span>
+          ))}
+        </p>
       </div>
       <div className="intro-foot">
         {ready ? (
@@ -94,7 +117,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
 // 画面の上から順に（右上の天気 → はじめの話 → 下の再生する → テープの束）
 const STEPS: { target: string; title: string; text: string }[] = [
   { target: 'weather', title: '天気', text: '押すと、窓の外の天気を、テープとラベルに入れておける。\n位置情報はそのときだけ使い、保存しない。' },
-  { target: 'intro', title: 'はじめの話', text: 'さっきの話を、もう一度見られる。' },
+  { target: 'intro', title: 'はじめの話', text: 'さっきのムービーを、もう一度見られる。' },
   { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。\n声を出せる場所で、2〜3分。' },
   { target: 'tapes', title: 'テープの束', text: '録った声は、ここにたまる。\n声も記録も、この端末の外には出ない。' },
 ]

@@ -13,6 +13,8 @@
  *   → （あれば）前のテープを巻き戻して聞く → まわりを1つだけ感じて、テープに入れる
  *   → 未来の自分に、ひとこと（録音） → テープが終わる
  *
+ * 新居の屋根裏という設定の手がかり（CLUE）を、決まった本数目にだけ混ぜる。
+ *
  * 台詞は人が書いたもの。生成AIも合成音声も使わない。
  */
 import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
@@ -44,6 +46,18 @@ const WEATHER_LINE: Record<string, string> = {
   くもり: '……そっちは、くもってるんだね。静かな空の日だ。',
   雨: '……そっちは、雨なんだね。音で、分かるよ。',
   雪: '……雪、降ってるんだね。そっちは、寒いでしょ。',
+}
+
+/**
+ * 新居の手がかり：未来の自分は、なぜかこの屋根裏のことを知っている（同じ部屋の、同じテープ？）。
+ * 決まった本数目のテープでだけ、ひとこと混ざる。答えは言わない。
+ */
+const CLUE: Record<number, string[]> = {
+  1: ['……その屋根裏、まだ段ボールだらけでしょ。'],
+  2: ['窓、少し立て付けが悪いよね。……強めに押すと、開くから。'],
+  3: ['そのラジカセ、録音のボタンだけ、ちょっと固いでしょ。'],
+  5: ['……このテープ、ずっとこの部屋に置いてあるんだ。'],
+  10: ['そっちの声、ここで何度も聞いてるよ。……同じ机の前で。'],
 }
 
 export const SENSE_ORDER: Sense[] = ['hear', 'see', 'smell', 'air']
@@ -141,6 +155,7 @@ export function buildTape(c: TapeCtx): Step[] {
             }
   const steps: Step[] = [
     opening,
+    ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
     { kind: 'say', lines: [c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : timeTouch(h), '……ねえ。今日は、どんな一日だった？'] },
     {

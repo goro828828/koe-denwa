@@ -1097,3 +1097,47 @@ audio {
   color: var(--on-sub);
   opacity: 0.85;
 }
+
+/* ---------- はじめのムービー ---------- */
+.movie {
+  overflow: hidden;
+}
+.movie-room {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 3s ease;
+  pointer-events: none;
+}
+.movie-room.on {
+  opacity: 1;
+}
+.movie-lines,
+.movie .intro-foot {
+  position: relative;
+  z-index: 1;
+}
+.movie > .skip {
+  z-index: 2;
+}
+.movie-lines {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6vh;
+}
+.movie-line {
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.95;
+  letter-spacing: 0.05em;
+  color: var(--on);
+  text-shadow: 0 2px 12px #000, 0 0 2px #000;
+  word-break: auto-phrase;
+  animation: fade 1.4s ease both;
+}
+.movie-line.accent {
+  color: var(--lamp);
+}
