@@ -29,8 +29,12 @@ const HOLD_MS = 1000
 
 type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
-/** 1行を読む間（文字数に合わせる）。早送りのあいだは5倍速 */
-const readMs = (t: string) => 900 + [...t].length * 75
+/**
+ * 1行を読む間（文字数に合わせる）。ゆっくり読めるように、ひと呼吸ぶん長めに。
+ * 早送りのあいだは2倍速（前の版のふつうの速さより、少し速いくらい）
+ */
+const readMs = (t: string) => 1300 + [...t].length * 105
+const FF_RATE = 2
 const NO_MIC = ['……録音が、うまくできないみたい。', '今日は、聞いてくれるだけでいいよ。']
 
 export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void }) {
@@ -75,13 +79,13 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     if (started.current) return
     started.current = true
     let n = 100000
-    // 待つ。早送り中は5倍速。◀◀ が押されたら、途中でやめて true を返す
+    // 待つ。早送り中は FF_RATE 倍速。◀◀ が押されたら、途中でやめて true を返す
     const wait = (ms: number, rewindable = false) =>
       new Promise<boolean>((resolve) => {
         let rest = ms
         const tick = () => {
           if (rewindable && rewindReq.current) return resolve(true)
-          rest -= fast.current ? 250 : 50
+          rest -= fast.current ? 50 * FF_RATE : 50
           if (rest <= 0) resolve(false)
           else window.setTimeout(tick, 50)
         }
