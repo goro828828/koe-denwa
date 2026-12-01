@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 /**
  * 屋根裏部屋（背景）
  *
- * 写真（朝・昼・夕・夜の4枚。段ボールや布をかけた家具が置かれたままの、カーテンのない屋根裏部屋）を敷いて、その上に
+ * 写真（朝・昼・夕・夜の4枚。段ボールや布をかけた家具が置かれたままの、カーテンのない屋根裏部屋。外開きの窓は開け放してある）を敷いて、その上に
  * - カーテン：コードで描く薄い布。上はカーテンレールで止まり、下ほど大きく風にたなびく
  * - 天気：窓の外だけに、雨・雪・くもりを重ねる（晴れは、そのまま）
  * - 光の中のほこり（朝・昼・夕）、窓の星のまたたき（夜）
@@ -18,7 +18,7 @@ const W = 864
 const H = 1536
 
 interface Scene {
-  /** 窓のガラスの範囲 */
+  /** 窓の開いているところ（外の景色が見える範囲） */
   glass: { x0: number; y0: number; x1: number; y1: number }
   /** カーテンレールの高さと左右の端 */
   rod: { y: number; x0: number; x1: number }
@@ -32,10 +32,10 @@ interface Scene {
 }
 
 const SCENES: Record<TimeOfDay, Scene> = {
-  morning: { glass: { x0: 256, y0: 360, x1: 616, y1: 738 }, rod: { y: 336, x0: 210, x1: 660 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
-  noon: { glass: { x0: 266, y0: 294, x1: 626, y1: 674 }, rod: { y: 266, x0: 206, x1: 676 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
-  evening: { glass: { x0: 258, y0: 392, x1: 616, y1: 728 }, rod: { y: 349, x0: 192, x1: 662 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
-  night: { glass: { x0: 258, y0: 356, x1: 612, y1: 722 }, rod: { y: 334, x0: 198, x1: 648 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
+  morning: { glass: { x0: 244, y0: 370, x1: 616, y1: 736 }, rod: { y: 314, x0: 200, x1: 670 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
+  noon: { glass: { x0: 242, y0: 330, x1: 626, y1: 686 }, rod: { y: 284, x0: 206, x1: 666 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
+  evening: { glass: { x0: 268, y0: 340, x1: 622, y1: 686 }, rod: { y: 306, x0: 222, x1: 682 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
+  night: { glass: { x0: 272, y0: 366, x1: 622, y1: 730 }, rod: { y: 310, x0: 218, x1: 688 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
 }
 
 export function timeOfDay(h: number): TimeOfDay {
@@ -96,29 +96,31 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
           const bx = g.x0 + span * (0.08 + i * 0.16) + (i % 2 ? 14 : -10)
           const w = 26 + ((i * 37) % 40)
           const top = g.y0 + 40 + ((i * 29) % 90)
-          const pad = 40
+          const pad = 80
           const minX = Math.min(bx, bx + slant) - pad
           const maxX = Math.max(bx + w, bx + w * 2.4 + slant) + pad
+          // 小さく描いて大きく引き伸ばすと、縁がやわらかくぼける（ぼかし機能のない iPhone の Safari でも同じ見た目）
+          const SOFT = 14
           const c = document.createElement('canvas')
-          c.width = Math.ceil(maxX - minX)
-          c.height = FLOOR - top + pad
+          c.width = Math.ceil((maxX - minX) / SOFT)
+          c.height = Math.ceil((FLOOR - top + pad) / SOFT)
           const bc = c.getContext('2d')!
           const [r, gg, b] = sc.dust!
-          bc.filter = 'blur(10px)'
-          const grad = bc.createLinearGradient(0, 0, 0, c.height)
+          bc.scale(1 / SOFT, 1 / SOFT)
+          const grad = bc.createLinearGradient(0, 0, 0, FLOOR - top)
           grad.addColorStop(0, `rgba(${r},${gg},${b},0)`)
-          grad.addColorStop(0.15, `rgba(${r},${gg},${b},0.5)`)
-          grad.addColorStop(0.7, `rgba(${r},${gg},${b},0.22)`)
+          grad.addColorStop(0.18, `rgba(${r},${gg},${b},0.42)`)
+          grad.addColorStop(0.7, `rgba(${r},${gg},${b},0.18)`)
           grad.addColorStop(1, `rgba(${r},${gg},${b},0)`)
           bc.fillStyle = grad
           bc.beginPath()
-          bc.moveTo(bx - minX, 0)
-          bc.lineTo(bx + w - minX, 0)
+          bc.moveTo(bx - minX + pad * 0.3, 0)
+          bc.lineTo(bx + w - minX + pad * 0.3, 0)
           bc.lineTo(bx + w * 2.4 + slant - minX, FLOOR - top)
           bc.lineTo(bx + slant - minX, FLOOR - top)
           bc.closePath()
           bc.fill()
-          return { canvas: c, x: minX, y: top, bx, w, top, rate: 0.5 + ((i * 13) % 10) / 10, p: i * 1.7 }
+          return { canvas: c, x: minX, y: top, cw: c.width * SOFT, ch: c.height * SOFT, bx, w, top, rate: 0.5 + ((i * 13) % 10) / 10, p: i * 1.7 }
         })
       : []
     // 机と床に落ちる、光の斑点（葉の影のすきま）
@@ -335,7 +337,7 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
         for (const bm of beams) {
           const leaf = 0.55 + 0.25 * Math.sin(t * bm.rate + bm.p) + 0.2 * Math.sin(t * bm.rate * 2.7 + bm.p * 2)
           ctx.globalAlpha = Math.max(0, leaf) * (sky === '晴れ' || sky === null ? 0.55 : 0)
-          ctx.drawImage(bm.canvas, bm.x, bm.y)
+          ctx.drawImage(bm.canvas, bm.x, bm.y, bm.cw, bm.ch)
         }
         // 机と床の光の斑点
         for (const d of dapples) {
