@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 /**
  * 屋根裏部屋（背景）
  *
- * 写真（朝・昼・夕・夜の4枚。どれもカーテンのない部屋）を敷いて、その上に
+ * 写真（朝・昼・夕・夜の4枚。段ボールや布をかけた家具が置かれたままの、カーテンのない屋根裏部屋）を敷いて、その上に
  * - カーテン：コードで描く薄い布。上はカーテンレールで止まり、下ほど大きく風にたなびく
  * - 天気：窓の外だけに、雨・雪・くもりを重ねる（晴れは、そのまま）
  * - 光の中のほこり（朝・昼・夕）、窓の星のまたたき（夜）
@@ -32,10 +32,10 @@ interface Scene {
 }
 
 const SCENES: Record<TimeOfDay, Scene> = {
-  morning: { glass: { x0: 204, y0: 396, x1: 668, y1: 798 }, rod: { y: 352, x0: 160, x1: 730 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
-  noon: { glass: { x0: 214, y0: 360, x1: 690, y1: 800 }, rod: { y: 322, x0: 180, x1: 760 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
-  evening: { glass: { x0: 204, y0: 344, x1: 670, y1: 758 }, rod: { y: 286, x0: 130, x1: 750 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
-  night: { glass: { x0: 206, y0: 356, x1: 664, y1: 796 }, rod: { y: 300, x0: 140, x1: 720 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
+  morning: { glass: { x0: 256, y0: 360, x1: 616, y1: 738 }, rod: { y: 336, x0: 210, x1: 660 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
+  noon: { glass: { x0: 266, y0: 294, x1: 626, y1: 674 }, rod: { y: 266, x0: 206, x1: 676 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
+  evening: { glass: { x0: 258, y0: 392, x1: 616, y1: 728 }, rod: { y: 349, x0: 192, x1: 662 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
+  night: { glass: { x0: 258, y0: 356, x1: 612, y1: 722 }, rod: { y: 334, x0: 198, x1: 648 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
 }
 
 export function timeOfDay(h: number): TimeOfDay {
@@ -138,7 +138,7 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       const onDesk = i < 8
       return {
         x: g.x0 + slant * (onDesk ? 0.3 : 0.9) + ((i * 71) % (g.x1 - g.x0 + 100)) - 50,
-        y: onDesk ? g.y1 + 88 + ((i * 13) % 26) : 1290 + ((i * 37) % 120),
+        y: onDesk ? g.y1 + 72 + ((i * 13) % 20) : 1290 + ((i * 37) % 120),
         s: onDesk ? 12 + ((i * 7) % 12) : 22 + ((i * 23) % 26),
         flat: onDesk ? 0.3 : 0.38,
         p: i * 1.3,
@@ -175,8 +175,8 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       const left = side < 0
       const top = sc.rod.y + 4
       const bottom = g.y1 + 70
-      const x0 = left ? sc.rod.x0 + 30 : g.x1 - 110
-      const x1 = left ? g.x0 + 110 : sc.rod.x1 - 30
+      const x0 = left ? sc.rod.x0 + 20 : g.x1 - 80
+      const x1 = left ? g.x0 + 80 : sc.rod.x1 - 20
       const gust = 0.55 + 0.45 * Math.sin(t * 0.33 + (left ? 0 : 1.3)) * Math.sin(t * 0.11 + 0.7)
       const pts: { x: number; y: number }[][] = []
       for (let i = 0; i <= N; i++) {
@@ -242,9 +242,12 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       last = now
       const cw = cv.width
       const ch = cv.height
-      const zoom = 1 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
+      // 少し寄って、窓が画面の真ん中に来るように（横はみ出さない範囲で）
+      const zoom = 1.06 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
       const s = Math.max(cw / W, ch / H) * zoom
-      ctx.setTransform(s, 0, 0, s, (cw - W * s) / 2, (ch - H * s) / 2)
+      const cx = (g.x0 + g.x1) / 2
+      const ox = Math.min(0, Math.max(cw - W * s, cw / 2 - cx * s))
+      ctx.setTransform(s, 0, 0, s, ox, (ch - H * s) / 2)
       if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, W, H)
       else {
         ctx.fillStyle = '#0b0a10'
