@@ -84,7 +84,24 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
       const k = Math.random()
       return { x: g.x0 - 40 + Math.random() * (g.x1 - g.x0 + 80) + slant * k, y: g.y0 + 40 + k * (FLOOR - g.y0 - 40) }
     }
-    const dust = Array.from({ length: 90 }, () => ({ ...dustSpawn(), vx: (Math.random() - 0.5) * 5, vy: -1.5 - Math.random() * 3.5, r: 0.5 + Math.random() * 1.5, p: Math.random() * 6, rate: 0.6 + Math.random() * 1.8 }))
+    // ほこり：z は奥行き（0＝奥で小さくはっきり、1＝手前で大きくぼけて淡い）
+    const dust = Array.from({ length: 80 }, () => {
+      const z = Math.random() ** 2
+      return { ...dustSpawn(), z, vx: (Math.random() - 0.5) * (2 + z * 4), vy: -(0.6 + Math.random() * 1.6) * (1 + z), p: Math.random() * 6, rate: 0.15 + Math.random() * 0.35 }
+    })
+    // ほこり1粒の形：ふちのぼけた、やわらかい丸
+    const mote = document.createElement('canvas')
+    mote.width = mote.height = 32
+    {
+      const mc = mote.getContext('2d')!
+      const rg = mc.createRadialGradient(16, 16, 0, 16, 16, 16)
+      const [r, gg, b] = sc.dust ?? [255, 240, 220]
+      rg.addColorStop(0, `rgba(${r},${gg},${b},1)`)
+      rg.addColorStop(0.35, `rgba(${r},${gg},${b},0.55)`)
+      rg.addColorStop(1, `rgba(${r},${gg},${b},0)`)
+      mc.fillStyle = rg
+      mc.fillRect(0, 0, 32, 32)
+    }
 
     /**
      * 木漏れ日：窓から床へ、斜めに差しこむ光の筋。外の木の葉が揺れるので、筋ごとに明るさがゆらぐ。
@@ -350,34 +367,24 @@ export function Room({ weather, dim = 0 }: { weather?: string | null; dim?: numb
         ctx.globalCompositeOperation = 'source-over'
       }
 
-      // 光の中のほこり：筋の中に入ると明るくなり、ときどきキラッと光る
+      // 光の中のほこり：筋に入るとゆっくり明るくなり、出るとゆっくり暗くなる（キラッとはしない）
       if (sc.dust && sky !== '雨' && !reduce) {
-        const [r, gg, b] = sc.dust
         ctx.globalCompositeOperation = 'lighter'
         for (const d of dust) {
-          d.x += d.vx * dt + Math.sin(t * 0.7 + d.p) * 0.12
-          d.y += d.vy * dt * 0.5
+          // 空気にただようように、ゆっくり、少しずつ向きを変えながら
+          d.x += (d.vx + Math.sin(t * 0.23 + d.p) * 2.5) * dt
+          d.y += (d.vy + Math.cos(t * 0.17 + d.p * 1.3) * 1.5) * dt
           if (d.y < g.y0 + 30 || d.x < -50 || d.x > W + 50) Object.assign(d, dustSpawn())
-          const lit = sunny ? inBeam(d.x, d.y) : 0
-          const glint = Math.max(0, Math.sin(t * d.rate * 2 + d.p)) ** 12
-          const a = 0.06 + lit * (0.28 + 0.6 * glint)
-          ctx.fillStyle = `rgba(${r},${gg},${b},${a})`
-          ctx.beginPath()
-          ctx.arc(d.x, d.y, d.r * (1 + lit * glint), 0, 7)
-          ctx.fill()
-          // キラッ：小さな十字の光
-          if (lit > 0.3 && glint > 0.5) {
-            const L = 5 + 7 * glint
-            ctx.strokeStyle = `rgba(255,252,240,${0.55 * glint * lit})`
-            ctx.lineWidth = 0.9
-            ctx.beginPath()
-            ctx.moveTo(d.x - L, d.y)
-            ctx.lineTo(d.x + L, d.y)
-            ctx.moveTo(d.x, d.y - L)
-            ctx.lineTo(d.x, d.y + L)
-            ctx.stroke()
-          }
+          const lit = sunny ? inBeam(d.x, d.y) ** 1.6 : 0
+          const breathe = 0.8 + 0.2 * Math.sin(t * d.rate + d.p)
+          // 手前の粒は大きくぼけて淡く、奥の粒は小さく、光に入ったときだけ見える
+          const size = 2.2 + d.z * 9
+          const a = (0.03 + lit * 0.5 * breathe) * (1 - d.z * 0.65)
+          if (a < 0.01) continue
+          ctx.globalAlpha = a
+          ctx.drawImage(mote, d.x - size / 2, d.y - size / 2, size, size)
         }
+        ctx.globalAlpha = 1
         ctx.globalCompositeOperation = 'source-over'
       }
 
