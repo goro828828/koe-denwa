@@ -399,7 +399,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
               : ''
 
   return (
-    <section className={`scene player${REAL ? ' real' : ''}`}>
+    <section className="scene player real">
       <header className="player-head">
         <span>みらいテープ　{ctx.index}本目</span>
         <span className="counter" aria-label={`テープカウンター ${counter}`}>
@@ -557,6 +557,4 @@ function Subtitles({ lines }: { lines: Line[] }) {
 }
 
 /** リールに巻かれたテープの直径（空のときは芯だけ・満ちると大きく） */
-/** 試作：URL に real をつけると、カセットテープを写真で描く（ボタンは今までのまま） */
-const REAL = new URLSearchParams(location.search).has('real')
 const packD = (amount: number) => Math.round(50 + 34 * Math.max(0, Math.min(1, amount)))
