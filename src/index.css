@@ -192,7 +192,17 @@ select {
   color: var(--on-sub);
   letter-spacing: 0.08em;
 }
+.remain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.remain small {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
 .counter {
+  font-variant-numeric: tabular-nums;
   font-family: ui-monospace, 'SFMono-Regular', monospace;
   background: #1d1b22;
   border: 1px solid #ffffff22;
@@ -1281,7 +1291,7 @@ audio {
 /* 録音ランプ：テープカウンターの左隣に、赤い小さなレンズ */
 .real .rec-lamp {
   top: -29px;
-  right: 56px;
+  right: 98px;
   width: 9px;
   height: 9px;
   background: radial-gradient(circle at 35% 30%, #a0473b, #4a1712 70%);

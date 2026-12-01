@@ -38,7 +38,6 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const [mode, setMode] = useState<Mode>('playing')
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
-  const [counter, setCounter] = useState(0)
   const [left, setLeft] = useState(MAX_SEC)
   // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
   const [tapeDone, setTapeDone] = useState(0)
@@ -63,13 +62,6 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
 
   useEffect(() => {
     modeRef.current = mode
-  }, [mode])
-
-  // テープカウンター（回っているあいだだけ進む。早送り中は速く）
-  useEffect(() => {
-    if (mode !== 'playing' && mode !== 'recording' && mode !== 'past' && mode !== 'rewinding') return
-    const id = window.setInterval(() => setCounter((n) => (mode === 'rewinding' ? Math.max(0, n - 7) : n + (fast.current ? 5 : 1))), 250)
-    return () => window.clearInterval(id)
   }, [mode])
 
   useEffect(() => {
@@ -376,6 +368,18 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   // 録音しているあいだも、テープは少しずつ進む
   const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((MAX_SEC - left) / MAX_SEC) * 3 : 0)) / Math.max(1, tapeTotal))
 
+  // 残り時間：実際の秒数ではなく、テープ全体を3分とみなして、進み具合から出す（1/3 進むと、1分減る）。
+  // 表示は、目標の秒数まで1秒ずつ数えて近づける（ぱっと飛ばず、カウンターが回っていく感じ）
+  const remainTarget = mode === 'ended' ? 0 : Math.round((1 - progress) * TAPE_SEC)
+  const [remain, setRemain] = useState(TAPE_SEC)
+  useEffect(() => {
+    if (remain === remainTarget) return
+    const diff = remainTarget - remain
+    const step = Math.sign(diff) * Math.max(1, Math.round(Math.abs(diff) / 12))
+    const t = window.setTimeout(() => setRemain((r) => (Math.abs(remainTarget - r) <= Math.abs(step) ? remainTarget : r + step)), 70)
+    return () => window.clearTimeout(t)
+  }, [remain, remainTarget])
+
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const hint =
     mode === 'waiting'
@@ -402,8 +406,11 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     <section className="scene player real">
       <header className="player-head">
         <span>みらいテープ　{ctx.index}本目</span>
-        <span className="counter" aria-label={`テープカウンター ${counter}`}>
-          {String(counter % 1000).padStart(3, '0')}
+        <span className="remain" aria-label={`テープの残り、${Math.floor(remain / 60)}分${remain % 60}秒`}>
+          <small aria-hidden="true">残り</small>
+          <span className="counter" aria-hidden="true">
+            {Math.floor(remain / 60)}:{String(remain % 60).padStart(2, '0')}
+          </span>
         </span>
       </header>
 
@@ -557,4 +564,6 @@ function Subtitles({ lines }: { lines: Line[] }) {
 }
 
 /** リールに巻かれたテープの直径（空のときは芯だけ・満ちると大きく） */
+/** 残り時間の表示で、テープ全体とみなす長さ（秒） */
+const TAPE_SEC = 180
 const packD = (amount: number) => Math.round(50 + 34 * Math.max(0, Math.min(1, amount)))
