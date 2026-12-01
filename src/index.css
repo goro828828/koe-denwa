@@ -943,6 +943,9 @@ audio {
 .intro {
   position: relative;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   justify-content: space-between;
   background: #0b0a10;
 }

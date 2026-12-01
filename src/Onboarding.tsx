@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * はじめの話：このアプリの目的と約束だけを伝える（テープの仕組みは言わない。不思議さは、テープに任せる）。
  * はじめて開いたときと、ホーム右上の「はじめの話」から流れる。画面をタップすると次の文へ。
+ * 長押ししているあいだは、次々に進む（テープの早送りと同じ）。
  */
 const INTRO = [
   '日常は、いつでも誰かに見せられるようになった。',
@@ -15,13 +16,49 @@ const readMs = (line: string) => 2600 + [...line].length * 80
 export function Intro({ onDone }: { onDone: () => void }) {
   const [shown, setShown] = useState(1)
   const ready = shown >= INTRO.length
+  // 長押し：0.3秒押したら、押しているあいだ 0.45秒ごとに次の文へ（離したあとのタップでは、もう進めない）
+  const holdTimer = useRef<number | undefined>(undefined)
+  const held = useRef(false)
+  const [holding, setHolding] = useState(false)
+  const stopHold = () => {
+    window.clearTimeout(holdTimer.current)
+    window.clearInterval(holdTimer.current)
+    setHolding(false)
+  }
+  useEffect(() => {
+    if (ready) stopHold()
+  }, [ready])
+  useEffect(() => stopHold, [])
   useEffect(() => {
     if (ready) return
     const t = window.setTimeout(() => setShown((n) => n + 1), readMs(INTRO[shown - 1]))
     return () => window.clearTimeout(t)
   }, [shown, ready])
   return (
-    <section className="scene intro" onClick={() => !ready && setShown((n) => n + 1)}>
+    <section
+      className="scene intro"
+      onPointerDown={(e) => {
+        if (ready || (e.target as HTMLElement).closest('button')) return
+        held.current = false
+        holdTimer.current = window.setTimeout(() => {
+          held.current = true
+          setHolding(true)
+          setShown((n) => Math.min(INTRO.length, n + 1))
+          holdTimer.current = window.setInterval(() => setShown((n) => Math.min(INTRO.length, n + 1)), 450)
+        }, 300)
+      }}
+      onPointerUp={stopHold}
+      onPointerLeave={stopHold}
+      onPointerCancel={stopHold}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (held.current) {
+          held.current = false
+          return
+        }
+        if (!ready) setShown((n) => n + 1)
+      }}
+    >
       <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), onDone())}>
         とばす
       </button>
@@ -43,7 +80,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
             ラジカセを見る
           </button>
         ) : (
-          <p className="fine">画面をタップすると、次へ進みます</p>
+          <p className="fine">{holding ? '早送り中…' : '画面をタップすると次へ。長押しで早送り'}</p>
         )}
       </div>
     </section>
