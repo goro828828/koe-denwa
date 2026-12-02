@@ -610,65 +610,95 @@ audio {
   }
 }
 
-/* ---------- カセットのラベル（インデックスカード） ---------- */
+/* ---------- 取り出したテープ：写真のカセット（手書きの日付）と、ケースのインデックスカード ---------- */
 .label {
-  background: #f7f0de;
-  color: var(--ink);
-  border-radius: 3px;
-  padding: 12px 14px 14px;
-  border-top: 6px solid #b0533a;
-  background-image: repeating-linear-gradient(transparent 0 31px, #9fb4cc66 31px 32px);
-  background-position: 0 44px;
-  box-shadow: 0 3px 0 #0000001a, 0 10px 18px #00000040;
-  transform: rotate(-0.5deg);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 14px;
+  container-type: inline-size;
 }
-.label-top {
+.cassette-still .deck {
+  width: min(88cqw, 320px);
+}
+/* 録り終わったテープ：右のリールに全部巻かれている */
+.real .deck-label.dated {
+  background: none;
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  font-size: initial;
+  transform: rotate(-1.2deg);
 }
-.label-no {
-  font-size: 11px;
-  font-weight: 700;
-  color: #b0533a;
-  letter-spacing: 0.08em;
+.hand-date {
+  display: inline-flex;
+  align-items: center;
+  height: 78%;
 }
-/* 自分で書いたところは、ボールペンの青 */
-.label-date,
-.label-note {
+.hand-date img {
+  height: 100%;
+  width: auto;
+  margin: 0 0.5px;
+}
+.hand-date img.dot {
+  margin: 0 1px;
+}
+.index-card {
+  position: relative;
+  width: min(100cqw, 360px);
+  aspect-ratio: 770 / 382;
+  background: url('/hand/card.jpg') center / 100% 100% no-repeat;
+  border-radius: 2px;
+  box-shadow: 0 2px 0 #0000001a, 0 10px 22px #00000059;
+  transform: rotate(0.6deg);
   font-family: 'Mogiha Pen', var(--font);
-  color: #2b3a67;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  color: #22306a;
+  --row: calc(min(100cqw, 360px) * 382 / 770 * 0.1303);
 }
-.label-date {
+.index-card p {
+  position: absolute;
+  left: 6%;
+  right: 4%;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+/* 1段目（上の太い段）：番号と、曜日・時間・天気 */
+.card-head {
+  top: 4%;
+  height: 17%;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-bottom: 1.5%;
   font-size: 15px;
-  transform: rotate(-0.6deg);
 }
-.label-note {
-  margin: 0;
-  min-height: 32px;
-  font-size: 18px;
-  line-height: 32px;
-  transform: rotate(0.4deg);
-  word-break: auto-phrase;
-}
-/* 未来の自分の字は、鉛筆のうすい灰色 */
-.label-line {
-  margin: 0;
+.card-no {
+  color: #b0533a;
   font-size: 14px;
-  line-height: 32px;
-  color: #5d574f;
-  word-break: auto-phrase;
 }
-.label-line-from {
-  font-size: 11px;
-  color: #8a8279;
-  margin-right: 4px;
+/* 2〜3段目：未来の自分の一行（書きなれた、小さめの字） */
+.card-line {
+  top: 21.47%;
+  height: calc(13.03% * 2);
+  font-size: 15px;
+  line-height: var(--row);
+  white-space: normal !important;
+  word-break: auto-phrase;
+  transform: rotate(-0.4deg);
+}
+/* 4段目：自分で書いたひとこと */
+.card-note {
+  top: 47.7%;
+  height: 13.03%;
+  font-size: 17px;
+  line-height: var(--row);
+  transform: rotate(0.5deg);
+}
+/* 何も書いていない段 */
+.card-note.empty {
+  opacity: 0;
 }
 .label-form {
   display: flex;

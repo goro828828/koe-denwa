@@ -247,27 +247,80 @@ function WeatherIcon({ kind, busy }: { kind: string | null; busy: boolean }) {
 }
 
 /** カセットのラベル（インデックスカード）。日付・時間帯・天気・自分のひとこと・未来の自分の一行 */
+/**
+ * 取り出したテープ：写真のカセット（ラベルには手書きの日付）と、ケースのインデックスカード。
+ * カードの1段目は番号・曜日・時間・天気、そのあとに未来の自分が書いた一行と、自分で書いたひとこと。
+ */
 function Label({ tape, weather, note }: { tape: Tape; weather?: string; note?: string }) {
   const d = labelDate(tape.at)
   const w = weather ?? tape.weather
   const n = note ?? tape.note
+  const wd = d.day.match(/（(.)）/)?.[1]
   return (
     <div className="label">
-      <div className="label-top">
-        <span className="label-no">No.{tape.index}</span>
-        <span className="label-date">
-          {d.year}　{d.day}　{d.time}
-          {w ? `　${w}` : ''}
-        </span>
+      <div className="real cassette-still">
+        <div className="deck">
+          <div className="window" aria-hidden="true">
+            <span className="reel-wrap">
+              <span className="pack" style={{ ['--a' as string]: 0 }} />
+              <span className="reel" />
+            </span>
+            <span className="reel-wrap">
+              <span className="pack" style={{ ['--a' as string]: 1 }} />
+              <span className="reel" />
+            </span>
+          </div>
+          <p className="deck-label dated">
+            <HandDate iso={tape.at} />
+          </p>
+        </div>
       </div>
-      <p className={`label-note${n ? '' : ' empty'}`}>{n || '　'}</p>
-      {tape.line && (
-        <p className="label-line">
-          <span className="label-line-from">未来の自分の字で：</span>
-          {tape.line}
+      <div className="index-card">
+        <p className="card-head">
+          <span className="card-no">No.{tape.index}</span>
+          <span className="card-meta">
+            {wd}曜・{d.time}
+            {w ? `・${w}` : ''}
+          </span>
         </p>
-      )}
+        {tape.line && <p className="card-line">{tape.line}</p>}
+        <p className={`card-note${n ? '' : ' empty'}`}>{n || '　'}</p>
+      </div>
     </div>
+  )
+}
+
+/** 手書きの数字で書いた日付（例：2026.12.2）。1文字ずつ、少しずつ傾きと高さがずれる */
+const JITTER = [
+  [-4, -1, 1.02],
+  [3, 1, 0.97],
+  [-2, 0, 1],
+  [5, -2, 1.04],
+  [-6, 1, 0.98],
+  [2, 2, 1.03],
+  [-3, -1, 0.96],
+  [4, 1, 1.01],
+  [-5, 0, 1.05],
+  [1, -2, 0.99],
+]
+function HandDate({ iso }: { iso: string }) {
+  const t = new Date(iso)
+  const text = `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}`
+  return (
+    <span className="hand-date" aria-label={`${t.getFullYear()}年${t.getMonth() + 1}月${t.getDate()}日`}>
+      {[...text].map((ch, i) => {
+        const [r, y, sc] = JITTER[(i * 7 + t.getDate()) % JITTER.length]
+        return (
+          <img
+            key={i}
+            src={`./hand/${ch === '.' ? 'dot' : ch}.png`}
+            alt=""
+            className={ch === '.' ? 'dot' : undefined}
+            style={{ transform: `translateY(${y}px) rotate(${r}deg) scale(${sc})` }}
+          />
+        )
+      })}
+    </span>
   )
 }
 
@@ -334,7 +387,9 @@ function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string
   return (
     <section className="scene done">
       <p className="done-lead">
-        テープを取り出すと、ラベルに、見覚えのある字で一行だけ書いてあった。
+        テープを取り出すと、ラベルに今日の日付。
+        <br />
+        カードには、見覚えのある字で一行だけ。
         <br />
         残りは、自分で書く。
       </p>
@@ -360,13 +415,13 @@ function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string
         </div>
         {finding === 'fail' && <p className="fine">天気が分かりませんでした（位置情報が使えないときは、自分で選んでください）。</p>}
         <label className="field-title" htmlFor="note">
-          ラベルに、ひとこと（書かなくてもいい）
+          カードに、ひとこと（書かなくてもいい）
         </label>
         <input id="note" className="note-input" value={note} maxLength={20} onChange={(e) => setNote(e.target.value)} placeholder="例：バイト帰り、雨の音" autoComplete="off" />
         <p className="fine right">{[...note].length}/20</p>
       </div>
       <button type="button" className="btn primary" onClick={() => onSave({ weather, note: note.trim() || undefined })}>
-        ラベルを貼って、しまう
+        ケースに入れて、しまう
       </button>
     </section>
   )
