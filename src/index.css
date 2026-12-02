@@ -1306,7 +1306,7 @@ audio {
   height: 17.4%;
   margin: 0;
   padding: 0;
-  background: url('/deck/itsuka.png') center / auto 92% no-repeat;
+  background: url('/deck/itsuka.png') center / auto 100% no-repeat;
   color: transparent;
   font-size: 0;
   transform: rotate(-1.5deg);
