@@ -1297,7 +1297,7 @@ audio {
 .real .deck.leader .pack::after {
   opacity: 1;
 }
-/* ラベル：鉛筆の走り書き */
+/* ラベル：ボールペンの走り書き */
 .real .deck-label {
   position: absolute;
   left: 7.34%;
@@ -1310,9 +1310,13 @@ audio {
   place-items: center;
   background: none;
   font-family: 'Mogiha Pen', var(--font);
-  font-size: clamp(16px, 5.4vw, 21px);
-  letter-spacing: 0.3em;
-  color: #2b2a33d9;
+  font-size: clamp(19px, 6.2vw, 24px);
+  letter-spacing: 0.22em;
+  /* 青黒いボールペンのインク。線を少し太らせ、紙に少しにじませる */
+  color: #1f2a5a;
+  -webkit-text-stroke: 0.5px #1f2a5a;
+  text-shadow: 0 0 0.6px #1f2a5a99, 0.3px 0.2px 0 #1f2a5a55;
+  mix-blend-mode: multiply;
   transform: rotate(-1.2deg);
 }
 /* 録音ランプ：テープカウンターの左隣に、赤い小さなレンズ */
