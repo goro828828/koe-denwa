@@ -1297,7 +1297,7 @@ audio {
 .real .deck.leader .pack::after {
   opacity: 1;
 }
-/* ラベル：ボールペンの走り書き */
+/* ラベル：サインペンの走り書き */
 .real .deck-label {
   position: absolute;
   left: 7.34%;
@@ -1310,12 +1310,13 @@ audio {
   place-items: center;
   background: none;
   font-family: 'Mogiha Pen', var(--font);
-  font-size: clamp(19px, 6.2vw, 24px);
+  font-size: clamp(20px, 6.6vw, 26px);
   letter-spacing: 0.22em;
-  /* 青黒いボールペンのインク。線を少し太らせ、紙に少しにじませる */
-  color: #1f2a5a;
-  -webkit-text-stroke: 0.5px #1f2a5a;
-  text-shadow: 0 0 0.6px #1f2a5a99, 0.3px 0.2px 0 #1f2a5a55;
+  /* 青黒いサインペンのインク。線をしっかり太らせ、紙に少しにじませる */
+  color: #1c2652;
+  -webkit-text-stroke: 1.6px #1c2652;
+  paint-order: stroke fill;
+  text-shadow: 0 0 1.2px #1c265299, 0.5px 0.4px 0 #1c265266;
   mix-blend-mode: multiply;
   transform: rotate(-1.2deg);
 }
