@@ -83,7 +83,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
         <Room weather={weather} dim={shot.dim ?? 1} push={leaving ? 1 : (shot.push ?? 0)} />
       </div>
       <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), wakeAudio(), onDone())}>
-        とばす
+        スキップ
       </button>
       {/* 字幕：今の一文だけを、映画の字幕のように */}
       <div className="movie-lines" aria-live="polite">
