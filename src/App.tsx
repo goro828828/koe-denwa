@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type TakenClip } from './Player'
-import { Consent, Intro, Tour } from './Onboarding'
+import { Consent, Intro } from './Onboarding'
 import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenIntro, loadSeenTour, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenIntro, saveSeenTour, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type InputMode, type Tape } from './lib/store'
@@ -22,7 +22,8 @@ export function App() {
     saveInputMode(m)
     setInputState(m)
   }, [])
-  const [touring, setTouring] = useState(() => !loadSeenTour())
+  // 1本目をしまって、はじめてホームに来たとき：「テープの束」を一度だけ光らせる（ボタンの解説はしない）
+  const [shelfGlow, setShelfGlow] = useState(false)
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
@@ -142,14 +143,8 @@ export function App() {
           weather={weather}
           weatherState={weatherState}
           onWeather={() => void toggleWeather()}
-        />
-      )}
-      {touring && screen.name === 'home' && (
-        <Tour
-          onDone={() => {
-            saveSeenTour()
-            setTouring(false)
-          }}
+          shelfGlow={shelfGlow}
+          onShelfGlowEnd={() => setShelfGlow(false)}
         />
       )}
       {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
@@ -158,6 +153,10 @@ export function App() {
           tape={screen.tape}
           weatherOn={weatherOn}
           onSave={(label) => {
+            if (!loadSeenTour()) {
+              saveSeenTour()
+              setShelfGlow(true)
+            }
             const next = tapes.map((t) => (t.id === screen.tape.id ? { ...t, ...label } : t))
             setTapes(next)
             saveTapes(next)
@@ -181,6 +180,8 @@ export function App() {
 }
 
 interface HomeProps {
+  shelfGlow?: boolean
+  onShelfGlowEnd?: () => void
   count: number
   onPlay: () => void
   onTapes: () => void
@@ -191,7 +192,7 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherState, onWeather }: HomeProps) {
+function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherState, onWeather, shelfGlow, onShelfGlowEnd }: HomeProps) {
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -237,8 +238,8 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
         </button>
-        <p className="fine">2〜3分・音が出ます。声を出せないときは、文字でも答えられます。</p>
-        <button type="button" className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
+        <p className="fine">2〜3分・音が出ます。文字でも答えられます。</p>
+        <button type="button" className={`text-btn light${shelfGlow ? ' glow' : ''}`} data-tour="tapes" onClick={onTapes} disabled={count === 0} onAnimationEnd={onShelfGlowEnd}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
         <p className="fine">録音した声や書いた言葉は、この端末の中だけに保存します。</p>
@@ -461,6 +462,8 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
           )}
         </div>
         {finding === 'fail' && <p className="fine">天気が分かりませんでした（位置情報が使えないときは、自分で選んでください）。</p>}
+        {/* 天気を初めて使うところで、何から調べているか・どこで止められるかを、一言だけ */}
+        {weatherOn && tape.index === 1 && finding !== 'fail' && <p className="fine">天気は、位置情報から調べています（位置は保存しません）。ホームの右上で止められます。</p>}
         <label className="field-title" htmlFor="note">
           カードに、ひとこと（書かなくてもいい）
         </label>

@@ -1039,70 +1039,6 @@ audio {
   justify-content: flex-end;
 }
 
-/* ---------- ボタンの解説（はじめて開いたときだけ） ---------- */
-.tour {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-}
-.tour-hole {
-  position: fixed;
-  border-radius: 14px;
-  box-shadow: 0 0 0 9999px #07060cd9;
-  outline: 2px solid var(--lamp);
-  transition: all 0.4s cubic-bezier(0.22, 0.8, 0.3, 1);
-  pointer-events: none;
-}
-.tour-card {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  max-width: 488px;
-  margin: 0 auto;
-  /* すりガラスのような、透ける札 */
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 30px rgba(0, 0, 0, 0.45);
-  color: var(--on);
-  border-radius: 14px;
-  padding: 14px 16px 10px;
-  animation: fade 0.4s ease both;
-}
-.tour-count {
-  margin: 0;
-  font-size: 11px;
-  color: var(--on-sub);
-}
-.tour-title {
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
-  margin: 2px 0 4px;
-  font-size: 17px;
-  font-weight: 700;
-}
-.tour-text {
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.8;
-}
-.tour-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
-}
-.tour-row .note-btn {
-  min-height: 44px;
-  padding: 8px 22px;
-  transform: none;
-}
-.tour-row .note-btn.main {
-  background: var(--accent);
-  color: #fff;
-}
-
 /* ---------- 屋根裏部屋（背景の写真とカーテン） ---------- */
 .room {
   position: fixed;
@@ -1141,13 +1077,6 @@ audio {
 }
 .home .fine {
   text-shadow: 0 1px 6px #000;
-}
-.tour-row .text-btn {
-  color: var(--on-sub);
-}
-.tour-row .note-btn.main {
-  border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .field-note {
   font-size: 11px;
@@ -1591,4 +1520,17 @@ audio {
 }
 @media (prefers-reduced-motion: reduce) {
   .player { transition: none; }
+}
+
+/* 1本目をしまって、はじめてホームに来たとき：「テープの束」が、ゆっくり一度だけ光る */
+.home .text-btn.glow {
+  animation: shelf-glow 3.2s ease-in-out 0.8s 1 both;
+  border-radius: 6px;
+}
+@keyframes shelf-glow {
+  0%, 100% { color: inherit; text-shadow: 0 1px 6px #000; }
+  45% { color: var(--lamp); text-shadow: 0 0 14px rgba(243, 201, 107, 0.85), 0 0 2px rgba(243, 201, 107, 0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .text-btn.glow { animation-duration: 0.01s; }
 }

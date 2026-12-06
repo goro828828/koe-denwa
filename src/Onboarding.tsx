@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Room } from './Room'
 import { wakeAudio } from './lib/sound'
 import { askMic } from './lib/recorder'
@@ -138,70 +138,6 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
         )}
       </div>
     </section>
-  )
-}
-
-/**
- * ホームのボタンの解説（はじめて開いたときだけ）。
- * 説明するボタンを明るく残して、まわりを暗くする。data-tour の名前でボタンを探す。
- */
-// 画面の上から順に（右上の天気 → はじめの話 → 下の再生する → テープの束）
-const STEPS: { target: string; title: string; text: string }[] = [
-  { target: 'weather', title: '天気', text: '窓の外の天気を、位置情報から調べて、テープとカードに入れる。\n押すと、位置情報を使うのをやめられる（位置は保存しない）。' },
-  { target: 'intro', title: 'はじめの話', text: 'はじめのムービーを、もう一度見られる。' },
-  { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。2〜3分。\n上の「声／文字」で、答え方をいつでも変えられる。' },
-  { target: 'tapes', title: 'テープの束', text: '録った声は、ここにたまる。\n声も記録も、この端末の外には出ない。' },
-]
-
-export function Tour({ onDone }: { onDone: () => void }) {
-  const [i, setI] = useState(0)
-  const [rect, setRect] = useState<DOMRect | null>(null)
-  const step = STEPS[i]
-  useLayoutEffect(() => {
-    const measure = () => setRect(document.querySelector(`[data-tour="${step.target}"]`)?.getBoundingClientRect() ?? null)
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [step])
-  const last = i === STEPS.length - 1
-  const pad = 8
-  // 説明の吹き出しは、ボタンが画面の上半分なら下に、下半分なら上に出す
-  const below = rect ? rect.top + rect.height / 2 < window.innerHeight / 2 : true
-  return (
-    <div className="tour" role="dialog" aria-modal="true" aria-label="ボタンの説明">
-      {rect && (
-        <span
-          className="tour-hole"
-          style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }}
-          aria-hidden="true"
-        />
-      )}
-      <div
-        className="tour-card"
-        style={rect ? (below ? { top: rect.bottom + pad + 14 } : { bottom: window.innerHeight - rect.top + pad + 14 }) : { top: '40%' }}
-      >
-        <p className="tour-count">
-          {i + 1} / {STEPS.length}
-        </p>
-        <p className="tour-title">{step.title}</p>
-        <p className="tour-text">
-          {step.text.split('\n').map((part, k) => (
-            <span key={k}>
-              {k > 0 && <br />}
-              {part}
-            </span>
-          ))}
-        </p>
-        <div className="tour-row">
-          <button type="button" className="text-btn" onClick={onDone}>
-            とばす
-          </button>
-          <button type="button" className="note-btn main" onClick={() => (last ? onDone() : setI(i + 1))}>
-            {last ? 'はじめる' : 'つぎへ'}
-          </button>
-        </div>
-      </div>
-    </div>
   )
 }
 
