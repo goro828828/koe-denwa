@@ -954,6 +954,9 @@ audio {
 .corner-btn svg.off {
   stroke-dasharray: 3 2.5;
 }
+.corner-btn svg.off .slash {
+  stroke-dasharray: none;
+}
 .corner-btn.on {
   border-color: var(--lamp);
 }

@@ -72,8 +72,8 @@ export const loadTapes = () => read<Tape[]>('tapes', [])
 /** はじめの話とボタンの解説を見たか */
 export const loadSeenIntro = () => read<boolean>('seen-intro', false)
 export const saveSeenIntro = () => write('seen-intro', true)
-/** 天気をテープとラベルに入れるか（位置そのものは保存しない） */
-export const loadWeatherOn = () => read<boolean>('weather-on', false)
+/** 天気をテープとカードに入れるか（ふだんは入れる。ホーム右上のボタンで止められる。位置そのものは保存しない） */
+export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)
 

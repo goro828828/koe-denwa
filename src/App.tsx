@@ -17,16 +17,23 @@ export function App() {
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
   const [weatherState, setWeatherState] = useState<'idle' | 'busy' | 'fail'>('idle')
-  const lookWeather = useCallback(async () => {
+  // 天気：ふだんは自動で調べる（はじめのムービーが終わってから。位置情報の許可を聞くのは、そのとき一度だけ）。
+  // ホーム右上のボタンで止められる。止めているあいだは、位置情報を使わない。
+  // 自動で調べて分からなかったとき（許可しなかったなど）は、何も言わない。ボタンを押して分からなかったときだけ知らせる
+  const lookWeather = useCallback(async (manual = false) => {
     setWeatherState('busy')
     const w = await weatherHere()
     setWeather(w)
-    setWeatherState(w ? 'idle' : 'fail')
+    setWeatherState(w || !manual ? 'idle' : 'fail')
     return w
   }, [])
+  const inIntro = screen.name === 'intro'
+  const looked = useRef(false)
   useEffect(() => {
-    if (weatherOn) void lookWeather()
-  }, [weatherOn, lookWeather])
+    if (!weatherOn || inIntro || looked.current) return
+    looked.current = true
+    void lookWeather()
+  }, [weatherOn, inIntro, lookWeather])
   const toggleWeather = async () => {
     if (weatherOn) {
       saveWeatherOn(false)
@@ -35,11 +42,10 @@ export function App() {
       setWeatherState('idle')
       return
     }
-    const w = await lookWeather()
-    if (w) {
-      saveWeatherOn(true)
-      setWeatherOn(true)
-    }
+    looked.current = true
+    saveWeatherOn(true)
+    setWeatherOn(true)
+    await lookWeather(true)
   }
 
   const startTape = () => {
@@ -121,6 +127,7 @@ export function App() {
       {screen.name === 'done' && (
         <Done
           tape={screen.tape}
+          weatherOn={weatherOn}
           onSave={(label) => {
             const next = tapes.map((t) => (t.id === screen.tape.id ? { ...t, ...label } : t))
             setTapes(next)
@@ -156,18 +163,19 @@ interface HomeProps {
 }
 
 function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherState, onWeather }: HomeProps) {
-  const weatherLabel = !weatherOn
-    ? weatherState === 'busy'
+  const weatherLabel =
+    weatherState === 'busy'
       ? '天気を調べています'
-      : '天気をテープとラベルに入れる（位置情報をそのときだけ使い、保存しません）'
-    : weather
-      ? `天気：${weather}（押すと、入れないようにする）`
-      : '天気を入れる設定（押すと、入れないようにする）'
+      : !weatherOn
+        ? '天気を入れていません（押すと、また位置情報から天気を入れる）'
+        : weather
+          ? `天気：${weather}（押すと、位置情報を使うのをやめる）`
+          : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
     <section className="scene home">
       <div className="corner">
         <button type="button" className={`corner-btn${weatherOn ? ' on' : ''}`} data-tour="weather" onClick={onWeather} disabled={weatherState === 'busy'} aria-label={weatherLabel} title={weatherLabel}>
-          <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} />
+          <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} off={!weatherOn} />
         </button>
         <button type="button" className="corner-btn" data-tour="intro" onClick={onIntro} aria-label="はじめの話を見る" title="はじめの話を見る">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -217,7 +225,15 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
 }
 
 /** 天気の印（入れない設定のときは、線だけの雲） */
-function WeatherIcon({ kind, busy }: { kind: string | null; busy: boolean }) {
+function WeatherIcon({ kind, busy, off }: { kind: string | null; busy: boolean; off?: boolean }) {
+  // 止めているときは、雲に斜めの線
+  if (off && !busy)
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="off">
+        <path d="M7 18h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.4A3.3 3.3 0 0 0 7 18Z" />
+        <path d="M4 4l16 16" className="slash" />
+      </svg>
+    )
   if (busy) return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" strokeDasharray="4 3" className="spin" /></svg>
   if (kind === '晴れ')
     return (
@@ -363,11 +379,12 @@ function ClipRow({ clip }: { clip: Clip }) {
 }
 
 /** テープを取り出して、ラベルを書く（天気とひとことは、書かなくてもいい） */
-function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string; note?: string }) => void }) {
+function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onSave: (label: { weather?: string; note?: string }) => void }) {
   const [weather, setWeather] = useState<string | undefined>(tape.weather)
   const [note, setNote] = useState('')
   // 今日の天気は、自動で書く（分かっていればそのまま、分からなければ現在地の天気を調べる。違っていたら選びなおせる）
-  const [finding, setFinding] = useState<'idle' | 'busy' | 'auto' | 'fail'>(tape.weather ? 'auto' : 'busy')
+  // （天気を止めているときは、位置情報を使わない。自分で選ぶだけ）
+  const [finding, setFinding] = useState<'idle' | 'busy' | 'auto' | 'fail'>(tape.weather ? 'auto' : weatherOn ? 'busy' : 'idle')
   const touched = useRef(false)
   const lookup = useCallback(async () => {
     setFinding('busy')
@@ -378,8 +395,8 @@ function Done({ tape, onSave }: { tape: Tape; onSave: (label: { weather?: string
     } else setFinding('fail')
   }, [])
   useEffect(() => {
-    if (!tape.weather) void lookup()
-  }, [tape.weather, lookup])
+    if (!tape.weather && weatherOn) void lookup()
+  }, [tape.weather, weatherOn, lookup])
   const pick = (w: string) => {
     touched.current = true
     setWeather(weather === w ? undefined : w)

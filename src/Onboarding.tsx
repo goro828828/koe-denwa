@@ -134,7 +134,7 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
  */
 // 画面の上から順に（右上の天気 → はじめの話 → 下の再生する → テープの束）
 const STEPS: { target: string; title: string; text: string }[] = [
-  { target: 'weather', title: '天気', text: '押すと、窓の外の天気を、テープとラベルに入れておける。\n位置情報はそのときだけ使い、保存しない。' },
+  { target: 'weather', title: '天気', text: '窓の外の天気を、位置情報から調べて、テープとカードに入れる。\n押すと、位置情報を使うのをやめられる（位置は保存しない）。' },
   { target: 'intro', title: 'はじめの話', text: 'さっきのムービーを、もう一度見られる。' },
   { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。\n声を出せる場所で、2〜3分。' },
   { target: 'tapes', title: 'テープの束', text: '録った声は、ここにたまる。\n声も記録も、この端末の外には出ない。' },
