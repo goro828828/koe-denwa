@@ -21,7 +21,8 @@ import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
 import { agoLabel } from './lib/store'
 
 export type Step =
-  | { kind: 'say'; lines: string[] }
+  /** focus：この言葉のあいだ、カメラがラジカセのそのボタンに寄る（はじめてのテープで、答え方を教えるとき） */
+  | { kind: 'say'; lines: string[]; focus?: 'rec' | 'toggle' }
   /** テープが止まり、録音を待つ。label はテープの中身の一覧に出す問い */
   | { kind: 'listen'; clip: ClipKind; label: string; ack: string[]; skipAck: string[]; ambient?: boolean }
   | { kind: 'return'; tape: Tape }
@@ -167,14 +168,22 @@ export function buildTape(c: TapeCtx): Step[] {
         // 1本目は「変なこと言ってるのは、分かってる。」から、「……それより、」で今日の話へ
         c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : `${c.index === 1 ? '……それより、' : ''}${timeTouch(h)}`,
         '……ねえ。今日は、どんな一日だった？',
-        // 1本目だけ、答え方を、聞いたすぐあとに（このテープは、録音もできる）
-        ...(c.index === 1
-          ? c.input === 'text'
-            ? ['このテープ、言葉を書きこむこともできるんだ。', '下に書いて答えてくれたら、ちゃんと、こっちに届くから。']
-            : ['このテープ、録音もできるんだ。', '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。']
-          : []),
       ],
     },
+    // 1本目だけ、答え方を、聞いたすぐあとに。カメラが録音ボタン → 答え方の切り替えへ寄る
+    ...((c.index === 1
+      ? c.input === 'text'
+        ? [
+            { kind: 'say', lines: ['このテープ、言葉を書きこむこともできるんだ。', '下に書いて答えてくれたら、ちゃんと、こっちに届くから。'] },
+            { kind: 'say', lines: ['……声で話したくなったら、上の、ここ。', '押すと、声に変えられるよ。'], focus: 'toggle' },
+            { kind: 'say', lines: ['……それで。今日は、どんな一日だった？'] },
+          ]
+        : [
+            { kind: 'say', lines: ['このテープ、録音もできるんだ。', '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。'], focus: 'rec' },
+            { kind: 'say', lines: ['……声を出しにくいときは、上の、ここ。', '押すと、文字でも答えられるよ。'], focus: 'toggle' },
+            { kind: 'say', lines: ['……それで。今日は、どんな一日だった？'] },
+          ]
+      : []) as Step[]),
     {
       kind: 'listen',
       clip: 'day',

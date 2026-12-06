@@ -70,6 +70,29 @@ export function Player({
     onInputRef.current = onInput
   }, [onInput])
   const [answer, setAnswer] = useState('')
+  // カメラワーク：答え方を教えるとき、ラジカセのボタンに寄る
+  const [focus, setFocus] = useState<'rec' | 'toggle' | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const [cam, setCam] = useState<{ t: string; x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const sec = sectionRef.current
+    if (!focus || !sec) {
+      setCam(null)
+      return
+    }
+    const el = sec.querySelector<HTMLElement>(focus === 'rec' ? '.key.rec' : '.input-toggle')
+    if (!el) return
+    // 寄る前の位置で測る（section の左上を原点に）
+    const sr = sec.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const px = r.left + r.width / 2 - sr.left
+    const py = r.top + r.height / 2 - sr.top
+    const s = focus === 'rec' ? 2.1 : 2.4
+    // 寄ったあと、ボタンが画面のどこに来るか（字幕は、その反対側に出す）
+    const cx = sr.width / 2
+    const cy = sr.height * (focus === 'rec' ? 0.42 : 0.34)
+    setCam({ t: `translate(${cx - s * px}px, ${cy - s * py}px) scale(${s})`, x: cx + sr.left, y: cy + sr.top })
+  }, [focus])
   const [switchNote, setSwitchNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [mode, setMode] = useState<Mode>(armed ? 'ready' : 'playing')
@@ -199,7 +222,19 @@ export function Player({
       startHiss()
       await wait(1200)
       for (const step of buildTape(ctx)) {
-        if (step.kind === 'say') await say(step.lines)
+        if (step.kind === 'say') {
+          // カメラが、そのボタンへ寄る（言い終わったら、引く）
+          if (step.focus) {
+            setFocus(step.focus)
+            await wait(900)
+          }
+          await say(step.lines)
+          if (step.focus) {
+            await wait(400)
+            setFocus(null)
+            await wait(900)
+          }
+        }
         else if (step.kind === 'listen') {
           // 声で答えるつもりでも、マイクが使えないなら、文字に切り替える
           if (!canRecord() && inputRef.current === 'voice') {
@@ -500,8 +535,10 @@ export function Player({
                     : '画面の左を長押しで巻き戻し、右を押すと早送り'
               : ''
 
+  const nowText = lines.find((l) => l.role === 'now')?.text ?? lines[lines.length - 1]?.text ?? ''
   return (
-    <section className="scene player real">
+    <>
+    <section ref={sectionRef} className={`scene player real${cam ? ' zoomed' : ''}`} style={cam ? { transform: cam.t } : undefined}>
       <header className="player-head">
         <span className="head-left">
         <span>みらいテープ　{ctx.index}本目</span>
@@ -637,6 +674,18 @@ export function Player({
         </div>
       )}
     </section>
+    {/* 寄っているあいだ：まわりを暗くして、ボタンのところだけ明るく。言葉は、寄った画面の上に字幕で */}
+    <div
+      className={`focus-dim${cam ? ' on' : ''}`}
+      style={cam ? { background: `radial-gradient(circle at ${cam.x}px ${cam.y}px, transparent 0, transparent ${focus === 'rec' ? 70 : 64}px, rgba(5, 5, 8, 0.72) ${focus === 'rec' ? 130 : 118}px)` } : undefined}
+      aria-hidden="true"
+    />
+    {cam && (
+      <p key={nowText} className="focus-caption" style={{ top: focus === 'rec' ? '64%' : '56%' }} aria-hidden="true">
+        {nowText}
+      </p>
+    )}
+    </>
   )
 }
 

@@ -208,7 +208,8 @@ export function Tour({ onDone }: { onDone: () => void }) {
 /**
  * はじめる前に（はじめて開いたとき、ムービーより前に一度だけ）。
  * 暗い画面に文字だけで、声を録ること・保存は端末の中だけなことを伝えて、答え方（声／文字）を選んでもらう。
- * 「マイクを使う」を押したら、その場でマイクの許可を聞く。使えなければ文字にする。
+ * 「わかった」を押したら、その場でマイクの許可を聞く（使えなければ文字にする）。「マイクを使わない」なら文字で。
+ * 声で伝えてほしいアプリだけれど、「マイクを使う？」と迫らないように、ボタンは「わかった」にしている。
  */
 export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
   const [state, setState] = useState<'ask' | 'busy' | 'nomic'>('ask')
@@ -253,10 +254,10 @@ export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
         ) : (
           <>
             <button type="button" className="btn primary" onClick={() => void useMic()} disabled={state === 'busy'}>
-              {state === 'busy' ? 'マイクを確かめています…' : 'マイクを使う'}
+              {state === 'busy' ? '……' : 'わかった'}
             </button>
             <button type="button" className="text-btn light" onClick={() => (wakeAudio(), onDone('text'))} disabled={state === 'busy'}>
-              声は使わず、文字で答える
+              マイクを使わない
             </button>
           </>
         )}
