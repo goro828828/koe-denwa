@@ -31,13 +31,12 @@ const SHOTS: Shot[] = [
   { text: '見覚えはない。\nなのに、ラベルは自分の字で\n「いつか」とだけ。', photo: 'tape' },
   { text: '気がつくと、古い屋根裏にいた。', room: true, dim: 0.6, push: 0 },
   { text: '机の上に、古いラジカセが一台。', room: true, dim: 0.45, push: 0.55 },
-  { text: 'このラジカセに残した声は、\n誰にも届かない。', room: true, dim: 0.5, push: 0.85 },
-  { text: '……いつかの自分、以外には。', room: true, dim: 0.6, push: 1, accent: true },
+  { text: '……拾ったカセットを、\n入れてみる？', room: true, dim: 0.5, push: 0.85, accent: true },
 ]
 const PHOTOS: Photo[] = ['street', 'tape']
 const readMs = (line: string) => 2800 + [...line].length * 85
 
-/** first：はじめて開いたとき。最後の一文のあと、ボタンを挟まずに、そのままラジカセ（1本目のテープ）へ */
+/** first：はじめて開いたとき。最後の「入れてみる？」で、ボタン「入れてみる」を押すと、そのままラジカセ（1本目のテープ）へ */
 export function Intro({ onDone, weather, first = false }: { onDone: () => void; weather?: string | null; first?: boolean }) {
   const [shown, setShown] = useState(1)
   const ready = shown >= SHOTS.length
@@ -47,11 +46,6 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
     setLeaving(true)
     window.setTimeout(onDone, 900)
   }, [onDone])
-  useEffect(() => {
-    if (!first || !ready || leaving) return
-    const t = window.setTimeout(leave, readMs(SHOTS[SHOTS.length - 1].text) + 600)
-    return () => window.clearTimeout(t)
-  }, [first, ready, leaving, leave])
   // 長押し：0.3秒押したら、押しているあいだ 0.45秒ごとに次の文へ（離したあとのタップでは、もう進めない）
   const holdTimer = useRef<number | undefined>(undefined)
   const held = useRef(false)
@@ -99,7 +93,6 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
           return
         }
         if (!ready) setShown((n) => n + 1)
-        else if (first && !leaving) leave()
       }}
     >
       {PHOTOS.map((p) => (
@@ -111,7 +104,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
         />
       ))}
       <div className={`movie-room${roomOn ? ' on' : ''}`} aria-hidden="true">
-        <Room weather={weather} dim={shot.dim ?? 1} push={shot.push ?? 0} />
+        <Room weather={weather} dim={shot.dim ?? 1} push={leaving ? 1 : (shot.push ?? 0)} />
       </div>
       <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), onDone())}>
         とばす
@@ -128,9 +121,13 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
         </p>
       </div>
       <div className="intro-foot">
-        {ready && first ? null : ready ? (
+        {ready && first ? (
+          <button type="button" className="btn primary" onClick={leave} disabled={leaving}>
+            入れてみる
+          </button>
+        ) : ready ? (
           <button type="button" className="btn primary" onClick={onDone}>
-            ラジカセを見る
+            ホームにもどる
           </button>
         ) : (
           <p className="fine">{holding ? '早送り中…' : '画面をタップすると次へ。長押しで早送り'}</p>
