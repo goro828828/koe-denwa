@@ -309,6 +309,8 @@ select {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.sub-stack.moving {
   transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 .sub {

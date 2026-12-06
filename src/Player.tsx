@@ -522,30 +522,48 @@ function Subtitles({ lines }: { lines: Line[] }) {
   })()
   // 今の一行が、いつも字幕の枠のまんなかに来るように、行の束ごと上下にずらす
   // （上に前の行、下に巻き戻したこの先の行がいくつあっても、今の一行は動かない場所に）
-  const center = useCallback((animate: boolean) => {
+  // Safari は「一瞬だけ transition を切る」が効かないことがあるので、
+  // 束は最初は transition なし（CSS）で置き、置けてから数フレーム後に .moving を付けて動けるようにする
+  const center = useCallback(() => {
     const st = stack.current
     const box = st?.parentElement
     const now = nowId === undefined ? undefined : els.current.get(nowId)
     if (!st || !box || !now) return false
     const y = box.clientHeight / 2 - (now.offsetTop + now.offsetHeight / 2)
-    if (!animate) st.style.transition = 'none'
     st.style.transform = `translateY(${Math.round(y)}px)`
-    if (!animate) {
-      void st.offsetHeight
-      st.style.transition = ''
-    }
     return true
   }, [nowId])
-  const first = useRef(true)
-  // 最初の一行は、束をその場に置いてから（上から降ってこないように）、ほかの行と同じく下から浮かべる
+  const raf = useRef(0)
   useLayoutEffect(() => {
-    if (center(!first.current)) first.current = false
-    else first.current = true
+    const st = stack.current
+    const placed = center()
+    if (!st) return
+    if (!placed) {
+      cancelAnimationFrame(raf.current)
+      st.classList.remove('moving')
+      return
+    }
+    if (st.classList.contains('moving')) return
+    raf.current = requestAnimationFrame(() => {
+      raf.current = requestAnimationFrame(() => st.classList.add('moving'))
+    })
   }, [lines, center])
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+  // 画面の大きさが変わったら、動かさずに置き直す
   useEffect(() => {
-    const on = () => center(false)
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    const st = stack.current
+    const box = st?.parentElement
+    if (!st || !box) return
+    const on = () => {
+      const was = st.classList.contains('moving')
+      st.classList.remove('moving')
+      center()
+      void st.offsetHeight
+      if (was) requestAnimationFrame(() => requestAnimationFrame(() => st.classList.add('moving')))
+    }
+    const ro = new ResizeObserver(on)
+    ro.observe(box)
+    return () => ro.disconnect()
   }, [center])
   useLayoutEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -559,13 +577,13 @@ function Subtitles({ lines }: { lines: Line[] }) {
       if (before === undefined) {
         const t = el.firstElementChild as HTMLElement | null
         if (!t) return
-        t.style.transition = 'none'
-        t.style.opacity = '0'
-        t.style.transform = 'translateY(14px)'
-        void t.offsetHeight
-        t.style.transition = ''
-        t.style.opacity = ''
-        t.style.transform = ''
+        t.animate(
+          [
+            { opacity: 0, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 900, easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)' },
+        )
         return
       }
       if (before === top) return
