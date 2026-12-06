@@ -476,19 +476,23 @@ function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; in
   return (
     <section className="scene tapes">
       <header className="cards-head">
-        <button type="button" className="text-btn light" onClick={current ? () => setOpen(undefined) : onBack}>
-          ← もどる
+        <button type="button" className="back-btn" onClick={current ? () => setOpen(undefined) : onBack} aria-label="もどる" title="もどる">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
         </button>
         <h2>テープの束</h2>
         {/* はじめのムービーを、もう一度（テープを拾った日のこと） */}
-        {!current && (
-          <button type="button" className="intro-again" onClick={onIntro}>
+        {!current ? (
+          <button type="button" className="intro-again" onClick={onIntro} aria-label="はじめの話を見る">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" />
               <path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4" />
             </svg>
-            はじめの話
+            <span className="intro-again-label">はじめの話</span>
           </button>
+        ) : (
+          <span />
         )}
       </header>
       {current ? (

@@ -573,13 +573,46 @@ audio {
   gap: 16px;
 }
 .cards-head {
-  display: flex;
+  /* 左右を同じ幅にして、見出しを、いつも画面のまんなかに */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 8px;
+}
+.cards-head > :first-child {
+  justify-self: start;
+}
+.cards-head > :last-child {
+  justify-self: end;
 }
 .cards-head h2 {
   margin: 0;
   font-size: 18px;
+  text-align: center;
+}
+.back-btn {
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--on);
+  cursor: pointer;
+}
+.back-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.back-btn:focus-visible {
+  outline: 2px solid var(--lamp);
 }
 .stack {
   list-style: none;
@@ -1531,7 +1564,6 @@ audio {
 }
 /* テープの束：はじめのムービーを、もう一度 */
 .intro-again {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1563,6 +1595,6 @@ audio {
   white-space: nowrap;
 }
 @media (max-width: 359px) {
-  .cards-head h2 { font-size: 16px; }
-  .intro-again { padding: 4px 9px; gap: 4px; }
+  .intro-again { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .intro-again-label { display: none; }
 }
