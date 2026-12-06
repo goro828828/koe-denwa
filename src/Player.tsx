@@ -526,7 +526,7 @@ function Subtitles({ lines }: { lines: Line[] }) {
     const st = stack.current
     const box = st?.parentElement
     const now = nowId === undefined ? undefined : els.current.get(nowId)
-    if (!st || !box || !now) return
+    if (!st || !box || !now) return false
     const y = box.clientHeight / 2 - (now.offsetTop + now.offsetHeight / 2)
     if (!animate) st.style.transition = 'none'
     st.style.transform = `translateY(${Math.round(y)}px)`
@@ -534,11 +534,13 @@ function Subtitles({ lines }: { lines: Line[] }) {
       void st.offsetHeight
       st.style.transition = ''
     }
+    return true
   }, [nowId])
   const first = useRef(true)
+  // 最初の一行は、束をその場に置いてから（上から降ってこないように）、ほかの行と同じく下から浮かべる
   useLayoutEffect(() => {
-    center(!first.current)
-    first.current = false
+    if (center(!first.current)) first.current = false
+    else first.current = true
   }, [lines, center])
   useEffect(() => {
     const on = () => center(false)
