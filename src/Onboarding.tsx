@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Room } from './Room'
 import { wakeAudio } from './lib/sound'
+import { askMic } from './lib/recorder'
+import type { InputMode } from './lib/store'
 
 /**
  * はじめのムービー（はじめて開いたときと、ホーム右上の「はじめの話」から）
@@ -147,7 +149,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
 const STEPS: { target: string; title: string; text: string }[] = [
   { target: 'weather', title: '天気', text: '窓の外の天気を、位置情報から調べて、テープとカードに入れる。\n押すと、位置情報を使うのをやめられる（位置は保存しない）。' },
   { target: 'intro', title: 'はじめの話', text: 'はじめのムービーを、もう一度見られる。' },
-  { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。\n声を出せる場所で、2〜3分。' },
+  { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。2〜3分。\n上の「声／文字」で、答え方をいつでも変えられる。' },
   { target: 'tapes', title: 'テープの束', text: '録った声は、ここにたまる。\n声も記録も、この端末の外には出ない。' },
 ]
 
@@ -200,5 +202,65 @@ export function Tour({ onDone }: { onDone: () => void }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * はじめる前に（はじめて開いたとき、ムービーより前に一度だけ）。
+ * 暗い画面に文字だけで、声を録ること・保存は端末の中だけなことを伝えて、答え方（声／文字）を選んでもらう。
+ * 「マイクを使う」を押したら、その場でマイクの許可を聞く。使えなければ文字にする。
+ */
+export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
+  const [state, setState] = useState<'ask' | 'busy' | 'nomic'>('ask')
+  const lines: { text: string; lead?: boolean }[] = [
+    { text: 'はじめる前に。', lead: true },
+    { text: 'このアプリでは、テープに向かって\n話した声を、録音して残します。' },
+    { text: '録音した声や書いた言葉は、\nこの端末の中にだけ保存されます。\nどこにも送られず、\nほかの誰にも届きません。' },
+    { text: '声を出しにくいときは、\n文字で答えることもできます。\nテープの途中でも、\nいつでも切り替えられます。' },
+  ]
+  const useMic = async () => {
+    wakeAudio()
+    setState('busy')
+    if (await askMic()) onDone('voice')
+    else setState('nomic')
+  }
+  return (
+    <section className="consent" aria-labelledby="consent-title">
+      <div className="consent-lines">
+        {lines.map((l, i) => (
+          <p key={i} id={i === 0 ? 'consent-title' : undefined} className={l.lead ? 'lead' : undefined} style={{ animationDelay: `${0.4 + i * 1.1}s` }}>
+            {l.text.split('\n').map((part, k) => (
+              <span key={k}>
+                {k > 0 && <br />}
+                {part}
+              </span>
+            ))}
+          </p>
+        ))}
+        {state === 'nomic' && (
+          <p role="status" style={{ animationDelay: '0s' }}>
+            マイクが使えなかったので、文字で答えられるようにしました。
+            <br />
+            あとから、テープの途中で声に切り替えることもできます。
+          </p>
+        )}
+      </div>
+      <div className="consent-foot" style={{ animationDelay: `${0.4 + lines.length * 1.1}s` }}>
+        {state === 'nomic' ? (
+          <button type="button" className="btn primary" onClick={() => (wakeAudio(), onDone('text'))}>
+            はじめる
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn primary" onClick={() => void useMic()} disabled={state === 'busy'}>
+              {state === 'busy' ? 'マイクを確かめています…' : 'マイクを使う'}
+            </button>
+            <button type="button" className="text-btn light" onClick={() => (wakeAudio(), onDone('text'))} disabled={state === 'busy'}>
+              声は使わず、文字で答える
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   )
 }

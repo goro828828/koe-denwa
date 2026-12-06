@@ -38,6 +38,8 @@ export interface TapeCtx {
   lastAt?: string
   /** 窓の外の天気（天気のボタンで許可したときだけ。晴れ・くもり・雨・雪） */
   weather?: string
+  /** 答え方（テープを入れたときの設定）。文字のときは、答え方の説明や、声を前提にした頼み方を言いかえる */
+  input?: 'voice' | 'text'
 }
 
 /** 録音のはずなのに、なぜか今の天気を言い当てる */
@@ -86,10 +88,12 @@ function timeTouch(h: number) {
   return '一日、おつかれさま。'
 }
 
-const SENSE: Record<Sense, { noun: string; ask: string[]; label: string; ack: string[]; ambient?: boolean }> = {
+const SENSE: Record<Sense, { noun: string; ask: string[]; askText?: string[]; label: string; labelText?: string; ack: string[]; ambient?: boolean }> = {
   hear: {
     noun: '音',
     ask: ['少しだけ、目を閉じて。', '……そっちの音、10秒だけ、このテープに入れてくれる？ 話さなくていいから。'],
+    askText: ['少しだけ、目を閉じて。', '……そっちで、今、何が聞こえる？ 書いてみて。'],
+    labelText: '今、聞こえている音',
     label: 'そっちの音を、10秒',
     ack: ['……ああ。この音。', '……ずっと、覚えてる。'],
     ambient: true,
@@ -97,6 +101,7 @@ const SENSE: Record<Sense, { noun: string; ask: string[]; label: string; ack: st
   see: {
     noun: '景色',
     ask: ['少しだけ、画面から目を離して。まわりを見てみて。', '……何が見えた？ テープに、話してみて。'],
+    askText: ['少しだけ、画面から目を離して。まわりを見てみて。', '……何が見えた？ 書いてみて。'],
     label: '今、何が見える？',
     ack: ['……うん。', '目を閉じると、こっちにも見える気がする。'],
   },
@@ -163,7 +168,11 @@ export function buildTape(c: TapeCtx): Step[] {
         c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : `${c.index === 1 ? '……それより、' : ''}${timeTouch(h)}`,
         '……ねえ。今日は、どんな一日だった？',
         // 1本目だけ、答え方を、聞いたすぐあとに（このテープは、録音もできる）
-        ...(c.index === 1 ? ['このテープ、録音もできるんだ。', '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。'] : []),
+        ...(c.index === 1
+          ? c.input === 'text'
+            ? ['このテープ、言葉を書きこむこともできるんだ。', '下に書いて答えてくれたら、ちゃんと、こっちに届くから。']
+            : ['このテープ、録音もできるんだ。', '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。']
+          : []),
       ],
     },
     {
@@ -182,8 +191,8 @@ export function buildTape(c: TapeCtx): Step[] {
     )
   }
   steps.push(
-    { kind: 'say', lines: [c.index === 1 ? 'ひとつ、お願いしていい？' : '今日も、ひとつお願いしていい？', ...s.ask] },
-    { kind: 'listen', clip: 'sense', label: s.label, ack: s.ack, skipAck: ['……うん、大丈夫。'], ambient: s.ambient },
+    { kind: 'say', lines: [c.index === 1 ? 'ひとつ、お願いしていい？' : '今日も、ひとつお願いしていい？', ...(c.input === 'text' && s.askText ? s.askText : s.ask)] },
+    { kind: 'listen', clip: 'sense', label: c.input === 'text' && s.labelText ? s.labelText : s.label, ack: s.ack, skipAck: ['……うん、大丈夫。'], ambient: s.ambient },
     { kind: 'say', lines: [`今、そっちにある${s.noun}。`, `こっちからしたら、もう戻れない時間の${s.noun}なんだよ。`, '……でも、きみは今、そこにいるんだね。'] },
     { kind: 'say', lines: ['……最後に。', 'いつかの自分に、ひとこと。'] },
     {

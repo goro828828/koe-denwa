@@ -21,6 +21,8 @@ export interface Clip {
   /** 未来の自分が聞いたこと（テープの中身の一覧に出す） */
   prompt: string
   sec: number
+  /** 声ではなく文字で答えたとき、その言葉（このときは IndexedDB に声はない） */
+  text?: string
 }
 
 export interface Tape {
@@ -72,6 +74,10 @@ export const loadTapes = () => read<Tape[]>('tapes', [])
 /** はじめの話とボタンの解説を見たか */
 export const loadSeenIntro = () => read<boolean>('seen-intro', false)
 export const saveSeenIntro = () => write('seen-intro', true)
+/** 答え方：声（マイク）か、文字か。はじめて開いたときの最初の画面で選ぶ（未設定なら null）。テープの途中でも切り替えられる */
+export type InputMode = 'voice' | 'text'
+export const loadInputMode = () => read<InputMode | null>('input', null)
+export const saveInputMode = (m: InputMode) => write('input', m)
 // ホームのボタンの説明を見たか（はじめてのテープを聞き終えて、ホームに来たときに一度だけ出す）
 export const loadSeenTour = () => read<boolean>('seen-tour', false)
 export const saveSeenTour = () => write('seen-tour', true)

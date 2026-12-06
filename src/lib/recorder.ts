@@ -43,3 +43,15 @@ export async function startRecording(): Promise<Recording> {
     done,
   }
 }
+
+/** マイクを使ってよいか、先に聞いておく（許可されたら、すぐにマイクを止める）。使えるなら true */
+export async function askMic(): Promise<boolean> {
+  if (!canRecord()) return false
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    stream.getTracks().forEach((t) => t.stop())
+    return true
+  } catch {
+    return false
+  }
+}

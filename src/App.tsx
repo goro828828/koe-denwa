@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Player, type TakenClip } from './Player'
-import { Intro, Tour } from './Onboarding'
+import { Consent, Intro, Tour } from './Onboarding'
 import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadSeenIntro, loadSeenTour, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveSeenIntro, saveSeenTour, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type Tape } from './lib/store'
+import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenIntro, loadSeenTour, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenIntro, saveSeenTour, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { WEATHERS, weatherHere } from './lib/weather'
 
-type Screen = { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
+type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
 
 export function App() {
   const [tapes, setTapes] = useState<Tape[]>(loadTapes)
   // はじめて開いたときは、はじめの話 → そのまま1本目のテープ（▶ 再生を押すと回る）→ ラベル → ホーム（ここで初めてボタンの解説）
   // 物語を途中で切らずに、アプリの使い方は、1本目を聞き終えてから
-  const [screen, setScreen] = useState<Screen>(() => (loadSeenIntro() ? { name: 'home' } : { name: 'intro', first: true }))
+  // いちばん最初は、暗い画面で「はじめる前に」（声のこと・保存のこと・答え方）→ ムービー
+  const [screen, setScreen] = useState<Screen>(() =>
+    loadSeenIntro() ? { name: 'home' } : loadInputMode() ? { name: 'intro', first: true } : { name: 'consent' },
+  )
+  // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
+  const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
+  const setInput = useCallback((m: InputMode) => {
+    saveInputMode(m)
+    setInputState(m)
+  }, [])
   const [touring, setTouring] = useState(() => !loadSeenTour())
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
@@ -29,7 +38,7 @@ export function App() {
     return w
   }, [])
   // はじめの話と、そこから続く1本目のテープのあいだは、位置情報の許可を聞かない（物語を途中で切らないように）
-  const inIntro = screen.name === 'intro' || (screen.name === 'play' && !!screen.first)
+  const inIntro = screen.name === 'consent' || screen.name === 'intro' || (screen.name === 'play' && !!screen.first)
   const looked = useRef(false)
   useEffect(() => {
     if (!weatherOn || inIntro || looked.current) return
@@ -63,6 +72,7 @@ export function App() {
         event: eventFor(tapes, now),
         lastAt: tapes[tapes.length - 1]?.at,
         weather: weatherOn && weather ? weather : undefined,
+        input,
       },
       first,
     })
@@ -75,7 +85,8 @@ export function App() {
       const clips: Clip[] = []
       for (const c of taken) {
         const id = newId()
-        if (await saveVoice(id, c.blob)) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec })
+        if (c.text) clips.push({ id, kind: c.kind, prompt: c.label, sec: 0, text: c.text })
+        else if (c.blob && (await saveVoice(id, c.blob))) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec })
       }
       const now = new Date().toISOString()
       const tape: Tape = {
@@ -100,7 +111,15 @@ export function App() {
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
-      {screen.name !== 'intro' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />}
+      {screen.name === 'consent' && (
+        <Consent
+          onDone={(m) => {
+            setInput(m)
+            setScreen({ name: 'intro', first: true })
+          }}
+        />
+      )}
+      {screen.name !== 'intro' && screen.name !== 'consent' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />}
       {screen.name === 'intro' && (
         <Intro
           weather={weatherOn ? weather : null}
@@ -133,7 +152,7 @@ export function App() {
           }}
         />
       )}
-      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} />}
+      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
       {screen.name === 'done' && (
         <Done
           tape={screen.tape}
@@ -218,11 +237,11 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
         </button>
-        <p className="fine">声を出せる場所で、どうぞ。（2〜3分・音が出ます）</p>
+        <p className="fine">2〜3分・音が出ます。声を出せないときは、文字でも答えられます。</p>
         <button type="button" className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
-        <p className="fine">録音した声は、この端末の中だけに保存します。</p>
+        <p className="fine">録音した声や書いた言葉は、この端末の中だけに保存します。</p>
         <p className="fine credit">
           ラベルの字：
           <a href="http://ahito.com/" target="_blank" rel="noopener noreferrer">
@@ -372,6 +391,7 @@ function TapeView({ tape }: { tape: Tape }) {
 function ClipRow({ clip }: { clip: Clip }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
+    if (clip.text) return
     let u: string | null = null
     void loadVoice(clip.id).then((b) => {
       if (b) setUrl((u = URL.createObjectURL(b)))
@@ -383,7 +403,7 @@ function ClipRow({ clip }: { clip: Clip }) {
   return (
     <li className="clip">
       <p className="clip-label">「{clip.prompt}」</p>
-      {url ? <audio src={url} controls /> : <p className="tape-empty">読みこんでいます…</p>}
+      {clip.text ? <p className="clip-text">{clip.text}</p> : url ? <audio src={url} controls /> : <p className="tape-empty">読みこんでいます…</p>}
     </li>
   )
 }
@@ -483,7 +503,7 @@ function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: s
                     </span>
                     <span className={`spine-note${t.note ? '' : ' future'}`}>{t.note || t.line || '　'}</span>
                     <span className="spine-meta">
-                      {t.clips.length > 0 ? `声 ${t.clips.length}` : '声なし'}
+                      {clipCount(t)}
                       {t.returnedAt ? '・巻き戻した' : ''}
                     </span>
                   </button>
@@ -509,4 +529,12 @@ function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: s
       )}
     </section>
   )
+}
+
+/** テープの束の一覧に出す、残したものの数（声・文字） */
+function clipCount(t: Tape) {
+  const v = t.clips.filter((c) => !c.text).length
+  const w = t.clips.length - v
+  if (!v && !w) return '声なし'
+  return [v && `声 ${v}`, w && `文字 ${w}`].filter(Boolean).join('・')
 }

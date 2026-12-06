@@ -1393,3 +1393,157 @@ audio {
 @media (prefers-reduced-motion: reduce) {
   .real .deck.insert { animation: fade 0.6s ease both; }
 }
+
+/* ---------- 答え方（声／文字） ---------- */
+.head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 359px) {
+  .head-left { gap: 6px; }
+  .input-toggle { padding: 4px 8px; }
+  .input-toggle-label { display: none; }
+  .real .rec-lamp { right: 82px; }
+  .consent { padding-left: 22px; padding-right: 22px; }
+  .consent-lines p { font-size: 14px; letter-spacing: 0.04em; }
+}
+.input-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 236, 223, 0.35);
+  background: rgba(20, 19, 28, 0.45);
+  color: var(--on);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.input-toggle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.input-toggle:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+/* 文字で答える：ケースのカードのような紙に、ペンで書く */
+.text-answer {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 4px 0 0;
+  animation: fade 0.4s ease both;
+}
+.text-answer textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  font-family: 'Mogiha Pen', var(--font);
+  font-size: 17px;
+  line-height: 1.5;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--paper);
+  color: #2b3a67;
+}
+.text-answer textarea:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+.text-answer .note-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.text-answer .note-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- はじめる前に（声のこと・保存のこと） ---------- */
+.consent {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: #07070a;
+  color: var(--on);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 28px calc(32px + env(safe-area-inset-bottom));
+  gap: 18px;
+}
+.consent-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 30em;
+  margin: 0 auto;
+}
+.consent-lines p {
+  margin: 0;
+  line-height: 1.9;
+  letter-spacing: 0.06em;
+  font-size: 15px;
+  opacity: 0;
+  animation: appear 1.2s ease forwards;
+}
+@keyframes appear {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.consent-lines p.lead {
+  font-size: 17px;
+  color: var(--lamp);
+}
+.consent-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  opacity: 0;
+  animation: appear 1s ease forwards;
+  width: 100%;
+  max-width: 360px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.consent-foot .btn {
+  width: 100%;
+}
+/* テープの束：文字で残した答え */
+.clip-text {
+  margin: 4px 0 0;
+  font-family: 'Mogiha Pen', var(--font);
+  font-size: 17px;
+  line-height: 1.6;
+  color: #2b3a67;
+  background: var(--paper);
+  padding: 8px 12px;
+  border-radius: 3px;
+  white-space: pre-wrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .consent-lines p, .consent-foot { animation: none; opacity: 1; }
+}

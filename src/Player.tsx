@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildTape, type TapeCtx } from './story'
-import { fmtDate, loadVoice, returnClip, type ClipKind, type Tape } from './lib/store'
-import { canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
+import { fmtDate, loadVoice, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
+import { askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 
 export interface TakenClip {
   kind: ClipKind
   label: string
-  blob: Blob
+  /** 声で答えたとき */
+  blob?: Blob
+  /** 文字で答えたとき */
+  text?: string
   sec: number
 }
 
 type Voice = { blob: Blob; sec: number }
-/** 録音の結果：声／答えずに進める（null）／マイクが使えない */
-type ListenResult = Voice | null | 'nomic'
+type Written = { text: string }
+/** 答えの結果：声／文字／答えずに進める（null）／マイクが使えない */
+type ListenResult = Voice | Written | null | 'nomic'
+/** 文字で答えるときの長さの上限 */
+const TEXT_MAX = 140
 
 /**
  * ラジカセの状態
@@ -35,12 +41,36 @@ type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' 
  */
 const readMs = (t: string) => 1300 + [...t].length * 105
 const FF_RATE = 2
-const NO_MIC = ['……録音が、うまくできないみたい。', '今日は、聞いてくれるだけでいいよ。']
+// マイクが使えないときは、文字で答えられるように切り替える
+const NO_MIC = ['……録音が、うまくできないみたい。', '……文字でも、ちゃんと届くから。下に、書いてみて。']
 
 /**
  * armed：はじめてのとき（ムービーの「入れてみる」から来る）。カセットがラジカセに差し込まれて、カチッと鳴ってから、ひとりでに回りはじめる
  */
-export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void; armed?: boolean }) {
+export function Player({
+  ctx,
+  onEject,
+  armed = false,
+  input,
+  onInput,
+}: {
+  ctx: TapeCtx
+  onEject: (clips: TakenClip[]) => void
+  armed?: boolean
+  /** 答え方（声／文字）。テープの途中でも、上の切り替えで変えられる */
+  input: InputMode
+  onInput: (m: InputMode) => void
+}) {
+  const inputRef = useRef(input)
+  useEffect(() => {
+    inputRef.current = input
+  }, [input])
+  const onInputRef = useRef(onInput)
+  useEffect(() => {
+    onInputRef.current = onInput
+  }, [onInput])
+  const [answer, setAnswer] = useState('')
+  const [switchNote, setSwitchNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [mode, setMode] = useState<Mode>(armed ? 'ready' : 'playing')
   const [go, setGo] = useState(!armed)
@@ -165,25 +195,39 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
       const tapeTotalRef = buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : 3), 0)
-    let micOk = canRecord()
       let toldNoMic = false
       startHiss()
       await wait(1200)
       for (const step of buildTape(ctx)) {
         if (step.kind === 'say') await say(step.lines)
         else if (step.kind === 'listen') {
-          if (!micOk) {
+          // 声で答えるつもりでも、マイクが使えないなら、文字に切り替える
+          if (!canRecord() && inputRef.current === 'voice') {
+            onInputRef.current('text')
+            inputRef.current = 'text'
             if (!toldNoMic) await say(NO_MIC)
             toldNoMic = true
-            continue
           }
           clunk()
           setHiss(false)
           setAmbient(!!step.ambient)
           let r: ListenResult | 'rewind'
           for (;;) {
+            setAnswer('')
             setMode('waiting')
             r = await pressed()
+            if (r === 'nomic') {
+              // 録音しようとしたら、マイクが使えなかった：文字に切り替えて、もう一度待つ
+              onInputRef.current('text')
+              inputRef.current = 'text'
+              setMode('playing')
+              setHiss(true)
+              if (!toldNoMic) await say(NO_MIC)
+              toldNoMic = true
+              clunk()
+              setHiss(false)
+              continue
+            }
             if (r !== 'rewind') break
             // 問いかけを、もう一度聞く（最後の2行を流しなおして、また録音を待つ）
             setHiss(true)
@@ -195,15 +239,10 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
           setMode('playing')
           segStart = seg.length
           setHiss(true)
-          if (r === 'nomic') {
-            micOk = false
-            toldNoMic = true
-            await say(NO_MIC)
-            continue
-          }
           extra += 3
           setTapeDone(pos + extra)
-          if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r })
+          if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.label, text: r.text, sec: 0 })
+          else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r })
           await wait(700)
           await say(r ? step.ack : step.skipAck)
         } else if (step.kind === 'return') {
@@ -238,6 +277,14 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
     // 前のテープの声を流す（自動で流れないときは、▶ を押してもらう）
     async function playPast(tape: Tape) {
       const clip = returnClip(tape)
+      if (clip.text) {
+        // 文字で残したテープは、その言葉を、字幕のように読む
+        setLines([{ id: n++, text: `（${fmtDate(tape.at)}に、自分が書いたこと）` }])
+        await wait(1800)
+        setLines([{ id: n++, text: clip.text }])
+        await wait(readMs(clip.text) + 800)
+        return
+      }
       setLines([{ id: n++, text: `（${fmtDate(tape.at)}の、自分の声）` }])
       const blob = await loadVoice(clip.id)
       if (!blob) {
@@ -287,6 +334,31 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
       press('nomic')
     }
   }
+  // 文字で答える
+  const sendText = () => {
+    const t = answer.trim()
+    if (mode !== 'waiting' || !t) return
+    clunk()
+    press({ text: t.slice(0, TEXT_MAX) })
+  }
+  // 答え方を切り替える（声にするときは、その場でマイクの許可を聞く。だめなら文字のまま）
+  const toggleInput = async () => {
+    if (mode === 'recording') return
+    if (input === 'voice') {
+      onInput('text')
+      setSwitchNote('')
+      return
+    }
+    if (await askMic()) {
+      onInput('voice')
+      setSwitchNote('')
+    } else setSwitchNote('マイクが使えないので、文字のままにしています')
+  }
+  useEffect(() => {
+    if (!switchNote) return
+    const t = window.setTimeout(() => setSwitchNote(''), 4000)
+    return () => window.clearTimeout(t)
+  }, [switchNote])
   const onStop = () => {
     if (mode === 'recording') rec.current?.stop()
   }
@@ -401,9 +473,13 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
   }, [remain, remainTarget])
 
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
-  const hint =
-    mode === 'ready'
+  const writing = mode === 'waiting' && input === 'text'
+  const hint = switchNote
+    ? switchNote
+    : mode === 'ready'
       ? ''
+      : writing
+        ? '書いたら「届ける」。書かずに進むなら ▶'
       : mode === 'waiting'
       ? ambient
         ? '● 録音を押して、まわりの音を10秒入れる'
@@ -427,7 +503,21 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
   return (
     <section className="scene player real">
       <header className="player-head">
+        <span className="head-left">
         <span>みらいテープ　{ctx.index}本目</span>
+        {/* 答え方の切り替え（声／文字）。いつでも押せる（録音中だけは押せない） */}
+        <button
+          type="button"
+          className={`input-toggle ${input}`}
+          onClick={() => void toggleInput()}
+          disabled={mode === 'recording'}
+          aria-label={input === 'voice' ? '答え方：声。押すと、文字で答える' : '答え方：文字。押すと、声で答える'}
+          title={input === 'voice' ? '押すと、文字で答える' : '押すと、声で答える'}
+        >
+          <InputIcon kind={input} />
+          <span className="input-toggle-label">{input === 'voice' ? '声' : '文字'}</span>
+        </button>
+        </span>
         <span className="remain" aria-label={`テープの残り、${Math.floor(remain / 60)}分${remain % 60}秒`}>
           <small aria-hidden="true">残り</small>
           <span className="counter" aria-hidden="true">
@@ -471,6 +561,31 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
         <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
       </div>
 
+      {writing && (
+        <form
+          className="text-answer"
+          onSubmit={(e) => {
+            e.preventDefault()
+            sendText()
+          }}
+        >
+          <label className="sr-only" htmlFor="answer">
+            文字で答える
+          </label>
+          <textarea
+            id="answer"
+            value={answer}
+            maxLength={TEXT_MAX}
+            rows={2}
+            placeholder="ここに書く"
+            onChange={(e) => setAnswer(e.target.value)}
+          />
+          <button type="submit" className="note-btn main" disabled={!answer.trim()}>
+            届ける
+          </button>
+        </form>
+      )}
+
       <p className="key-hint" aria-live="polite">
         {hint}
       </p>
@@ -511,7 +626,7 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
             <span className="key-icon">▶▶</span>
             <span className="key-label">早送り</span>
           </button>
-          <button type="button" className={`key rec${mode === 'waiting' ? ' ready' : ''}${mode === 'recording' ? ' down' : ''}`} onClick={() => void onRec()} disabled={mode !== 'waiting'}>
+          <button type="button" className={`key rec${mode === 'waiting' && !writing ? ' ready' : ''}${mode === 'recording' ? ' down' : ''}`} onClick={() => void onRec()} disabled={mode !== 'waiting' || writing}>
             <span className="key-icon">●</span>
             <span className="key-label">録音</span>
           </button>
@@ -642,6 +757,21 @@ function Subtitles({ lines }: { lines: Line[] }) {
         )
       })}
     </div>
+  )
+}
+
+/** 答え方のしるし：声はマイク、文字はペン */
+function InputIcon({ kind }: { kind: InputMode }) {
+  return kind === 'voice' ? (
+    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20l1-4L16 5l3 3L8 19z" />
+      <path d="M14 7l3 3" />
+    </svg>
   )
 }
 
