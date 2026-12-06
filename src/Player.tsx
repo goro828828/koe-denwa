@@ -464,9 +464,10 @@ export function Player({
     fast.current = false
     setFastOn(false)
   }
-  // テープが止まったら（録音待ち・巻き戻しを待つ・前のテープ・終わり）、早送りの固定も解く
+  // 早送りの固定は、録音・文字の書きこみ・前のテープを挟んでも続ける（また回りだしたら、そのまま早送り）。
+  // テープが終わったときだけ解く
   useEffect(() => {
-    if (mode === 'waiting' || mode === 'cue' || mode === 'past' || mode === 'ended' || mode === 'recording') stopFast()
+    if (mode === 'ended') stopFast()
   }, [mode])
 
   // ---- 画面の左右：右は早送り（上と同じ）、左は長押しで巻き戻し ----
@@ -602,7 +603,7 @@ export function Player({
         <span className={`edge left${charge === 'left' || hold === 'left' ? ' show' : ''}`} aria-hidden="true">
           ◀◀
         </span>
-        <span className={`edge right${fastOn ? ' show' : ''}`} aria-hidden="true">
+        <span className={`edge right${fastOn && mode === 'playing' ? ' show' : ''}`} aria-hidden="true">
           ▶▶
         </span>
         <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
