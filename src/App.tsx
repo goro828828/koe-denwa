@@ -129,7 +129,7 @@ export function App() {
             if (screen.first) {
               saveSeenIntro()
               startTape(true)
-            } else setScreen({ name: 'home' })
+            } else setScreen({ name: 'tapes' })
           }}
         />
       )}
@@ -138,7 +138,6 @@ export function App() {
           count={tapes.length}
           onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
-          onIntro={() => setScreen({ name: 'intro', first: false })}
           weatherOn={weatherOn}
           weather={weather}
           weatherState={weatherState}
@@ -169,6 +168,7 @@ export function App() {
           tapes={tapes}
           initial={screen.open}
           onBack={() => setScreen({ name: 'home' })}
+          onIntro={() => setScreen({ name: 'intro', first: false })}
           onClear={() => {
             clearAll()
             setTapes([])
@@ -185,14 +185,13 @@ interface HomeProps {
   count: number
   onPlay: () => void
   onTapes: () => void
-  onIntro: () => void
   weatherOn: boolean
   weather: string | null
   weatherState: 'idle' | 'busy' | 'fail'
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherState, onWeather, shelfGlow, onShelfGlowEnd }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, shelfGlow, onShelfGlowEnd }: HomeProps) {
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -206,12 +205,6 @@ function Home({ count, onPlay, onTapes, onIntro, weatherOn, weather, weatherStat
       <div className="corner">
         <button type="button" className={`corner-btn${weatherOn ? ' on' : ''}`} data-tour="weather" onClick={onWeather} disabled={weatherState === 'busy'} aria-label={weatherLabel} title={weatherLabel}>
           <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} off={!weatherOn} />
-        </button>
-        <button type="button" className="corner-btn" data-tour="intro" onClick={onIntro} aria-label="はじめの話を見る" title="はじめの話を見る">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4" />
-          </svg>
         </button>
       </div>
       {weatherState === 'fail' && <p className="corner-note">天気が分かりませんでした。位置情報の許可を確かめてください。</p>}
@@ -476,7 +469,7 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
 }
 
 /** テープの束：カセットの背（日付とひとこと）が並ぶ棚 */
-function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onClear: () => void }) {
+function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onIntro: () => void; onClear: () => void }) {
   const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
   const current = sorted.find((t) => t.id === open)
@@ -487,6 +480,16 @@ function Tapes({ tapes, initial, onBack, onClear }: { tapes: Tape[]; initial?: s
           ← もどる
         </button>
         <h2>テープの束</h2>
+        {/* はじめのムービーを、もう一度（テープを拾った日のこと） */}
+        {!current && (
+          <button type="button" className="intro-again" onClick={onIntro}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4" />
+            </svg>
+            はじめの話
+          </button>
+        )}
       </header>
       {current ? (
         <TapeView key={current.id} tape={current} />

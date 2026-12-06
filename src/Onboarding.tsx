@@ -103,7 +103,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
           </button>
         ) : ready ? (
           <button type="button" className="btn primary" onClick={onDone}>
-            ホームにもどる
+            もどる
           </button>
         ) : (
           <p className="fine">画面をタップすると次へ</p>
