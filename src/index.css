@@ -298,12 +298,18 @@ select {
   overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
   mask-image: linear-gradient(transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  touch-action: pan-y;
+}
+/* 行の束：今の一行が枠のまんなかに来るよう、束ごと上下にずらす（Subtitles が位置を決める） */
+.sub-stack {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 16px;
-  padding: 0 6px;
-  touch-action: pan-y;
+  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 .sub {
   margin: 0;

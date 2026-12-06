@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildTape, type TapeCtx } from './story'
 import { fmtDate, loadVoice, returnClip, type ClipKind, type Tape } from './lib/store'
 import { canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
@@ -515,6 +515,36 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
 function Subtitles({ lines }: { lines: Line[] }) {
   const els = useRef(new Map<number, HTMLElement>())
   const tops = useRef(new Map<number, number>())
+  const stack = useRef<HTMLDivElement>(null)
+  const nowId = (() => {
+    const i = lines.findIndex((l) => l.role === 'now')
+    return lines[i >= 0 ? i : lines.length - 1]?.id
+  })()
+  // 今の一行が、いつも字幕の枠のまんなかに来るように、行の束ごと上下にずらす
+  // （上に前の行、下に巻き戻したこの先の行がいくつあっても、今の一行は動かない場所に）
+  const center = useCallback((animate: boolean) => {
+    const st = stack.current
+    const box = st?.parentElement
+    const now = nowId === undefined ? undefined : els.current.get(nowId)
+    if (!st || !box || !now) return
+    const y = box.clientHeight / 2 - (now.offsetTop + now.offsetHeight / 2)
+    if (!animate) st.style.transition = 'none'
+    st.style.transform = `translateY(${Math.round(y)}px)`
+    if (!animate) {
+      void st.offsetHeight
+      st.style.transition = ''
+    }
+  }, [nowId])
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    center(!first.current)
+    first.current = false
+  }, [lines, center])
+  useEffect(() => {
+    const on = () => center(false)
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [center])
   useLayoutEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const next = new Map<number, number>()
@@ -546,7 +576,7 @@ function Subtitles({ lines }: { lines: Line[] }) {
     tops.current = next
   }, [lines])
   return (
-    <>
+    <div className="sub-stack" ref={stack}>
       {lines.map((l, i) => {
         const role = l.role ?? (i === lines.length - 1 ? 'now' : i === lines.length - 2 ? 'prev' : 'gone')
         return (
@@ -563,7 +593,7 @@ function Subtitles({ lines }: { lines: Line[] }) {
           </p>
         )
       })}
-    </>
+    </div>
   )
 }
 
