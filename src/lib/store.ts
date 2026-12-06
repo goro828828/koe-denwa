@@ -72,6 +72,9 @@ export const loadTapes = () => read<Tape[]>('tapes', [])
 /** はじめの話とボタンの解説を見たか */
 export const loadSeenIntro = () => read<boolean>('seen-intro', false)
 export const saveSeenIntro = () => write('seen-intro', true)
+// ホームのボタンの説明を見たか（はじめてのテープを聞き終えて、ホームに来たときに一度だけ出す）
+export const loadSeenTour = () => read<boolean>('seen-tour', false)
+export const saveSeenTour = () => write('seen-tour', true)
 /** 天気をテープとカードに入れるか（ふだんは入れる。ホーム右上のボタンで止められる。位置そのものは保存しない） */
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)

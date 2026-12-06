@@ -1372,3 +1372,22 @@ audio {
   background: radial-gradient(circle at 35% 30%, #ffd0c0, #ff4a2c 45%, #b3200c);
   box-shadow: 0 0 0 2px #2a2624, 0 0 12px 3px #ff4a2c99;
 }
+
+/* はじめの話の最後：字幕が消えて、そのままラジカセへ */
+.movie.leaving .movie-lines,
+.movie.leaving .skip,
+.movie.leaving .intro-foot {
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+/* テープが入って止まっている（はじめてのとき）：▶ 再生だけが、ゆっくり息をするように光る */
+.key.armed {
+  animation: armed 2.4s ease-in-out infinite;
+}
+@keyframes armed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 226, 170, 0); }
+  50% { box-shadow: 0 0 18px 4px rgba(255, 226, 170, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key.armed { animation: none; box-shadow: 0 0 14px 3px rgba(255, 226, 170, 0.4); }
+}

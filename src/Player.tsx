@@ -27,7 +27,7 @@ type Side = 'left' | 'right'
 /** 色が一周して満ちるまでの時間（早送りは固定になる・巻き戻しは効きはじめる） */
 const HOLD_MS = 1000
 
-type Mode = 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
+type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
 
 /**
  * 1行を読む間（文字数に合わせる）。ゆっくり読めるように、ひと呼吸ぶん長めに。
@@ -37,9 +37,13 @@ const readMs = (t: string) => 1300 + [...t].length * 105
 const FF_RATE = 2
 const NO_MIC = ['……録音が、うまくできないみたい。', '今日は、聞いてくれるだけでいいよ。']
 
-export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void }) {
+/**
+ * armed：テープを入れた状態で止まっていて、▶ 再生を押すと回りはじめる（はじめてのとき、ムービーからそのまま来る）
+ */
+export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void; armed?: boolean }) {
   const [lines, setLines] = useState<Line[]>([])
-  const [mode, setMode] = useState<Mode>('playing')
+  const [mode, setMode] = useState<Mode>(armed ? 'ready' : 'playing')
+  const [go, setGo] = useState(!armed)
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
   const [left, setLeft] = useState(MAX_SEC)
@@ -56,7 +60,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   const [charge, setCharge] = useState<Side | null>(null)
   const [hold, setHold] = useState<Side | null>(null)
   const holdTimer = useRef<number | undefined>(undefined)
-  const modeRef = useRef<Mode>('playing')
+  const modeRef = useRef<Mode>(armed ? 'ready' : 'playing')
   const started = useRef(false)
   const clipsRef = useRef<TakenClip[]>([])
   // ボタンが押されるのを待つ（録音・答えずに進める・巻き戻す）
@@ -76,7 +80,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
   }, [mode])
 
   useEffect(() => {
-    if (started.current) return
+    if (!go || started.current) return
     started.current = true
     let n = 100000
     // 待つ。早送り中は FF_RATE 倍速。◀◀ が押されたら、途中でやめて true を返す
@@ -247,7 +251,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
       URL.revokeObjectURL(url)
       pastAudio.current = null
     }
-  }, [ctx])
+  }, [ctx, go])
 
   // ---- ボタン ----
   const press = (v: ListenResult | 'rewind') => {
@@ -275,7 +279,11 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
     if (mode === 'recording') rec.current?.stop()
   }
   const onPlay = () => {
-    if (mode === 'waiting') {
+    if (mode === 'ready') {
+      clunk()
+      setMode('playing')
+      setGo(true)
+    } else if (mode === 'waiting') {
       clunk()
       press(null)
     } else if (mode === 'past' && pastHint) press(null)
@@ -386,7 +394,9 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
 
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const hint =
-    mode === 'waiting'
+    mode === 'ready'
+      ? ''
+      : mode === 'waiting'
       ? ambient
         ? '● 録音を押して、まわりの音を10秒入れる'
         : '● 録音を押して、答える（10秒まで）　◀◀ 聞きなおす'
@@ -473,7 +483,7 @@ export function Player({ ctx, onEject }: { ctx: TapeCtx; onEject: (clips: TakenC
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
-          <button type="button" className={`key${mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}`} onClick={onPlay} disabled={!(mode === 'waiting' || (mode === 'past' && pastHint))}>
+          <button type="button" className={`key${mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}${mode === 'ready' ? ' armed' : ''}`} onClick={onPlay} disabled={!(mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint))}>
             <span className="key-icon">▶</span>
             <span className="key-label">{mode === 'waiting' ? '答えずに進む' : '再生'}</span>
           </button>

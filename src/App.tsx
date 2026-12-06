@@ -3,16 +3,17 @@ import { Player, type TakenClip } from './Player'
 import { Intro, Tour } from './Onboarding'
 import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type Tape } from './lib/store'
+import { clearAll, eventFor, fmtDate, labelDate, loadSeenIntro, loadSeenTour, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveSeenIntro, saveSeenTour, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type Tape } from './lib/store'
 import { WEATHERS, weatherHere } from './lib/weather'
 
-type Screen = { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
+type Screen = { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
 
 export function App() {
   const [tapes, setTapes] = useState<Tape[]>(loadTapes)
-  // はじめて開いたときは、はじめの話 → ボタンの解説 → ホーム
+  // はじめて開いたときは、はじめの話 → そのまま1本目のテープ（▶ 再生を押すと回る）→ ラベル → ホーム（ここで初めてボタンの解説）
+  // 物語を途中で切らずに、アプリの使い方は、1本目を聞き終えてから
   const [screen, setScreen] = useState<Screen>(() => (loadSeenIntro() ? { name: 'home' } : { name: 'intro', first: true }))
-  const [touring, setTouring] = useState(false)
+  const [touring, setTouring] = useState(() => !loadSeenTour())
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
@@ -27,7 +28,8 @@ export function App() {
     setWeatherState(w || !manual ? 'idle' : 'fail')
     return w
   }, [])
-  const inIntro = screen.name === 'intro'
+  // はじめの話と、そこから続く1本目のテープのあいだは、位置情報の許可を聞かない（物語を途中で切らないように）
+  const inIntro = screen.name === 'intro' || (screen.name === 'play' && !!screen.first)
   const looked = useRef(false)
   useEffect(() => {
     if (!weatherOn || inIntro || looked.current) return
@@ -48,7 +50,7 @@ export function App() {
     await lookWeather(true)
   }
 
-  const startTape = () => {
+  const startTape = (first = false) => {
     const index = tapes.length + 1
     const now = new Date()
     setScreen({
@@ -62,6 +64,7 @@ export function App() {
         lastAt: tapes[tapes.length - 1]?.at,
         weather: weatherOn && weather ? weather : undefined,
       },
+      first,
     })
   }
 
@@ -97,23 +100,23 @@ export function App() {
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
-      {screen.name !== 'intro' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} />}
+      {screen.name !== 'intro' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />}
       {screen.name === 'intro' && (
         <Intro
           weather={weatherOn ? weather : null}
+          first={screen.first}
           onDone={() => {
-            setScreen({ name: 'home' })
             if (screen.first) {
               saveSeenIntro()
-              setTouring(true)
-            }
+              startTape(true)
+            } else setScreen({ name: 'home' })
           }}
         />
       )}
       {screen.name === 'home' && (
         <Home
           count={tapes.length}
-          onPlay={startTape}
+          onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
           onIntro={() => setScreen({ name: 'intro', first: false })}
           weatherOn={weatherOn}
@@ -122,8 +125,15 @@ export function App() {
           onWeather={() => void toggleWeather()}
         />
       )}
-      {touring && screen.name === 'home' && <Tour onDone={() => setTouring(false)} />}
-      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} />}
+      {touring && screen.name === 'home' && (
+        <Tour
+          onDone={() => {
+            saveSeenTour()
+            setTouring(false)
+          }}
+        />
+      )}
+      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} />}
       {screen.name === 'done' && (
         <Done
           tape={screen.tape}

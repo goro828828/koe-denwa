@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Room } from './Room'
 
 /**
@@ -37,10 +37,21 @@ const SHOTS: Shot[] = [
 const PHOTOS: Photo[] = ['street', 'tape']
 const readMs = (line: string) => 2800 + [...line].length * 85
 
-export function Intro({ onDone, weather }: { onDone: () => void; weather?: string | null }) {
+/** first：はじめて開いたとき。最後の一文のあと、ボタンを挟まずに、そのままラジカセ（1本目のテープ）へ */
+export function Intro({ onDone, weather, first = false }: { onDone: () => void; weather?: string | null; first?: boolean }) {
   const [shown, setShown] = useState(1)
   const ready = shown >= SHOTS.length
   const shot = SHOTS[shown - 1]
+  const [leaving, setLeaving] = useState(false)
+  const leave = useCallback(() => {
+    setLeaving(true)
+    window.setTimeout(onDone, 900)
+  }, [onDone])
+  useEffect(() => {
+    if (!first || !ready || leaving) return
+    const t = window.setTimeout(leave, readMs(SHOTS[SHOTS.length - 1].text) + 600)
+    return () => window.clearTimeout(t)
+  }, [first, ready, leaving, leave])
   // 長押し：0.3秒押したら、押しているあいだ 0.45秒ごとに次の文へ（離したあとのタップでは、もう進めない）
   const holdTimer = useRef<number | undefined>(undefined)
   const held = useRef(false)
@@ -67,7 +78,7 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
   }, [])
   return (
     <section
-      className="scene intro movie"
+      className={`scene intro movie${leaving ? ' leaving' : ''}`}
       onPointerDown={(e) => {
         if (ready || (e.target as HTMLElement).closest('button')) return
         held.current = false
@@ -88,6 +99,7 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
           return
         }
         if (!ready) setShown((n) => n + 1)
+        else if (first && !leaving) leave()
       }}
     >
       {PHOTOS.map((p) => (
@@ -116,7 +128,7 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
         </p>
       </div>
       <div className="intro-foot">
-        {ready ? (
+        {ready && first ? null : ready ? (
           <button type="button" className="btn primary" onClick={onDone}>
             ラジカセを見る
           </button>
@@ -135,7 +147,7 @@ export function Intro({ onDone, weather }: { onDone: () => void; weather?: strin
 // 画面の上から順に（右上の天気 → はじめの話 → 下の再生する → テープの束）
 const STEPS: { target: string; title: string; text: string }[] = [
   { target: 'weather', title: '天気', text: '窓の外の天気を、位置情報から調べて、テープとカードに入れる。\n押すと、位置情報を使うのをやめられる（位置は保存しない）。' },
-  { target: 'intro', title: 'はじめの話', text: 'さっきのムービーを、もう一度見られる。' },
+  { target: 'intro', title: 'はじめの話', text: 'はじめのムービーを、もう一度見られる。' },
   { target: 'play', title: '▶ 再生する', text: 'ここを押すと、テープが回りはじめる。\n声を出せる場所で、2〜3分。' },
   { target: 'tapes', title: 'テープの束', text: '録った声は、ここにたまる。\n声も記録も、この端末の外には出ない。' },
 ]
