@@ -53,7 +53,6 @@ const WEATHER_LINE: Record<string, string> = {
  * 決まった本数目のテープでだけ、ひとこと混ざる。答えは言わない。
  */
 const CLUE: Record<number, string[]> = {
-  1: ['……その屋根裏、まだ段ボールだらけでしょ。'],
   2: ['窓、少し立て付けが悪いよね。……強めに押すと、開くから。'],
   3: ['そのラジカセ、録音のボタンだけ、ちょっと固いでしょ。'],
   4: ['そのへんの段ボール、まだ開けてないでしょ。……開けなくていいよ。'],
@@ -137,8 +136,6 @@ export function buildTape(c: TapeCtx): Step[] {
             'これを聞いてるのは、ずっと前の自分、だよね。',
             `たぶん今は、${when}`,
             '……変なこと言ってるのは、分かってる。',
-            'このテープ、録音もできるんだ。',
-            '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。',
           ],
         }
       : c.event === 'longago' && c.lastAt
@@ -159,7 +156,15 @@ export function buildTape(c: TapeCtx): Step[] {
     opening,
     ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
-    { kind: 'say', lines: [c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : timeTouch(h), '……ねえ。今日は、どんな一日だった？'] },
+    {
+      kind: 'say',
+      lines: [
+        c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : timeTouch(h),
+        '……ねえ。今日は、どんな一日だった？',
+        // 1本目だけ、答え方を、聞いたすぐあとに（このテープは、録音もできる）
+        ...(c.index === 1 ? ['このテープ、録音もできるんだ。', '赤いボタンを押して答えてくれたら、ちゃんと、こっちに届くから。'] : []),
+      ],
+    },
     {
       kind: 'listen',
       clip: 'day',
