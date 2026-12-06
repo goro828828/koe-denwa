@@ -708,97 +708,70 @@ export function Player({
  */
 function Subtitles({ lines }: { lines: Line[] }) {
   const els = useRef(new Map<number, HTMLElement>())
-  const tops = useRef(new Map<number, number>())
+  // それぞれの行が、前に画面のどこに見えていたか（字幕の枠の上端から）
+  const seen = useRef(new Map<number, number>())
   const stack = useRef<HTMLDivElement>(null)
   const nowId = (() => {
     const i = lines.findIndex((l) => l.role === 'now')
     return lines[i >= 0 ? i : lines.length - 1]?.id
   })()
-  // 今の一行が、いつも字幕の枠のまんなかに来るように、行の束ごと上下にずらす
-  // （上に前の行、下に巻き戻したこの先の行がいくつあっても、今の一行は動かない場所に）
-  // Safari は「一瞬だけ transition を切る」が効かないことがあるので、
-  // 束は最初は transition なし（CSS）で置き、置けてから数フレーム後に .moving を付けて動けるようにする
-  const center = useCallback(() => {
+  /**
+   * 今の一行が、いつも字幕の枠のまんなかに来るように、行の束を置く（束そのものは動かさず、その場で置きなおす）。
+   * 動きは、行ごとにつける：前に見えていた位置から、新しい位置へ（FLIP）。新しく出てきた行は、かならず少し下から浮かぶ。
+   * （束ごと動かすと、消える行が長くて次の行が短いとき、束が下へ動いて、新しい行が上から降ってくるように見えてしまう）
+   */
+  const place = useCallback(() => {
     const st = stack.current
     const box = st?.parentElement
     const now = nowId === undefined ? undefined : els.current.get(nowId)
-    if (!st || !box || !now) return false
-    const y = box.clientHeight / 2 - (now.offsetTop + now.offsetHeight / 2)
-    st.style.transform = `translateY(${Math.round(y)}px)`
-    return true
+    if (!st || !box || !now) return null
+    const y = Math.round(box.clientHeight / 2 - (now.offsetTop + now.offsetHeight / 2))
+    st.style.transform = `translateY(${y}px)`
+    return y
   }, [nowId])
-  const raf = useRef(0)
-  // 前に出ていた行が一つも残っていない（録音のあとなど、字幕が入れ替わった）ときは、束を動かさずに置き直す
-  const prevIds = useRef<Set<number>>(new Set())
   useLayoutEffect(() => {
-    const st = stack.current
-    const ids = new Set(lines.map((l) => l.id))
-    const fresh = ![...ids].some((id) => prevIds.current.has(id))
-    prevIds.current = ids
-    if (st && fresh) {
-      cancelAnimationFrame(raf.current)
-      st.classList.remove('moving')
-    }
-    const placed = center()
-    if (!st) return
-    if (!placed) {
-      cancelAnimationFrame(raf.current)
-      st.classList.remove('moving')
-      return
-    }
-    if (st.classList.contains('moving')) return
-    void st.offsetHeight
-    raf.current = requestAnimationFrame(() => {
-      raf.current = requestAnimationFrame(() => st.classList.add('moving'))
+    const y = place() ?? 0
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const next = new Map<number, number>()
+    const ease = 'cubic-bezier(0.22, 0.8, 0.3, 1)'
+    els.current.forEach((el, id) => {
+      const at = y + el.offsetTop
+      next.set(id, at)
+      const before = seen.current.get(id)
+      if (reduce) return
+      if (before === undefined) {
+        // 新しく出てきた行は、少し下から浮かんでくる
+        const t = el.firstElementChild as HTMLElement | null
+        t?.animate(
+          [
+            { opacity: 0, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 900, easing: ease },
+        )
+        return
+      }
+      if (before === at) return
+      // 前に見えていた位置から、新しい位置へ
+      el.animate([{ transform: `translateY(${before - at}px)` }, { transform: 'translateY(0)' }], { duration: 900, easing: ease })
     })
-  }, [lines, center])
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+    seen.current = next
+  }, [lines, place])
   // 画面の大きさが変わったら、動かさずに置き直す
   useEffect(() => {
     const st = stack.current
     const box = st?.parentElement
     if (!st || !box) return
-    const on = () => {
-      const was = st.classList.contains('moving')
-      st.classList.remove('moving')
-      center()
-      void st.offsetHeight
-      if (was) requestAnimationFrame(() => requestAnimationFrame(() => st.classList.add('moving')))
-    }
-    const ro = new ResizeObserver(on)
+    const ro = new ResizeObserver(() => {
+      const y = place()
+      if (y === null) return
+      const next = new Map<number, number>()
+      els.current.forEach((el, id) => next.set(id, y + el.offsetTop))
+      seen.current = next
+    })
     ro.observe(box)
     return () => ro.disconnect()
-  }, [center])
-  useLayoutEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const next = new Map<number, number>()
-    els.current.forEach((el, id) => {
-      const top = el.offsetTop
-      next.set(id, top)
-      const before = tops.current.get(id)
-      if (reduce) return
-      // 新しく出てきた行は、少し下から浮かんでくる
-      if (before === undefined) {
-        const t = el.firstElementChild as HTMLElement | null
-        if (!t) return
-        t.animate(
-          [
-            { opacity: 0, transform: 'translateY(14px)' },
-            { opacity: 1, transform: 'translateY(0)' },
-          ],
-          { duration: 900, easing: 'cubic-bezier(0.22, 0.8, 0.3, 1)' },
-        )
-        return
-      }
-      if (before === top) return
-      el.style.transition = 'none'
-      el.style.transform = `translateY(${before - top}px)`
-      void el.offsetHeight
-      el.style.transition = ''
-      el.style.transform = ''
-    })
-    tops.current = next
-  }, [lines])
+  }, [place])
   return (
     <div className="sub-stack" ref={stack}>
       {lines.map((l, i) => {

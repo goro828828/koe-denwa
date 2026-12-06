@@ -310,9 +310,6 @@ select {
   flex-direction: column;
   gap: 16px;
 }
-.sub-stack.moving {
-  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
-}
 .sub {
   margin: 0;
   text-align: center;
@@ -321,8 +318,6 @@ select {
   letter-spacing: 0.05em;
   font-size: 19px;
   color: var(--on);
-  /* 位置が変わるときは、ゆっくり上へ流れる */
-  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 .sub-text {
   display: inline-block;
