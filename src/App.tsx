@@ -10,7 +10,7 @@ type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 
 
 export function App() {
   const [tapes, setTapes] = useState<Tape[]>(loadTapes)
-  // はじめて開いたときは、はじめの話 → そのまま1本目のテープ（▶ 再生を押すと回る）→ ラベル → ホーム（ここで初めてボタンの解説）
+  // はじめて開いたときは、はじめる前に → はじめの話 → そのまま1本目のテープ（ひとりでに回る）→ ラベル → ホーム（案内はせず、テープの束を一度だけ光らせる）
   // 物語を途中で切らずに、アプリの使い方は、1本目を聞き終えてから
   // いちばん最初は、暗い画面で「はじめる前に」（声のこと・保存のこと・答え方）→ ムービー
   const [screen, setScreen] = useState<Screen>(() =>
