@@ -462,8 +462,6 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
           )}
         </div>
         {finding === 'fail' && <p className="fine">天気が分かりませんでした（位置情報が使えないときは、自分で選んでください）。</p>}
-        {/* 天気を初めて使うところで、何から調べているか・どこで止められるかを、一言だけ */}
-        {weatherOn && tape.index === 1 && finding !== 'fail' && <p className="fine">天気は、位置情報から調べています（位置は保存しません）。ホームの右上で止められます。</p>}
         <label className="field-title" htmlFor="note">
           カードに、ひとこと（書かなくてもいい）
         </label>
