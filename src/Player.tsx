@@ -82,16 +82,23 @@ export function Player({
     }
     const el = sec.querySelector<HTMLElement>(focus === 'rec' ? '.key.rec' : '.input-toggle')
     if (!el) return
-    // 寄る前の位置で測る（section の左上を原点に）
+    // 寄る前の位置で測る（section の左上を原点に）。
+    // 前の寄りから引いている途中でも正しく測れるように、今の拡大率で割り戻す
     const sr = sec.getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    const px = r.left + r.width / 2 - sr.left
-    const py = r.top + r.height / 2 - sr.top
+    const m = new DOMMatrixReadOnly(getComputedStyle(sec).transform === 'none' ? undefined : getComputedStyle(sec).transform)
+    const k = m.a || 1
+    const px = (r.left + r.width / 2 - sr.left) / k
+    const py = (r.top + r.height / 2 - sr.top) / k
+    const W = sec.offsetWidth
+    const H = sec.offsetHeight
+    const L = sr.left - m.e
+    const T = sr.top - m.f
     const s = focus === 'rec' ? 2.1 : 2.4
     // 寄ったあと、ボタンが画面のどこに来るか（字幕は、その反対側に出す）
-    const cx = sr.width / 2
-    const cy = sr.height * (focus === 'rec' ? 0.42 : 0.34)
-    setCam({ t: `translate(${cx - s * px}px, ${cy - s * py}px) scale(${s})`, x: cx + sr.left, y: cy + sr.top })
+    const cx = W / 2
+    const cy = H * (focus === 'rec' ? 0.42 : 0.34)
+    setCam({ t: `translate(${cx - s * px}px, ${cy - s * py}px) scale(${s})`, x: cx + L, y: cy + T })
   }, [focus])
   const [switchNote, setSwitchNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
@@ -232,7 +239,8 @@ export function Player({
           if (step.focus) {
             await wait(400)
             setFocus(null)
-            await wait(900)
+            // 引ききってから、次へ（次にまた寄るときに、引いている途中の位置で測らないように）
+            await wait(1300)
           }
         }
         else if (step.kind === 'listen') {
@@ -538,6 +546,8 @@ export function Player({
   const nowText = lines.find((l) => l.role === 'now')?.text ?? lines[lines.length - 1]?.text ?? ''
   return (
     <>
+    {/* 寄ったときに、大きくなった画面がはみ出してページごと広がらないように、枠で切りとる */}
+    <div className="player-frame">
     <section ref={sectionRef} className={`scene player real${cam ? ' zoomed' : ''}`} style={cam ? { transform: cam.t } : undefined}>
       <header className="player-head">
         <span className="head-left">
@@ -674,6 +684,7 @@ export function Player({
         </div>
       )}
     </section>
+    </div>
     {/* 寄っているあいだ：まわりを暗くして、ボタンのところだけ明るく。言葉は、寄った画面の上に字幕で */}
     <div
       className={`focus-dim${cam ? ' on' : ''}`}
