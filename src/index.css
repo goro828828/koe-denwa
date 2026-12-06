@@ -1380,14 +1380,16 @@ audio {
   opacity: 0;
   transition: opacity 0.8s ease;
 }
-/* テープが入って止まっている（はじめてのとき）：▶ 再生だけが、ゆっくり息をするように光る */
-.key.armed {
-  animation: armed 2.4s ease-in-out infinite;
+/* はじめてのとき：カセットが上からラジカセに差し込まれて、カチッと止まる */
+.real .deck.insert {
+  animation: insert 1.2s cubic-bezier(0.3, 0.7, 0.2, 1) both;
 }
-@keyframes armed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 226, 170, 0); }
-  50% { box-shadow: 0 0 18px 4px rgba(255, 226, 170, 0.45); }
+@keyframes insert {
+  0% { opacity: 0; transform: translateY(-46px) scale(0.96); }
+  55% { opacity: 1; }
+  88% { transform: translateY(3px) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .key.armed { animation: none; box-shadow: 0 0 14px 3px rgba(255, 226, 170, 0.4); }
+  .real .deck.insert { animation: fade 0.6s ease both; }
 }

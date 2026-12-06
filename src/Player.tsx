@@ -38,12 +38,24 @@ const FF_RATE = 2
 const NO_MIC = ['……録音が、うまくできないみたい。', '今日は、聞いてくれるだけでいいよ。']
 
 /**
- * armed：テープを入れた状態で止まっていて、▶ 再生を押すと回りはじめる（はじめてのとき、ムービーからそのまま来る）
+ * armed：はじめてのとき（ムービーの「入れてみる」から来る）。カセットがラジカセに差し込まれて、カチッと鳴ってから、ひとりでに回りはじめる
  */
 export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject: (clips: TakenClip[]) => void; armed?: boolean }) {
   const [lines, setLines] = useState<Line[]>([])
   const [mode, setMode] = useState<Mode>(armed ? 'ready' : 'playing')
   const [go, setGo] = useState(!armed)
+  useEffect(() => {
+    if (!armed) return
+    const a = window.setTimeout(() => clunk(), 1100)
+    const b = window.setTimeout(() => {
+      setMode('playing')
+      setGo(true)
+    }, 2000)
+    return () => {
+      window.clearTimeout(a)
+      window.clearTimeout(b)
+    }
+  }, [armed])
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
   const [left, setLeft] = useState(MAX_SEC)
@@ -279,11 +291,7 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
     if (mode === 'recording') rec.current?.stop()
   }
   const onPlay = () => {
-    if (mode === 'ready') {
-      clunk()
-      setMode('playing')
-      setGo(true)
-    } else if (mode === 'waiting') {
+    if (mode === 'waiting') {
       clunk()
       press(null)
     } else if (mode === 'past' && pastHint) press(null)
@@ -428,7 +436,7 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
         </span>
       </header>
 
-      <div className={`deck${running ? ' running' : ''}${mode === 'rewinding' ? ' back' : ''}${fastOn ? ' fast' : ''}${progress >= 0.9 ? ' leader' : ''}`}>
+      <div className={`deck${armed ? ' insert' : ''}${running ? ' running' : ''}${mode === 'rewinding' ? ' back' : ''}${fastOn ? ' fast' : ''}${progress >= 0.9 ? ' leader' : ''}`}>
         {/* 左のリールのテープが減って、右が増えていく（あと、どのくらいか）。終わり際は、透明なリーダーになる */}
         <div className="window" role="img" aria-label={`テープの残り、およそ${Math.round((1 - progress) * 100)}パーセント`}>
           <span className="reel-wrap">
@@ -483,7 +491,7 @@ export function Player({ ctx, onEject, armed = false }: { ctx: TapeCtx; onEject:
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
-          <button type="button" className={`key${mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}${mode === 'ready' ? ' armed' : ''}`} onClick={onPlay} disabled={!(mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint))}>
+          <button type="button" className={`key${mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}`} onClick={onPlay} disabled={!(mode === 'waiting' || (mode === 'past' && pastHint))}>
             <span className="key-icon">▶</span>
             <span className="key-label">{mode === 'waiting' ? '答えずに進む' : '再生'}</span>
           </button>

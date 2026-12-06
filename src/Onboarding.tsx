@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Room } from './Room'
+import { wakeAudio } from './lib/sound'
 
 /**
  * はじめのムービー（はじめて開いたときと、ホーム右上の「はじめの話」から）
@@ -43,6 +44,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
   const shot = SHOTS[shown - 1]
   const [leaving, setLeaving] = useState(false)
   const leave = useCallback(() => {
+    wakeAudio()
     setLeaving(true)
     window.setTimeout(onDone, 900)
   }, [onDone])
@@ -106,7 +108,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
       <div className={`movie-room${roomOn ? ' on' : ''}`} aria-hidden="true">
         <Room weather={weather} dim={shot.dim ?? 1} push={leaving ? 1 : (shot.push ?? 0)} />
       </div>
-      <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), onDone())}>
+      <button type="button" className="text-btn light skip" onClick={(e) => (e.stopPropagation(), wakeAudio(), onDone())}>
         とばす
       </button>
       {/* 字幕：今の一文だけを、映画の字幕のように */}

@@ -17,6 +17,11 @@ function ac(): AudioContext | null {
   }
 }
 
+/** 音を出せるようにしておく（iPhone は、タップの中で一度起こしておかないと、あとで鳴らない） */
+export function wakeAudio() {
+  ac()
+}
+
 function noiseBuffer(c: AudioContext, sec: number, shape: (i: number, n: number) => number) {
   const n = Math.floor(c.sampleRate * sec)
   const buf = c.createBuffer(1, n, c.sampleRate)
