@@ -552,8 +552,17 @@ function Subtitles({ lines }: { lines: Line[] }) {
     return true
   }, [nowId])
   const raf = useRef(0)
+  // 前に出ていた行が一つも残っていない（録音のあとなど、字幕が入れ替わった）ときは、束を動かさずに置き直す
+  const prevIds = useRef<Set<number>>(new Set())
   useLayoutEffect(() => {
     const st = stack.current
+    const ids = new Set(lines.map((l) => l.id))
+    const fresh = ![...ids].some((id) => prevIds.current.has(id))
+    prevIds.current = ids
+    if (st && fresh) {
+      cancelAnimationFrame(raf.current)
+      st.classList.remove('moving')
+    }
     const placed = center()
     if (!st) return
     if (!placed) {
@@ -562,6 +571,7 @@ function Subtitles({ lines }: { lines: Line[] }) {
       return
     }
     if (st.classList.contains('moving')) return
+    void st.offsetHeight
     raf.current = requestAnimationFrame(() => {
       raf.current = requestAnimationFrame(() => st.classList.add('moving'))
     })
