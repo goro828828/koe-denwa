@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Room } from './Room'
 import { wakeAudio } from './lib/sound'
 import { askMic } from './lib/recorder'
@@ -50,19 +50,6 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
     setLeaving(true)
     window.setTimeout(onDone, 900)
   }, [onDone])
-  // 長押し：0.3秒押したら、押しているあいだ 0.45秒ごとに次の文へ（離したあとのタップでは、もう進めない）
-  const holdTimer = useRef<number | undefined>(undefined)
-  const held = useRef(false)
-  const [holding, setHolding] = useState(false)
-  const stopHold = () => {
-    window.clearTimeout(holdTimer.current)
-    window.clearInterval(holdTimer.current)
-    setHolding(false)
-  }
-  useEffect(() => {
-    if (ready) stopHold()
-  }, [ready])
-  useEffect(() => stopHold, [])
   useEffect(() => {
     if (ready) return
     const t = window.setTimeout(() => setShown((n) => n + 1), readMs(SHOTS[shown - 1].text))
@@ -77,25 +64,10 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
   return (
     <section
       className={`scene intro movie${leaving ? ' leaving' : ''}`}
-      onPointerDown={(e) => {
-        if (ready || (e.target as HTMLElement).closest('button')) return
-        held.current = false
-        holdTimer.current = window.setTimeout(() => {
-          held.current = true
-          setHolding(true)
-          setShown((n) => Math.min(SHOTS.length, n + 1))
-          holdTimer.current = window.setInterval(() => setShown((n) => Math.min(SHOTS.length, n + 1)), 450)
-        }, 300)
-      }}
-      onPointerUp={stopHold}
-      onPointerLeave={stopHold}
-      onPointerCancel={stopHold}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => {
-        if (held.current) {
-          held.current = false
-          return
-        }
+      // タップで次の一文へ（長押しの早送りはしない。物語を急がせないように）
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return
         if (!ready) setShown((n) => n + 1)
       }}
     >
@@ -134,7 +106,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
             ホームにもどる
           </button>
         ) : (
-          <p className="fine">{holding ? '早送り中…' : '画面をタップすると次へ。長押しで早送り'}</p>
+          <p className="fine">画面をタップすると次へ</p>
         )}
       </div>
     </section>
