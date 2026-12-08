@@ -1,5 +1,5 @@
 /**
- * ラジカセの音（すべてその場で合成する。音声ファイルは使わない）
+ * ラジカセの音（その場で合成する）と、取扱説明書の紙をめくる音（録音。public/manual/page*.mp3）
  * - ボタンを押す「ガチャ」、テープが回るあいだのかすかなノイズ、巻き戻しの「キュルキュル」
  * 自分の声を録っているあいだは、ノイズを止める（声に混ざらないように）。
  */
@@ -108,4 +108,34 @@ export function rewind(sec = 1.4) {
   o.connect(f).connect(g).connect(c.destination)
   o.start()
   o.stop(c.currentTime + sec + 0.05)
+}
+
+/** 取扱説明書の紙をめくる音（録音を2つ。毎回どちらかを、少し高さを変えて鳴らす） */
+let flips: Promise<AudioBuffer | null>[] | null = null
+export function loadPageTurn() {
+  const c = ac()
+  if (!c || flips) return
+  flips = ['manual/page1.mp3', 'manual/page2.mp3'].map((u) =>
+    fetch(u)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((a) => c.decodeAudioData(a))
+      .catch(() => null),
+  )
+}
+export function pageTurn() {
+  const c = ac()
+  if (!c) return
+  loadPageTurn()
+  const p = flips?.[Math.floor(Math.random() * flips.length)]
+  void p?.then((b) => {
+    if (!b) return
+    const s = c.createBufferSource()
+    s.buffer = b
+    s.playbackRate.value = 0.94 + Math.random() * 0.12
+    const g = c.createGain()
+    g.gain.value = 0.6
+    s.connect(g)
+    g.connect(c.destination)
+    s.start()
+  })
 }

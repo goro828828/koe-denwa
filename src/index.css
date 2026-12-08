@@ -1745,19 +1745,20 @@ div.cam-layer {
   }
 }
 
-/* ---------- ラジカセの取扱説明書（屋根裏で見つけた、古い紙の冊子。左右にめくる） ---------- */
+/* ---------- ラジカセの取扱説明書（90年代の家電の説明書のような、白っぽい紙の冊子。どのページも同じ大きさ） ---------- */
 .manual {
   background: var(--night);
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  overflow: hidden;
 }
 .m-book {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  margin: 6px -20px 0;
-  padding: 8px 26px 18px;
+  gap: 16px;
+  margin: 4px -20px 0;
+  padding-top: 6px;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -1765,48 +1766,39 @@ div.cam-layer {
 .m-book::-webkit-scrollbar {
   display: none;
 }
-/* 1枚の紙：黄ばみ・紙の繊維・ざらつき・しみ・ふちの焼け・綴じ目の影 */
-.m-sheet {
-  --paper: #eadcb9;
-  --print: #2f2a24;
-  --print-sub: #5d5347;
-  --red: #9e4630;
+.m-slot {
   position: relative;
-  flex: 0 0 min(100%, 520px);
+  flex: none;
   scroll-snap-align: center;
   scroll-snap-stop: always;
-  padding: 18px 18px 46px 22px;
-  color: var(--print);
-  font-family: 'Zen Old Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
-  background-color: var(--paper);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .16 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 86% 14%, rgba(150, 100, 40, 0.16) 0 10px, rgba(150, 100, 40, 0.07) 18px, transparent 34px),
-    radial-gradient(circle at 14% 82%, rgba(140, 92, 38, 0.13) 0 6px, transparent 22px),
-    radial-gradient(circle at 70% 64%, rgba(140, 92, 38, 0.07) 0 3px, transparent 12px),
-    radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(118, 82, 34, 0.3) 100%),
-    linear-gradient(90deg, rgba(60, 40, 15, 0.16), transparent 22px, transparent calc(100% - 10px), rgba(60, 40, 15, 0.08));
-  border-radius: 2px 4px 4px 2px;
-  box-shadow:
-    0 1px 0 rgba(255, 250, 235, 0.5) inset,
-    0 0 0 1px rgba(90, 65, 30, 0.18),
-    3px 3px 0 -1px #d9c9a2,
-    3px 3px 0 0 rgba(90, 65, 30, 0.25),
-    0 14px 30px rgba(0, 0, 0, 0.55);
 }
-/* 綴じたホチキス */
-.m-sheet::before {
-  content: '';
+/* 1枚の紙（320×500 で作って、拡大縮小）：少し黄ばんだ白、細かいざらつき、うすいしみ、ふちの焼け、綴じ目の影 */
+.m-sheet {
+  --print: #1d1c1a;
+  --print-sub: #4a4741;
+  --screen: #d9d6cd;
   position: absolute;
-  left: 7px;
-  top: 22%;
-  width: 3px;
-  height: 18px;
-  border-radius: 1px;
-  background: linear-gradient(90deg, #8d8a84, #d7d3cb 50%, #7b766e);
-  box-shadow: 0 240px 0 0 #9a968e;
-  opacity: 0.85;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+  padding: 16px 34px 30px 18px;
+  color: var(--print);
+  font-family: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', sans-serif;
+  font-feature-settings: 'palt';
+  background-color: #f1efe6;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .28 0 0 0 0 .24 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .48 0 0 0 0 .3 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),
+    linear-gradient(104deg, transparent 0 30%, rgba(255, 255, 255, 0.5) 30.2%, rgba(120, 110, 90, 0.12) 30.6%, transparent 31.4%),
+    radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(150, 128, 80, 0.22) 100%),
+    linear-gradient(90deg, rgba(60, 50, 30, 0.14), transparent 16px);
+  border-radius: 1px 3px 3px 1px;
+  box-shadow:
+    0 0 0 0.5px rgba(80, 70, 50, 0.3),
+    2px 2px 0 -0.5px #e2dfd4,
+    2px 2px 0 0 rgba(80, 70, 50, 0.3),
+    0 12px 26px rgba(0, 0, 0, 0.55);
 }
 /* 折れた角（ところどころのページ） */
 .m-sheet.ear::after {
@@ -1814,82 +1806,97 @@ div.cam-layer {
   position: absolute;
   top: 0;
   right: 0;
-  width: 26px;
-  height: 26px;
-  background: linear-gradient(225deg, var(--night) 0 50%, #d6c497 50% 100%);
-  box-shadow: -2px 2px 3px rgba(60, 40, 15, 0.25);
-  border-bottom-left-radius: 2px;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(225deg, var(--night) 0 50%, #dedacd 50% 100%);
+  box-shadow: -1.5px 1.5px 2px rgba(40, 35, 20, 0.25);
+}
+/* 裏のページの字が、うっすら透けて見える */
+.m-ghost {
+  position: absolute;
+  left: 22px;
+  top: 40px;
+  margin: 0;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: #000;
+  opacity: 0.045;
+  transform: scaleX(-1);
+  transform-origin: 140px 0;
+  filter: blur(0.4px);
+  pointer-events: none;
 }
 .m-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--print-sub);
-  padding-bottom: 5px;
-  border-bottom: 3px double rgba(47, 42, 36, 0.55);
-}
-.m-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 18px 0 12px;
-  font-size: 20px;
+  font-size: 7.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.m-chap {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  background: var(--print);
-  color: var(--paper);
-  font-size: 15px;
-  letter-spacing: 0;
-}
-.m-kicker {
-  margin: 34px 0 0;
-  text-align: center;
-  font-size: 13px;
-  letter-spacing: 0.35em;
+  letter-spacing: 0.15em;
   color: var(--print-sub);
-}
-.m-cover-title {
-  margin: 8px 0 0;
-  text-align: center;
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  padding: 10px 0 14px;
-  border-top: 1px solid var(--print);
+  padding-bottom: 3px;
   border-bottom: 1px solid var(--print);
 }
+.m-title {
+  margin: 8px 0 8px;
+  padding: 5px 8px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: var(--print);
+  color: #f1efe6;
+}
+.m-body {
+  position: relative;
+}
 .m-text {
-  margin: 0 0 6px;
-  font-size: 14px;
-  line-height: 1.95;
+  margin: 0 0 4px;
+  font-size: 9.5px;
+  line-height: 1.7;
   text-align: justify;
 }
-.cover .m-text {
-  margin-top: 26px;
+.m-note {
+  margin-top: 6px;
+  font-size: 9px;
 }
 .m-caution {
-  margin: 16px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--print);
-  font-size: 13px;
-  line-height: 1.8;
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  border: 1.5px solid var(--print);
+  background: rgba(0, 0, 0, 0.04);
 }
-.m-caution b {
-  color: var(--red);
+.m-caution-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.m-warn {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 13px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #f1efe6;
+  background: var(--print);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  padding-top: 3px;
+}
+.m-caution ul {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 9px;
+  line-height: 1.65;
 }
 .m-sub {
-  margin: 26px 0 8px;
-  font-size: 14px;
-  letter-spacing: 0.2em;
-  border-bottom: 1px solid rgba(47, 42, 36, 0.5);
-  padding-bottom: 4px;
+  margin: 12px 0 4px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  border-bottom: 1px solid var(--print);
+  padding-bottom: 2px;
 }
 .m-toc {
   list-style: none;
@@ -1900,51 +1907,43 @@ div.cam-layer {
   width: 100%;
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 7px 0;
+  gap: 4px;
+  padding: 3.5px 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 10px;
   cursor: pointer;
   text-align: left;
 }
 .m-dots {
   flex: 1;
-  border-bottom: 1.5px dotted rgba(47, 42, 36, 0.55);
-  transform: translateY(-4px);
+  border-bottom: 1px dotted var(--print-sub);
+  transform: translateY(-3px);
 }
 .m-pencil {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   font-family: 'Mogiha Pen', var(--font);
-  font-size: 16px;
-  color: #57524b;
-  opacity: 0.85;
-  transform: rotate(-1.4deg);
+  font-size: 12px;
+  color: #5a5650;
+  opacity: 0.8;
+  transform: rotate(-1.6deg);
   transform-origin: left;
 }
-.m-pencil-top {
-  margin: 10px 2px 0 0;
-  text-align: right;
-  transform: rotate(-3deg);
-  transform-origin: right;
-}
-/* 図：実際の画面の写真を、紙に刷ったように。左右に名前、引き出し線 */
+/* 図：実際の画面の写真を、モノクロで刷ったように。左右に名前、引き出し線 */
 .mf {
   position: relative;
   width: 100%;
-  margin: 10px 0 14px;
+  margin: 2px 0 6px;
 }
 .mf-shot {
   position: absolute;
   display: block;
   height: auto;
-  border: 1.5px solid var(--print);
-  border-radius: 8px;
-  outline: 1px solid rgba(47, 42, 36, 0.45);
-  outline-offset: 2px;
-  filter: grayscale(0.5) sepia(0.35) brightness(1.3) contrast(0.92);
+  border: 1px solid var(--print);
+  border-radius: 5px;
+  filter: grayscale(1) brightness(1.35) contrast(0.95);
   mix-blend-mode: multiply;
   user-select: none;
   -webkit-user-drag: none;
@@ -1960,35 +1959,33 @@ div.cam-layer {
 .mf-lines polyline {
   fill: none;
   stroke: var(--print);
-  stroke-width: 0.9;
+  stroke-width: 0.6;
   vector-effect: non-scaling-stroke;
 }
 .mf-lines circle {
   fill: var(--print);
-  stroke: #f3ead3;
-  stroke-width: 1;
+  stroke: #fff;
+  stroke-width: 0.6;
   vector-effect: non-scaling-stroke;
 }
 .mf-lines pattern line {
   stroke: var(--print);
-  stroke-width: 0.35;
+  stroke-width: 0.3;
 }
 .mf-half {
   fill: url(#mf-hatch);
   stroke: var(--print);
-  stroke-width: 0.8;
-  stroke-dasharray: 3 2;
+  stroke-width: 0.6;
+  stroke-dasharray: 2 1.5;
   vector-effect: non-scaling-stroke;
-  opacity: 0.85;
+  opacity: 0.8;
 }
 .mf-label {
   position: absolute;
-  width: 24.5%;
   transform: translateY(-50%);
-  font-size: 10.5px;
-  line-height: 1.35;
+  font-size: 8.5px;
+  line-height: 1.3;
   font-weight: 700;
-  letter-spacing: 0.02em;
 }
 .mf-label.l {
   left: 0;
@@ -1999,77 +1996,197 @@ div.cam-layer {
   text-align: left;
 }
 .mf-label b {
-  margin-right: 2px;
-  font-weight: 400;
+  margin-right: 1px;
+  font-weight: 500;
 }
 .m-items {
   list-style: none;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
-  font-size: 13.5px;
-  line-height: 1.85;
+  font-size: 9px;
+  line-height: 1.55;
 }
 .m-items li {
   display: flex;
-  gap: 6px;
-  padding: 6px 0;
-  border-top: 1px solid rgba(47, 42, 36, 0.2);
+  gap: 4px;
+  padding: 2px 0;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.25);
 }
 .m-num {
   flex: none;
-  font-weight: 400;
 }
 .m-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
-  line-height: 1.8;
+  font-size: 9px;
+  line-height: 1.6;
 }
 .m-table th {
-  width: 4.5em;
-  padding: 7px 8px 7px 0;
+  width: 4.6em;
+  padding: 4px 6px 4px 6px;
   text-align: left;
   vertical-align: top;
   white-space: nowrap;
-  border-top: 1px solid rgba(47, 42, 36, 0.35);
+  background: var(--screen);
+  border: 0.5px solid var(--print);
 }
 .m-table td {
-  padding: 7px 0;
-  border-top: 1px solid rgba(47, 42, 36, 0.35);
+  padding: 4px 6px;
+  border: 0.5px solid var(--print);
 }
 .m-fine {
-  margin: 6px 0 0;
-  font-size: 11px;
-  line-height: 1.75;
+  margin: 4px 0 0;
+  font-size: 8px;
+  line-height: 1.6;
   color: var(--print-sub);
 }
 .m-fine a {
   color: inherit;
 }
+.m-end {
+  margin-top: 14px;
+  text-align: center;
+}
 .m-folio {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 16px;
+  left: 18px;
+  right: 34px;
+  bottom: 12px;
   text-align: center;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--print-sub);
+  font-size: 9px;
+  font-weight: 700;
+}
+/* 右の端のツメ（章の見出し。黒地に白抜きの縦書き） */
+.m-tab,
+.m-tabs button {
+  position: absolute;
+  right: 0;
+  width: 22px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #f1efe6;
+  background: var(--print);
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+}
+.m-tabs button {
+  cursor: pointer;
+}
+.m-tabs button:focus-visible {
+  outline: 2px solid #b0533a;
+  outline-offset: -2px;
+}
+/* 表紙 */
+.m-brand {
+  margin: 10px 0 0;
+  text-align: right;
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  transform: skewX(-6deg);
+}
+.m-cover-rule {
+  margin: 2px 0 0 40%;
+  border-top: 1px solid var(--print);
+}
+.m-format {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 10px;
+  font-weight: 500;
+}
+.m-format-mark {
+  padding: 1px 4px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #f1efe6;
+  background: var(--print);
+}
+.m-model {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.m-model span {
+  font-size: 14px;
+  font-weight: 700;
+}
+.m-cover-title {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 900;
+}
+.m-cover-lead {
+  margin: 8px 0 0;
+  font-size: 7.5px;
+  line-height: 1.6;
+}
+.m-cover-photo {
+  margin: 14px 0 0;
+  border: 1px solid var(--print);
+  padding: 3px;
+  background: var(--screen);
+}
+.m-cover-photo img {
+  display: block;
+  width: 100%;
+  filter: grayscale(1) brightness(1.25) contrast(0.95);
+  mix-blend-mode: multiply;
+}
+.m-barcode {
+  position: absolute;
+  left: 18px;
+  bottom: 26px;
+  width: 96px;
+}
+.m-barcode svg {
+  display: block;
+  width: 100%;
+  height: 16px;
+  fill: var(--print);
+}
+.m-barcode span {
+  display: block;
+  margin-top: 1px;
+  font-size: 5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.m-cover-fine {
+  position: absolute;
+  right: 34px;
+  bottom: 28px;
+  width: 150px;
+  margin: 0;
+  font-size: 6px;
+  line-height: 1.5;
 }
 /* 下の ○○○：いまのページ。押すと、そのページへ */
 .m-pager {
-  position: fixed;
-  left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 5;
   display: flex;
+  justify-content: center;
+  align-self: center;
   gap: 2px;
-  padding: 4px 8px;
+  margin-top: 4px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: rgba(20, 16, 22, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(6px);
 }
 .m-pager button {
   width: 24px;
@@ -2090,7 +2207,7 @@ div.cam-layer {
   transition: background 0.2s, transform 0.2s;
 }
 .m-pager button.on::before {
-  background: #eadcb9;
+  background: #eee9dc;
   transform: scale(1.15);
 }
 @media (prefers-reduced-motion: reduce) {
