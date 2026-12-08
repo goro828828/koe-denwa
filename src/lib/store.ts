@@ -63,8 +63,10 @@ function write(key: string, value: unknown) {
   }
 }
 
-if (TEST && !sessionStorage.getItem(NS + 'cleared')) {
-  // 確認用：開くたびに空から始める（同じタブで再読み込みしたときは残す）
+// 確認用：開くたびに空から始める（同じタブで再読み込み・戻るをしたときは残す）。
+// 同じタブでリンクを開きなおしたときも、空から（done=N なら、用意しなおす）
+const navType = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type
+if (TEST && (!sessionStorage.getItem(NS + 'cleared') || (navType !== 'reload' && navType !== 'back_forward'))) {
   sessionStorage.setItem(NS + 'cleared', '1')
   Object.keys(localStorage)
     .filter((k) => k.startsWith(NS))
