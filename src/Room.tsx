@@ -47,8 +47,8 @@ export function timeOfDay(h: number): TimeOfDay {
 
 /** 確認用：URL の ?time=morning などで時間帯を、?sky=雨 などで天気を決められる */
 const params = new URLSearchParams(location.search)
-const FORCE_TIME = params.get('time') as TimeOfDay | null
-const FORCE_SKY = params.get('sky')
+export const FORCE_TIME = params.get('time') as TimeOfDay | null
+export const FORCE_SKY = params.get('sky')
 
 const base = import.meta.env.BASE_URL
 

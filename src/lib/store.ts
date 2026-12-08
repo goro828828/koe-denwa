@@ -122,6 +122,9 @@ export const saveInputMode = (m: InputMode) => write('input', m)
 export const loadSeenGuide = () => read<boolean>('seen-guide', false)
 export const saveSeenGuide = () => write('seen-guide', true)
 /** 天気をテープとカードに入れるか（ふだんは入れる。ホーム右上のボタンで止められる。位置そのものは保存しない） */
+/** ホームのまわりの音（窓の外の音）を鳴らすか（ふだんは鳴らす。ホーム右上のボタンで消せる） */
+export const loadAmbientOn = () => read<boolean>('ambient-on', true)
+export const saveAmbientOn = (on: boolean) => write('ambient-on', on)
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)

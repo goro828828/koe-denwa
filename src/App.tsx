@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom'
 import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
-import { Room } from './Room'
+import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
+import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
-import { WEATHERS, weatherHere } from './lib/weather'
+import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { audioCtx, wakeAudio } from './lib/sound'
+import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
 type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' }
 
@@ -48,6 +50,42 @@ export function App() {
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
   const [weatherState, setWeatherState] = useState<'idle' | 'busy' | 'fail'>('idle')
+  const [windy, setWindy] = useState(false)
+  // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書）だけ。テープを回すときは止める
+  const [ambientOn, setAmbientOn] = useState(loadAmbientOn)
+  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual'
+  const sky = FORCE_SKY ?? (weatherOn ? weather : null)
+  useEffect(() => {
+    if (!inAttic || !ambientOn) {
+      stopAmbient()
+      return
+    }
+    const now = new Date()
+    const time = FORCE_TIME ?? timeOfDay(now.getHours())
+    startAmbient(ambientPlan(sky, time, now.getMonth() + 1, windy))
+  }, [inAttic, ambientOn, sky, windy])
+  // 音は、はじめて画面にふれたときから鳴る（ブラウザの決まりで、ふれる前は鳴らせない）
+  useEffect(() => {
+    const wake = () => wakeAudio()
+    window.addEventListener('pointerdown', wake, { once: true })
+    // ほかのアプリに切りかえたら、止めておく
+    const vis = () => {
+      const c = audioCtx(false)
+      if (!c) return
+      if (document.hidden) void c.suspend()
+      else void c.resume()
+    }
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      window.removeEventListener('pointerdown', wake)
+      document.removeEventListener('visibilitychange', vis)
+    }
+  }, [])
+  const toggleAmbient = () => {
+    wakeAudio()
+    saveAmbientOn(!ambientOn)
+    setAmbientOn(!ambientOn)
+  }
   // 天気：ふだんは自動で調べる（はじめのムービーが終わってから。位置情報の許可を聞くのは、そのとき一度だけ）。
   // ホーム右上のボタンで止められる。止めているあいだは、位置情報を使わない。
   // 自動で調べて分からなかったとき（許可しなかったなど）は、何も言わない。ボタンを押して分からなかったときだけ知らせる
@@ -55,6 +93,7 @@ export function App() {
     setWeatherState('busy')
     const w = await weatherHere()
     setWeather(w)
+    setWindy(w ? windyNow() : false)
     setWeatherState(w || !manual ? 'idle' : 'fail')
     return w
   }, [])
@@ -166,6 +205,8 @@ export function App() {
           weather={weather}
           weatherState={weatherState}
           onWeather={() => void toggleWeather()}
+          ambientOn={ambientOn}
+          onAmbient={toggleAmbient}
           onManual={() => setScreen({ name: 'manual' })}
           guide={guide}
           onGuideEnd={() => {
@@ -208,6 +249,8 @@ export function App() {
 }
 
 interface HomeProps {
+  ambientOn: boolean
+  onAmbient: () => void
   onManual: () => void
   guide?: boolean
   onGuideEnd?: () => void
@@ -223,7 +266,7 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
@@ -246,6 +289,18 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
         </button>
       </div>
       <div className="corner">
+        <button
+          type="button"
+          className={`corner-btn${ambientOn ? ' on' : ''}`}
+          onClick={onAmbient}
+          aria-label={ambientOn ? 'まわりの音：鳴らしています（押すと、消す）' : 'まわりの音：消しています（押すと、鳴らす）'}
+          title={ambientOn ? 'まわりの音を消す' : 'まわりの音を鳴らす'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
+            {ambientOn ? <path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.5 7.5 0 0 1 0 10.4" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+          </svg>
+        </button>
         <button type="button" className={`corner-btn${weatherOn ? ' on' : ''}`} data-tour="weather" onClick={onWeather} disabled={weatherState === 'busy'} aria-label={weatherLabel} title={weatherLabel}>
           <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} off={!weatherOn} />
         </button>

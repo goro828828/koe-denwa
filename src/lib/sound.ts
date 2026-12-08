@@ -17,6 +17,11 @@ function ac(): AudioContext | null {
   }
 }
 
+/** ほかの音（まわりの音）と、同じ AudioContext を使う。wake=false なら、まだ無いときは作らない */
+export function audioCtx(wake = true): AudioContext | null {
+  return wake ? ac() : ctx
+}
+
 /** 音を出せるようにしておく（iPhone は、タップの中で一度起こしておかないと、あとで鳴らない） */
 export function wakeAudio() {
   ac()
