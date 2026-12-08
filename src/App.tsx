@@ -662,8 +662,9 @@ function Guide({
     const cx = clamp(W / 2, W - g.scale * (W - X), g.scale * X)
     const cy = clamp(H * g.at, H - g.scale * (H - Y), g.scale * Y)
     onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
-    const rx = (r.width * g.scale) / 2 + 22
-    const ry = (r.height * g.scale) / 2 + 22
+    // 縁のぼかし（内側へ約60px）のぶん、楕円は大きめにとる
+    const rx = (r.width * g.scale) / 2 + 64
+    const ry = (r.height * g.scale) / 2 + 46
     // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
     const cap: React.CSSProperties = cy + ry + 30 + 130 < H ? { top: cy + ry + 30 } : { top: H * 0.3 }
     setSpot({ x: cx, y: cy, rx, ry, cap })

@@ -1623,7 +1623,8 @@ div.cam-layer {
 .guide-spot {
   position: absolute;
   border-radius: 50%;
-  box-shadow: 0 0 46px 30px rgba(5, 5, 8, 0.88), 0 0 0 300vmax rgba(5, 5, 8, 0.88);
+  /* ふちを大きくぼかす：楕円の内側の縁から、外へ向かって、だんだん暗くなる（外は同じ暗さで埋める） */
+  box-shadow: inset 0 0 60px 34px rgba(5, 5, 8, 0.88), 0 0 0 300vmax rgba(5, 5, 8, 0.88);
   opacity: 0;
   transition:
     opacity 1.1s ease,
