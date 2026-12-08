@@ -624,7 +624,7 @@ function Guide({
   onEnd: () => void
 }) {
   // 流れ：カメラが寄りはじめると、部屋が少しずつ暗くなる → 寄りきると、ボタンのところだけ明るくひらく → 字幕が浮かぶ。
-  // 次へ：字幕が消える → 明るいところが閉じて、薄暗いままカメラが次のボタンへ → 寄りきると、またひらく → 字幕。
+  // 次へ：字幕が消える → 暗さがほどけながら、カメラが引いてホーム全体を映す → 少し間をおいて、次のボタンへ寄りなおす → ひらく → 字幕。
   // 閉じる：字幕が消える → 明るいところが閉じながら、カメラが引いて、暗さがほどけていく
   const [step, setStep] = useState(-1)
   const [capOn, setCapOn] = useState(false)
@@ -685,8 +685,12 @@ function Guide({
     busy.current = true
     setCapOn(false)
     if (step + 1 < GUIDE_STEPS.length) {
-      later(350, () => setDim('half'))
-      later(700, () => setStep(step + 1))
+      // いったん引いて、ホーム全体を映してから、次のボタンへ寄りなおす
+      later(350, () => {
+        setDim('none')
+        onCam(null)
+      })
+      later(350 + 1600 + 500, () => setStep(step + 1))
       return
     }
     // おわり：明るいところが閉じながら、カメラが引いて、暗さがほどける。引ききってから片づける
