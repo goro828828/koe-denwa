@@ -251,7 +251,6 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
         </button>
-        <p className="fine">2〜3分・音が出ます。文字でも答えられます。</p>
         <button type="button" ref={shelfRef} className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
