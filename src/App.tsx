@@ -255,13 +255,6 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
         <button type="button" ref={shelfRef} className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
-        <p className="fine">録音した声や書いた言葉は、この端末の中だけに保存します。</p>
-        <p className="fine credit">
-          ラベルの字：
-          <a href="http://ahito.com/" target="_blank" rel="noopener noreferrer">
-            モギハ・ペン字（ahito.com）
-          </a>
-        </p>
       </div>
       {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} onEnd={onGuideEnd} />}
     </section>

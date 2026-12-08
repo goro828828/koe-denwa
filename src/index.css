@@ -955,6 +955,10 @@ audio {
 .credit a {
   color: inherit;
 }
+.manual-credit {
+  text-align: center;
+  color: var(--on-sub);
+}
 /* 自分のひとことが無い背には、未来の自分の一行（鉛筆の字） */
 .spine-note.future {
   font-family: var(--font);

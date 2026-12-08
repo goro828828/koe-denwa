@@ -135,6 +135,13 @@ export function Manual({ onBack }: { onBack: () => void }) {
           録音した声や書いた言葉は、この端末の中にだけ残る。どこにも送られず、ほかの誰にも届かない。「テープの束」の下から、すべて消すこともできる。
         </p>
       </article>
+      {/* 使わせてもらっているフォント（カードとラベルまわりの字） */}
+      <p className="fine credit manual-credit">
+        カードの字：
+        <a href="http://ahito.com/" target="_blank" rel="noopener noreferrer">
+          モギハ・ペン字（ahito.com）
+        </a>
+      </p>
     </section>
   )
 }
