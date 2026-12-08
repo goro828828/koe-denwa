@@ -78,12 +78,9 @@ export const saveSeenIntro = () => write('seen-intro', true)
 export type InputMode = 'voice' | 'text'
 export const loadInputMode = () => read<InputMode | null>('input', null)
 export const saveInputMode = (m: InputMode) => write('input', m)
-// ホームのボタンの説明を見たか（はじめてのテープを聞き終えて、ホームに来たときに一度だけ出す）
-export const loadSeenTour = () => read<boolean>('seen-tour', false)
-export const saveSeenTour = () => write('seen-tour', true)
-/** 画面の左右の長押し（巻き戻し・早送り）の案内を見たか（2本目以降のテープの始めに一度だけ出す） */
-export const loadSeenEdgeHint = () => read<boolean>('seen-edge-hint', false)
-export const saveSeenEdgeHint = () => write('seen-edge-hint', true)
+/** ホームの案内（テープの束と取扱説明書へのスポットライト）を見たか。1本目を聞き終えてホームに来たときに一度だけ */
+export const loadSeenGuide = () => read<boolean>('seen-guide', false)
+export const saveSeenGuide = () => write('seen-guide', true)
 /** 天気をテープとカードに入れるか（ふだんは入れる。ホーム右上のボタンで止められる。位置そのものは保存しない） */
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
+import { Manual } from './Manual'
 import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenIntro, loadSeenTour, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenIntro, saveSeenTour, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { WEATHERS, weatherHere } from './lib/weather'
 
-type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string }
+type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' }
 
 export function App() {
   const [tapes, setTapes] = useState<Tape[]>(loadTapes)
@@ -22,8 +23,15 @@ export function App() {
     saveInputMode(m)
     setInputState(m)
   }, [])
-  // 1本目をしまって、はじめてホームに来たとき：「テープの束」を一度だけ光らせる（ボタンの解説はしない）
-  const [shelfGlow, setShelfGlow] = useState(false)
+  // 1本目をしまって、はじめてホームに来たとき（前からの人は、次にホームを開いたとき）に一度だけ：
+  // まわりを暗くして、「テープの束」→「取扱説明書」の順にスポットライトを当てる
+  const [guide, setGuide] = useState(false)
+  useEffect(() => {
+    if (screen.name === 'home' && tapes.length > 0 && !loadSeenGuide()) {
+      saveSeenGuide()
+      setGuide(true)
+    }
+  }, [screen.name, tapes.length])
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
@@ -142,8 +150,9 @@ export function App() {
           weather={weather}
           weatherState={weatherState}
           onWeather={() => void toggleWeather()}
-          shelfGlow={shelfGlow}
-          onShelfGlowEnd={() => setShelfGlow(false)}
+          onManual={() => setScreen({ name: 'manual' })}
+          guide={guide}
+          onGuideEnd={() => setGuide(false)}
         />
       )}
       {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
@@ -152,10 +161,6 @@ export function App() {
           tape={screen.tape}
           weatherOn={weatherOn}
           onSave={(label) => {
-            if (!loadSeenTour()) {
-              saveSeenTour()
-              setShelfGlow(true)
-            }
             const next = tapes.map((t) => (t.id === screen.tape.id ? { ...t, ...label } : t))
             setTapes(next)
             saveTapes(next)
@@ -163,6 +168,7 @@ export function App() {
           }}
         />
       )}
+      {screen.name === 'manual' && <Manual onBack={() => setScreen({ name: 'home' })} />}
       {screen.name === 'tapes' && (
         <Tapes
           tapes={tapes}
@@ -180,8 +186,9 @@ export function App() {
 }
 
 interface HomeProps {
-  shelfGlow?: boolean
-  onShelfGlowEnd?: () => void
+  onManual: () => void
+  guide?: boolean
+  onGuideEnd?: () => void
   count: number
   onPlay: () => void
   onTapes: () => void
@@ -191,7 +198,9 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, shelfGlow, onShelfGlowEnd }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd }: HomeProps) {
+  const shelfRef = useRef<HTMLButtonElement>(null)
+  const manualRef = useRef<HTMLButtonElement>(null)
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -202,6 +211,14 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
     <section className="scene home">
+      <div className="corner left">
+        <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4h10l4 4v12H5z" />
+            <path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4" />
+          </svg>
+        </button>
+      </div>
       <div className="corner">
         <button type="button" className={`corner-btn${weatherOn ? ' on' : ''}`} data-tour="weather" onClick={onWeather} disabled={weatherState === 'busy'} aria-label={weatherLabel} title={weatherLabel}>
           <WeatherIcon kind={weatherOn ? weather : null} busy={weatherState === 'busy'} off={!weatherOn} />
@@ -232,7 +249,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           ▶　再生する
         </button>
         <p className="fine">2〜3分・音が出ます。文字でも答えられます。</p>
-        <button type="button" className={`text-btn light${shelfGlow ? ' glow' : ''}`} data-tour="tapes" onClick={onTapes} disabled={count === 0} onAnimationEnd={onShelfGlowEnd}>
+        <button type="button" ref={shelfRef} className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
         <p className="fine">録音した声や書いた言葉は、この端末の中だけに保存します。</p>
@@ -243,6 +260,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           </a>
         </p>
       </div>
+      {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} onEnd={onGuideEnd} />}
     </section>
   )
 }
@@ -545,4 +563,50 @@ function clipCount(t: Tape) {
   const w = t.clips.length - v
   if (!v && !w) return '声なし'
   return [v && `声 ${v}`, w && `文字 ${w}`].filter(Boolean).join('・')
+}
+
+/**
+ * ホームの案内：まわりを暗くして、ひとつずつスポットライトを当てる（タップで次へ。最後のタップで閉じる）。
+ * 1本目の余韻を切らないように、ホームが出てから少し待ってから暗くなる
+ */
+const GUIDE_STEPS = [
+  { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], below: false },
+  { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], below: true },
+]
+function Guide({ targets, onEnd }: { targets: React.RefObject<HTMLElement | null>[]; onEnd: () => void }) {
+  const [step, setStep] = useState(-1)
+  const [rect, setRect] = useState<DOMRect | null>(null)
+  useEffect(() => {
+    const t = window.setTimeout(() => setStep(0), 1400)
+    return () => window.clearTimeout(t)
+  }, [])
+  useLayoutEffect(() => {
+    if (step < 0) return
+    const measure = () => setRect(targets[step]?.current?.getBoundingClientRect() ?? null)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [step, targets])
+  if (step < 0 || !rect) return null
+  const s = GUIDE_STEPS[step]
+  const x = rect.left + rect.width / 2
+  const y = rect.top + rect.height / 2
+  const rx = rect.width / 2 + 34
+  const ry = rect.height / 2 + 30
+  const next = () => (step + 1 < GUIDE_STEPS.length ? setStep(step + 1) : onEnd())
+  return (
+    <div className="guide" onClick={next} role="dialog" aria-label="ホームの案内">
+      <div
+        key={step}
+        className="guide-dim"
+        style={{ background: `radial-gradient(ellipse ${rx}px ${ry}px at ${x}px ${y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.86) 100%)` }}
+      />
+      <p key={`c${step}`} className="guide-caption" style={s.below ? { top: rect.bottom + 34 } : { top: '40%' }}>
+        {s.caption[0]}
+        <br />
+        {s.caption[1]}
+      </p>
+      <p className="guide-tap">{step + 1 < GUIDE_STEPS.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
+    </div>
+  )
 }
