@@ -31,7 +31,13 @@ export function App() {
   // まわりを暗くして、「テープの束」→「取扱説明書」の順にスポットライトを当てる
   const [guide, setGuide] = useState(false)
   // ホームの案内のカメラ：部屋（背景）とホームの中身を、同じように寄せる
-  const [cam, setCam] = useState<Cam | null>(null)
+  const [cam, setCamState] = useState<Cam | null>(null)
+  // 引いて戻るときも、寄ったときと同じ点を中心に戻す（中心が先に戻ると、部屋だけずれて見える）
+  const [lastCam, setLastCam] = useState<Cam | null>(null)
+  const setCam = useCallback((c: Cam | null) => {
+    if (c) setLastCam(c)
+    setCamState(c)
+  }, [])
   useEffect(() => {
     if (screen.name === 'home' && tapes.length > 0 && !loadSeenGuide()) {
       saveSeenGuide()
@@ -135,7 +141,7 @@ export function App() {
         />
       )}
       {screen.name !== 'intro' && screen.name !== 'consent' && (
-        <div className="cam-layer" style={screen.name === 'home' && cam ? camStyle(cam, 0, 0) : undefined}>
+        <div className="cam-layer" style={screen.name === 'home' && lastCam ? camStyle(lastCam, 0, 0, !!cam) : undefined}>
           <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />
         </div>
       )}
@@ -167,6 +173,7 @@ export function App() {
             setCam(null)
           }}
           cam={cam}
+          lastCam={lastCam}
           onCam={setCam}
         />
       )}
@@ -205,6 +212,7 @@ interface HomeProps {
   guide?: boolean
   onGuideEnd?: () => void
   cam: Cam | null
+  lastCam: Cam | null
   onCam: (c: Cam | null) => void
   count: number
   onPlay: () => void
@@ -215,7 +223,7 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, onCam }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
@@ -228,7 +236,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           ? `天気：${weather}（押すと、位置情報を使うのをやめる）`
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
-    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={cam ? camStyle(cam, cam.secL, cam.secT) : undefined}>
+    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined}>
       <div className="corner left">
         <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -588,8 +596,11 @@ interface Cam {
   secL: number
   secT: number
 }
-function camStyle(c: Cam, offL: number, offT: number): React.CSSProperties {
-  return { transformOrigin: `${c.X - offL}px ${c.Y - offT}px`, transform: `translate(${c.cx - c.X}px, ${c.cy - c.Y}px) scale(${c.s})` }
+function camStyle(c: Cam, offL: number, offT: number, on: boolean): React.CSSProperties {
+  return {
+    transformOrigin: `${c.X - offL}px ${c.Y - offT}px`,
+    transform: on ? `translate(${c.cx - c.X}px, ${c.cy - c.Y}px) scale(${c.s})` : 'translate(0px, 0px) scale(1)',
+  }
 }
 
 /**
@@ -612,14 +623,23 @@ function Guide({
   onCam: (c: Cam | null) => void
   onEnd: () => void
 }) {
+  // 流れ：カメラが寄りはじめると、部屋が少しずつ暗くなる → 寄りきると、ボタンのところだけ明るくひらく → 字幕が浮かぶ。
+  // 次へ：字幕が消える → 明るいところが閉じて、薄暗いままカメラが次のボタンへ → 寄りきると、またひらく → 字幕。
+  // 閉じる：字幕が消える → 明るいところが閉じながら、カメラが引いて、暗さがほどけていく
   const [step, setStep] = useState(-1)
+  const [capOn, setCapOn] = useState(false)
+  // 暗さ：none（なし）／half（カメラが動いているあいだ。薄暗いだけ）／full（ボタンのところだけ明るい）
+  const [dim, setDim] = useState<'none' | 'half' | 'full'>('none')
+  const busy = useRef(true)
+  const timers = useRef<number[]>([])
+  const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
+  useEffect(() => {
+    later(1400, () => setStep(0))
+    return () => timers.current.forEach((t) => window.clearTimeout(t))
+  }, [])
   // 寄る前の位置（はじめに一度だけ測る）
   const base = useRef<{ sec: DOMRect; rects: DOMRect[] } | null>(null)
   const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; cap: React.CSSProperties } | null>(null)
-  useEffect(() => {
-    const t = window.setTimeout(() => setStep(0), 1400)
-    return () => window.clearTimeout(t)
-  }, [])
   useLayoutEffect(() => {
     if (step < 0) return
     if (!base.current) {
@@ -642,29 +662,54 @@ function Guide({
     const cx = clamp(W / 2, W - g.scale * (W - X), g.scale * X)
     const cy = clamp(H * g.at, H - g.scale * (H - Y), g.scale * Y)
     onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
-    const rx = (r.width * g.scale) / 2 + 30
-    const ry = (r.height * g.scale) / 2 + 30
+    const rx = (r.width * g.scale) / 2 + 22
+    const ry = (r.height * g.scale) / 2 + 22
     // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
-    const cap: React.CSSProperties = cy + ry + 14 + 130 < H ? { top: cy + ry + 14 } : { top: H * 0.3 }
+    const cap: React.CSSProperties = cy + ry + 30 + 130 < H ? { top: cy + ry + 30 } : { top: H * 0.3 }
     setSpot({ x: cx, y: cy, rx, ry, cap })
+    // 動いているあいだは薄暗く。寄りきるころに、明るいところがひらいて、そのあと字幕
+    later(step === 0 ? 300 : 0, () => setDim('half'))
+    later(1350, () => setDim('full'))
+    later(2100, () => {
+      setCapOn(true)
+      busy.current = false
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
   if (step < 0 || !spot) return null
   const g = GUIDE_STEPS[step]
-  const next = () => (step + 1 < GUIDE_STEPS.length ? setStep(step + 1) : onEnd())
+  const next = () => {
+    if (busy.current) return
+    busy.current = true
+    setCapOn(false)
+    if (step + 1 < GUIDE_STEPS.length) {
+      later(350, () => setDim('half'))
+      later(700, () => setStep(step + 1))
+      return
+    }
+    // おわり：明るいところが閉じながら、カメラが引いて、暗さがほどける。引ききってから片づける
+    later(350, () => {
+      setDim('none')
+      onCam(null)
+    })
+    later(2000, onEnd)
+  }
   return createPortal(
     <div className="guide" onClick={next} role="dialog" aria-label="ホームの案内">
       <div
-        key={step}
-        className="guide-dim"
-        style={{ background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.9) 100%)` }}
+        className={`guide-spot ${dim}`}
+        style={
+          dim === 'full'
+            ? { left: spot.x - spot.rx, top: spot.y - spot.ry, width: spot.rx * 2, height: spot.ry * 2 }
+            : { left: spot.x, top: spot.y, width: 0, height: 0 }
+        }
       />
-      <p key={`c${step}`} className="guide-caption" style={spot.cap}>
+      <p key={step} className={`guide-caption${capOn ? ' on' : ''}`} style={spot.cap}>
         {g.caption[0]}
         <br />
         {g.caption[1]}
       </p>
-      <p className="guide-tap">{step + 1 < GUIDE_STEPS.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
+      <p className={`guide-tap${capOn ? ' on' : ''}`}>{step + 1 < GUIDE_STEPS.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
     </div>,
     document.body,
   )
