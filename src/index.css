@@ -1595,7 +1595,21 @@ audio {
   .intro-again-label { display: none; }
 }
 
-/* ---------- ホームの案内：まわりを暗くして、スポットライト ---------- */
+/* ---------- ホームの案内：カメラが寄って、まわりを暗くして、そこだけ明るく ---------- */
+.cam-layer {
+  transition: transform 1.1s cubic-bezier(0.65, 0, 0.25, 1);
+}
+div.cam-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.app:has(.home.zoomed) {
+  height: 100dvh;
+  overflow: hidden;
+  overflow: clip;
+}
 .guide {
   position: fixed;
   inset: 0;
@@ -1606,7 +1620,7 @@ audio {
 .guide-dim {
   position: absolute;
   inset: 0;
-  animation: fade 1.1s ease both;
+  animation: fade 0.9s ease 0.6s both;
 }
 .guide-caption {
   position: absolute;
@@ -1621,7 +1635,7 @@ audio {
   overflow-wrap: anywhere;
   color: var(--on);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
-  animation: rise-in 0.9s ease 0.5s both;
+  animation: rise-in 0.9s ease 1.1s both;
 }
 .guide-tap {
   position: absolute;
@@ -1641,6 +1655,7 @@ audio {
 }
 @media (prefers-reduced-motion: reduce) {
   .guide-dim, .guide-caption, .guide-tap { animation-duration: 0.01s; animation-delay: 0s; }
+  .cam-layer { transition: none; }
 }
 
 /* ---------- ラジカセの取扱説明書（屋根裏で見つけた、古い紙） ---------- */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
@@ -29,6 +30,8 @@ export function App() {
   // 1本目をしまって、はじめてホームに来たとき（前からの人は、次にホームを開いたとき）に一度だけ：
   // まわりを暗くして、「テープの束」→「取扱説明書」の順にスポットライトを当てる
   const [guide, setGuide] = useState(false)
+  // ホームの案内のカメラ：部屋（背景）とホームの中身を、同じように寄せる
+  const [cam, setCam] = useState<Cam | null>(null)
   useEffect(() => {
     if (screen.name === 'home' && tapes.length > 0 && !loadSeenGuide()) {
       saveSeenGuide()
@@ -131,7 +134,11 @@ export function App() {
           }}
         />
       )}
-      {screen.name !== 'intro' && screen.name !== 'consent' && <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />}
+      {screen.name !== 'intro' && screen.name !== 'consent' && (
+        <div className="cam-layer" style={screen.name === 'home' && cam ? camStyle(cam, 0, 0) : undefined}>
+          <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />
+        </div>
+      )}
       {screen.name === 'intro' && (
         <Intro
           weather={weatherOn ? weather : null}
@@ -155,7 +162,12 @@ export function App() {
           onWeather={() => void toggleWeather()}
           onManual={() => setScreen({ name: 'manual' })}
           guide={guide}
-          onGuideEnd={() => setGuide(false)}
+          onGuideEnd={() => {
+            setGuide(false)
+            setCam(null)
+          }}
+          cam={cam}
+          onCam={setCam}
         />
       )}
       {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
@@ -192,6 +204,8 @@ interface HomeProps {
   onManual: () => void
   guide?: boolean
   onGuideEnd?: () => void
+  cam: Cam | null
+  onCam: (c: Cam | null) => void
   count: number
   onPlay: () => void
   onTapes: () => void
@@ -201,7 +215,8 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, onCam }: HomeProps) {
+  const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
   const weatherLabel =
@@ -213,7 +228,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           ? `天気：${weather}（押すと、位置情報を使うのをやめる）`
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
-    <section className="scene home">
+    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={cam ? camStyle(cam, cam.secL, cam.secT) : undefined}>
       <div className="corner left">
         <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -255,7 +270,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
       </div>
-      {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} onEnd={onGuideEnd} />}
+      {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
     </section>
   )
 }
@@ -561,47 +576,94 @@ function clipCount(t: Tape) {
 }
 
 /**
- * ホームの案内：まわりを暗くして、ひとつずつスポットライトを当てる（タップで次へ。最後のタップで閉じる）。
- * 1本目の余韻を切らないように、ホームが出てから少し待ってから暗くなる
+ * ホームの案内のカメラ。画面上の点 (X, Y) が、(cx, cy) に来るように s 倍に寄る。
+ * 部屋（背景）とホームの中身に、同じ寄りをかける（secL・secT は、寄る前のホームの左上）
+ */
+interface Cam {
+  X: number
+  Y: number
+  s: number
+  cx: number
+  cy: number
+  secL: number
+  secT: number
+}
+function camStyle(c: Cam, offL: number, offT: number): React.CSSProperties {
+  return { transformOrigin: `${c.X - offL}px ${c.Y - offT}px`, transform: `translate(${c.cx - c.X}px, ${c.cy - c.Y}px) scale(${c.s})` }
+}
+
+/**
+ * ホームの案内：会話中の説明と同じように、カメラがボタンへ寄っていき、まわりが暗くなって、そこだけ明るく。
+ * 言葉は、寄った画面の上に字幕で（タップで次へ。最後のタップで閉じて、引いて戻る）。
+ * 1本目の余韻を切らないように、ホームが出てから少し待ってから寄りはじめる
  */
 const GUIDE_STEPS = [
-  { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], below: false },
-  { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], below: true },
+  { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], scale: 1.8, at: 0.4 },
+  { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
 ]
-function Guide({ targets, onEnd }: { targets: React.RefObject<HTMLElement | null>[]; onEnd: () => void }) {
+function Guide({
+  targets,
+  sectionRef,
+  onCam,
+  onEnd,
+}: {
+  targets: React.RefObject<HTMLElement | null>[]
+  sectionRef: React.RefObject<HTMLElement | null>
+  onCam: (c: Cam | null) => void
+  onEnd: () => void
+}) {
   const [step, setStep] = useState(-1)
-  const [rect, setRect] = useState<DOMRect | null>(null)
+  // 寄る前の位置（はじめに一度だけ測る）
+  const base = useRef<{ sec: DOMRect; rects: DOMRect[] } | null>(null)
+  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; capTop: number } | null>(null)
   useEffect(() => {
     const t = window.setTimeout(() => setStep(0), 1400)
     return () => window.clearTimeout(t)
   }, [])
   useLayoutEffect(() => {
     if (step < 0) return
-    const measure = () => setRect(targets[step]?.current?.getBoundingClientRect() ?? null)
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [step, targets])
-  if (step < 0 || !rect) return null
-  const s = GUIDE_STEPS[step]
-  const x = rect.left + rect.width / 2
-  const y = rect.top + rect.height / 2
-  const rx = rect.width / 2 + 34
-  const ry = rect.height / 2 + 30
+    if (!base.current) {
+      const sec = sectionRef.current?.getBoundingClientRect()
+      const rects = targets.map((r) => r.current?.getBoundingClientRect())
+      if (!sec || rects.some((r) => !r)) {
+        onEnd()
+        return
+      }
+      base.current = { sec, rects: rects as DOMRect[] }
+    }
+    const r = base.current.rects[step]
+    const g = GUIDE_STEPS[step]
+    const W = window.innerWidth
+    const H = window.innerHeight
+    const X = r.left + r.width / 2
+    const Y = r.top + r.height / 2
+    // 寄っても、部屋の外（画面の端の向こう）が見えないように、寄せる先を画面の中におさめる
+    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+    const cx = clamp(W / 2, W - g.scale * (W - X), g.scale * X)
+    const cy = clamp(H * g.at, H - g.scale * (H - Y), g.scale * Y)
+    onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
+    const rx = (r.width * g.scale) / 2 + 30
+    const ry = (r.height * g.scale) / 2 + 30
+    setSpot({ x: cx, y: cy, rx, ry, capTop: cy + ry + 14 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
+  if (step < 0 || !spot) return null
+  const g = GUIDE_STEPS[step]
   const next = () => (step + 1 < GUIDE_STEPS.length ? setStep(step + 1) : onEnd())
-  return (
+  return createPortal(
     <div className="guide" onClick={next} role="dialog" aria-label="ホームの案内">
       <div
         key={step}
         className="guide-dim"
-        style={{ background: `radial-gradient(ellipse ${rx}px ${ry}px at ${x}px ${y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.86) 100%)` }}
+        style={{ background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.82) 100%)` }}
       />
-      <p key={`c${step}`} className="guide-caption" style={s.below ? { top: rect.bottom + 34 } : { top: '40%' }}>
-        {s.caption[0]}
+      <p key={`c${step}`} className="guide-caption" style={{ top: spot.capTop }}>
+        {g.caption[0]}
         <br />
-        {s.caption[1]}
+        {g.caption[1]}
       </p>
       <p className="guide-tap">{step + 1 < GUIDE_STEPS.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
-    </div>
+    </div>,
+    document.body,
   )
 }
