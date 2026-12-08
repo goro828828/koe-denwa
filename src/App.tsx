@@ -615,7 +615,7 @@ function Guide({
   const [step, setStep] = useState(-1)
   // 寄る前の位置（はじめに一度だけ測る）
   const base = useRef<{ sec: DOMRect; rects: DOMRect[] } | null>(null)
-  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; capTop: number } | null>(null)
+  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; cap: React.CSSProperties } | null>(null)
   useEffect(() => {
     const t = window.setTimeout(() => setStep(0), 1400)
     return () => window.clearTimeout(t)
@@ -644,7 +644,9 @@ function Guide({
     onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
     const rx = (r.width * g.scale) / 2 + 30
     const ry = (r.height * g.scale) / 2 + 30
-    setSpot({ x: cx, y: cy, rx, ry, capTop: cy + ry + 14 })
+    // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
+    const cap: React.CSSProperties = cy + ry + 14 + 130 < H ? { top: cy + ry + 14 } : { top: H * 0.3 }
+    setSpot({ x: cx, y: cy, rx, ry, cap })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
   if (step < 0 || !spot) return null
@@ -655,9 +657,9 @@ function Guide({
       <div
         key={step}
         className="guide-dim"
-        style={{ background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.82) 100%)` }}
+        style={{ background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent 62%, rgba(5, 5, 8, 0.9) 100%)` }}
       />
-      <p key={`c${step}`} className="guide-caption" style={{ top: spot.capTop }}>
+      <p key={`c${step}`} className="guide-caption" style={spot.cap}>
         {g.caption[0]}
         <br />
         {g.caption[1]}
