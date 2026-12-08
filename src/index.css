@@ -2215,3 +2215,169 @@ div.cam-layer {
     transition: none;
   }
 }
+
+/* ---------- 【試作】開いたときの入口 ---------- */
+.wake {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* まぶた：目の形の穴の高さ（scaleY）で、開き具合を変える */
+.wake-lids {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wake-eye {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transform: scaleY(0);
+}
+/* 閉じているあいだも、ほんの少しだけ光がもれる（まぶたの向こうに、部屋がある） */
+.wake-eyes.closed .wake-eye {
+  animation: eye-rest 4.5s ease-in-out infinite;
+}
+@keyframes eye-rest {
+  0%, 100% { transform: scaleY(0); }
+  50% { transform: scaleY(0.05); }
+}
+/* ふれたら：一度うすく開いて、閉じて（まばたき）、それからゆっくり開く */
+.wake-eyes.opening .wake-eye {
+  animation: eye-open 2.5s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes eye-open {
+  0% { transform: scaleY(0.02); }
+  16% { transform: scaleY(0.3); }
+  28% { transform: scaleY(0.03); }
+  40% { transform: scaleY(0.05); }
+  70% { transform: scaleY(0.75); }
+  100% { transform: scaleY(2.2); }
+}
+/* 目が覚めたばかりは、ぼやけている */
+.wake-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(10px) brightness(0.8);
+  -webkit-backdrop-filter: blur(10px) brightness(0.8);
+}
+.wake-eyes.opening .wake-blur {
+  animation: unblur 2.6s ease-in forwards;
+}
+@keyframes unblur {
+  0%, 40% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.wake-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62%;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: rgba(238, 230, 214, 0.55);
+  animation: hint 3.2s ease-in-out infinite;
+}
+@keyframes hint {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.wake-eyes.opening .wake-hint {
+  animation: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* テープ：暗がりに、あの日の写真。テープのところだけ明るい */
+.wake-tape {
+  background: #050407;
+  transition: opacity 0.9s ease 1.4s;
+}
+.wake-photo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 864 / 1536;
+  min-width: 100%;
+  transform: translateX(-50%);
+  background-position: center;
+  background-size: cover;
+  -webkit-mask-image: radial-gradient(circle at 51% 69%, #000 0 70px, rgba(0, 0, 0, 0.22) 150px, rgba(0, 0, 0, 0.06) 320px);
+  mask-image: radial-gradient(circle at 51% 69%, #000 0 70px, rgba(0, 0, 0, 0.22) 150px, rgba(0, 0, 0, 0.06) 320px);
+  animation: tape-breath 4s ease-in-out infinite;
+}
+@keyframes tape-breath {
+  0%, 100% { filter: brightness(0.85); }
+  50% { filter: brightness(1.05); }
+}
+.wake-tape-hit {
+  position: absolute;
+  left: 51%;
+  top: 69%;
+  width: 180px;
+  height: 120px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wake-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  color: rgba(238, 230, 214, 0.7);
+  pointer-events: none;
+}
+/* ふれたら：テープのところから光がひろがって、白くなり、屋根裏があらわれる */
+.wake-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 51% 69%, rgba(255, 244, 220, 0.95), rgba(255, 236, 200, 0.6) 30%, rgba(255, 236, 200, 0) 60%);
+  opacity: 0;
+  transform: scale(0.4);
+  transform-origin: 51% 69%;
+}
+.wake-tape.opening .wake-flash {
+  animation: flash 1.6s ease-in forwards;
+}
+@keyframes flash {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(2.4); }
+  100% { opacity: 1; transform: scale(3); }
+}
+.wake-tape.opening .wake-photo {
+  animation: none;
+  filter: brightness(1.3);
+  transition: filter 0.8s;
+}
+.wake-tape.opening .wake-line {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.wake-tape.opening {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wake-eye,
+  .wake-photo,
+  .wake-hint {
+    animation: none !important;
+  }
+  .wake-eyes.opening .wake-lids {
+    opacity: 0;
+    transition: opacity 1s;
+  }
+}
