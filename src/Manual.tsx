@@ -142,6 +142,13 @@ export function Manual({ onBack }: { onBack: () => void }) {
           モギハ・ペン字（ahito.com）
         </a>
       </p>
+      <p className="fine credit manual-credit">
+        まわりの音の録音（Freesound）：
+        <a href="https://freesound.org/s/320519/" target="_blank" rel="noopener noreferrer">
+          夕方のセミ　xserra「Tokyo-cicadas.wav」
+        </a>
+        （CC BY 4.0。長さを切り、音量をそろえて使用）。ほかは CC0：markystar（雨・セミ）、kvgarlic（そよ風）、LudwigMueller（強い風）、florianreichelt（小鳥）、RutgerMuller（虫の声）
+      </p>
     </section>
   )
 }

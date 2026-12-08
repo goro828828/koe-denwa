@@ -1,12 +1,13 @@
 /**
- * 屋根裏の窓の外から聞こえる音（BGM ではなく、まわりの音）。すべてその場で合成する（音声ファイルは使わない）。
+ * 屋根裏の窓の外から聞こえる音（BGM ではなく、まわりの音）。
+ * 実際に録られた音（Freesound の録音。public/ambient/。出どころとライセンスは README と取扱説明書のいちばん下）を、つなぎ目なく繰り返す。
  * 天気・時間帯・季節で、鳴るものが変わる：
  * - 雨：雨音（風が強い日は、強い風も）／雪：くぐもった、かすかな風
  * - 朝：小鳥のさえずり（夏は、遠くでセミも）
- * - 昼：夏はセミ（ジリジリと、ミーンミンミン）。それ以外は、ときどき小鳥と、そよ風
- * - 夕方：夏の終わりまでは、ヒグラシ（カナカナカナ）。それ以外は、そよ風と、遠くの小鳥
- * - 夜：夏から秋は、虫の声（スズムシ・コオロギ）。それ以外は、静かな夜風
- * - 風が強い日：ゴーッという強い風と、すきま風の笛のような音
+ * - 昼：夏はセミ（東京・赤坂の神社）。それ以外は、ときどき小鳥と、そよ風
+ * - 夕方：夏の終わりまでは、夕方のセミ（東京の公園の夕暮れ）。それ以外は、そよ風と、遠くの小鳥
+ * - 夜：夏から秋は、虫の声（千葉・柏の秋の夜）。それ以外は、静かな夜風
+ * - 風が強い日：部屋の窓からうなる強い風
  * ホームを開いているあいだだけ鳴らし、テープを回すときは止める。
  */
 import { audioCtx } from './sound'
@@ -77,294 +78,75 @@ export function ambientPlan(sky: string | null, time: TimeOfDay, monthIn: number
 
 // ---------- 鳴らす ----------
 
+const FILES = {
+  rain: 'ambient/rain.mp3',
+  breeze: 'ambient/breeze.mp3',
+  gale: 'ambient/gale.mp3',
+  birds: 'ambient/birds.mp3',
+  cicada: 'ambient/cicada.mp3',
+  higurashi: 'ambient/higurashi.mp3',
+  insects: 'ambient/insects.mp3',
+} as const
+type Clip = keyof typeof FILES
+
+// 一度読んだ音は、覚えておく
+const bufs = new Map<Clip, Promise<AudioBuffer | null>>()
+function load(c: AudioContext, k: Clip) {
+  let b = bufs.get(k)
+  if (!b) {
+    b = fetch(FILES[k])
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((a) => c.decodeAudioData(a))
+      .catch(() => {
+        bufs.delete(k)
+        return null
+      })
+    bufs.set(k, b)
+  }
+  return b
+}
+
 let master: GainNode | null = null
 let stops: (() => void)[] = []
 let current = ''
 
-let noiseBuf: AudioBuffer | null = null
-function noise(c: AudioContext) {
-  if (!noiseBuf) {
-    const n = c.sampleRate * 6
-    noiseBuf = c.createBuffer(1, n, c.sampleRate)
-    const d = noiseBuf.getChannelData(0)
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
-  }
-  const s = c.createBufferSource()
-  s.buffer = noiseBuf
-  s.loop = true
-  s.start(0, Math.random() * 5)
-  return s
-}
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
-const pan = (c: AudioContext, p: number) => {
-  const n = c.createStereoPanner?.()
-  if (n) n.pan.value = p
-  return n
-}
-
-/** setTimeout の繰り返し（止めたら、それきり）。音の出ない状態（タップ前など）では、鳴らさずに待つ */
-function loop(c: AudioContext, next: () => number, fire: (t: number) => void) {
+/** 1つの音を、つなぎ目なく繰り返す（ゆっくり大きくなる。始まる位置は毎回ちがう） */
+function layer(c: AudioContext, out: GainNode, k: Clip, vol: number, lowpass?: number) {
   let alive = true
-  let id = 0
-  const tick = () => {
-    if (!alive) return
-    if (c.state === 'running') fire(c.currentTime + 0.05)
-    id = window.setTimeout(tick, next() * 1000)
-  }
-  id = window.setTimeout(tick, next() * 500)
+  let src: AudioBufferSourceNode | null = null
   stops.push(() => {
     alive = false
-    window.clearTimeout(id)
+    try {
+      src?.stop()
+    } catch {
+      /* もう止まっている */
+    }
+    src?.disconnect()
   })
-}
-
-/** 短い音（正弦波）。高さの変わり方と大きさの山を指定する */
-function tone(c: AudioContext, out: AudioNode, t: number, dur: number, f0: number, f1: number, vol: number, p = 0, am = 0) {
-  const o = c.createOscillator()
-  o.type = 'sine'
-  o.frequency.setValueAtTime(f0, t)
-  o.frequency.exponentialRampToValueAtTime(Math.max(f1, 30), t + dur)
-  const g = c.createGain()
-  g.gain.setValueAtTime(0, t)
-  g.gain.linearRampToValueAtTime(vol, t + Math.min(0.012, dur / 3))
-  g.gain.setValueAtTime(vol, t + dur * 0.6)
-  g.gain.linearRampToValueAtTime(0, t + dur)
-  let node: AudioNode = o
-  // 震え（セミや虫のジーという手ざわり）
-  if (am > 0) {
-    const tr = c.createGain()
-    tr.gain.value = 0.5
-    const lfo = c.createOscillator()
-    lfo.frequency.value = am
-    const depth = c.createGain()
-    depth.gain.value = 0.5
-    lfo.connect(depth).connect(tr.gain)
-    lfo.start(t)
-    lfo.stop(t + dur + 0.05)
-    o.connect(tr)
-    node = tr
-  }
-  const pn = pan(c, p)
-  if (pn) node.connect(g).connect(pn).connect(out)
-  else node.connect(g).connect(out)
-  o.start(t)
-  o.stop(t + dur + 0.05)
-}
-
-/** そよ風／強い風。ゆっくり強くなったり弱くなったりする */
-function wind(c: AudioContext, out: AudioNode, level: number, gale: boolean, muffled: boolean) {
-  const src = noise(c)
-  const lp = c.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = muffled ? 260 : 500
-  lp.Q.value = 0.6
-  const g = c.createGain()
-  g.gain.value = 0
-  src.connect(lp).connect(g).connect(out)
-  // すきま風の笛（強い風のときだけ）
-  let wg: GainNode | null = null
-  let bp: BiquadFilterNode | null = null
-  if (gale) {
-    bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.value = 700
-    bp.Q.value = 14
-    wg = c.createGain()
-    wg.gain.value = 0
-    src.connect(bp).connect(wg).connect(out)
-  }
-  const base = (gale ? 0.16 : 0.07) * level * (gale ? 2 : 1)
-  loop(
-    c,
-    () => rand(2.5, gale ? 4 : 6),
-    (t) => {
-      const k = gale ? rand(0.35, 1.7) : rand(0.4, 1.1)
-      g.gain.setTargetAtTime(base * k, t, gale ? 0.9 : 1.6)
-      lp.frequency.setTargetAtTime((muffled ? 200 : gale ? 380 : 320) + k * (muffled ? 120 : gale ? 900 : 380), t, 1.2)
-      if (wg && bp) {
-        wg.gain.setTargetAtTime(k > 1.2 ? 0.02 * (k - 1.1) : 0, t, 0.8)
-        bp.frequency.setTargetAtTime(600 + k * 260, t, 1)
-      }
-    },
-  )
-  g.gain.setTargetAtTime(base * 0.7, c.currentTime, 1.5)
-  stops.push(() => src.stop())
-}
-
-/** 雨：ザーッという地の音と、窓や屋根に当たる粒 */
-function rain(c: AudioContext, out: AudioNode) {
-  const src = noise(c)
-  const hp = c.createBiquadFilter()
-  hp.type = 'highpass'
-  hp.frequency.value = 700
-  const lp = c.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 6500
-  const g = c.createGain()
-  g.gain.value = 0.07
-  src.connect(hp).connect(lp).connect(g).connect(out)
-  // 低いところの、こもった雨音
-  const lo = c.createBiquadFilter()
-  lo.type = 'lowpass'
-  lo.frequency.value = 280
-  const g2 = c.createGain()
-  g2.gain.value = 0.06
-  src.connect(lo).connect(g2).connect(out)
-  // 粒（短い、ぽつっという音）
-  const drop = c.createBuffer(1, Math.floor(c.sampleRate * 0.03), c.sampleRate)
-  const d = drop.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6)
-  loop(
-    c,
-    () => rand(0.03, 0.16),
-    (t) => {
-      const s = c.createBufferSource()
-      s.buffer = drop
-      const f = c.createBiquadFilter()
-      f.type = 'bandpass'
-      f.frequency.value = rand(1500, 5000)
-      f.Q.value = 3
-      const v = c.createGain()
-      v.gain.value = rand(0.02, 0.09)
-      const pn = pan(c, rand(-0.8, 0.8))
-      s.connect(f).connect(v)
-      if (pn) v.connect(pn).connect(out)
-      else v.connect(out)
-      s.start(t)
-    },
-  )
-  stops.push(() => src.stop())
-}
-
-/** 小鳥：チュンチュン、ピーチュ、チリリ…を、ときどき、あちこちから */
-function birds(c: AudioContext, out: AudioNode, density: number) {
-  const lp = c.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 7000
-  lp.connect(out)
-  loop(
-    c,
-    () => rand(1.5, 6) / Math.max(density, 0.1),
-    (t) => {
-      const p = rand(-0.85, 0.85)
-      const v = rand(0.018, 0.045)
-      const kind = Math.random()
-      if (kind < 0.45) {
-        // チュンチュン（スズメ）
-        const n = 2 + Math.floor(rand(0, 3))
-        for (let i = 0; i < n; i++) tone(c, lp, t + i * rand(0.13, 0.2), 0.07, rand(4300, 4800), rand(3000, 3400), v, p)
-      } else if (kind < 0.8) {
-        // ピーチュ、ピーチュ（ほかの小鳥）
-        const n = 1 + Math.floor(rand(0, 3))
-        for (let i = 0; i < n; i++) {
-          const s = t + i * 0.42
-          tone(c, lp, s, 0.2, rand(2600, 2900), rand(3500, 3900), v * 0.9, p)
-          tone(c, lp, s + 0.22, 0.12, rand(3400, 3700), rand(2400, 2700), v * 0.8, p)
-        }
-      } else {
-        // チリリリ
-        const f = rand(4800, 5600)
-        for (let i = 0; i < 9; i++) tone(c, lp, t + i * 0.045, 0.035, f, f * 0.94, v * 0.7, p)
-      }
-    },
-  )
-}
-
-/** セミ：ジリジリ（アブラゼミ）の地の音と、ときどきミーンミンミン */
-function cicada(c: AudioContext, out: AudioNode, amount: number) {
-  // ジリジリ：ノイズを細い帯にして、細かく震わせる。鳴いたり止んだりを、左右に2匹
-  for (const p of [-0.55, 0.5]) {
-    const src = noise(c)
-    const bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.value = rand(4200, 5200)
-    bp.Q.value = 2.2
-    const tr = c.createGain()
-    tr.gain.value = 0.5
-    const lfo = c.createOscillator()
-    lfo.type = 'square'
-    lfo.frequency.value = rand(70, 95)
-    const depth = c.createGain()
-    depth.gain.value = 0.45
-    lfo.connect(depth).connect(tr.gain)
-    lfo.start()
+  void load(c, k).then((buf) => {
+    if (!alive || !buf) return
+    const s = c.createBufferSource()
+    s.buffer = buf
+    s.loop = true
+    // mp3 の頭と終わりにつく、ごく短い無音を飛ばす
+    s.loopStart = 0.06
+    s.loopEnd = buf.duration - 0.06
     const g = c.createGain()
     g.gain.value = 0
-    const pn = pan(c, p)
-    src.connect(bp).connect(tr).connect(g)
-    if (pn) g.connect(pn).connect(out)
-    else g.connect(out)
-    loop(
-      c,
-      () => rand(4, 12),
-      (t) => g.gain.setTargetAtTime(Math.random() < 0.75 ? 0.05 * amount * rand(0.6, 1) : 0, t, 1.5),
-    )
-    stops.push(() => {
-      src.stop()
-      lfo.stop()
-    })
-  }
-  // ミーンミンミン（ミンミンゼミ）
-  loop(
-    c,
-    () => rand(10, 22) / Math.max(amount, 0.2),
-    (t) => {
-      const p = rand(-0.7, 0.7)
-      const n = 6 + Math.floor(rand(0, 5))
-      for (let i = 0; i < n; i++) {
-        const s = t + i * 0.55
-        tone(c, out, s, 0.42, 3500, 4300, 0.022 * amount, p, 140)
-      }
-      tone(c, out, t + n * 0.55, 1.2, 4200, 3600, 0.018 * amount, p, 140)
-    },
-  )
-}
-
-/** ヒグラシ：カナカナカナ…（高く始まって、だんだん下がって、消えていく） */
-function higurashi(c: AudioContext, out: AudioNode) {
-  loop(
-    c,
-    () => rand(7, 14),
-    (t) => {
-      const p = rand(-0.8, 0.8)
-      const n = 16 + Math.floor(rand(0, 8))
-      for (let i = 0; i < n; i++) {
-        const k = i / n
-        const f = 4600 - k * 700
-        const v = 0.03 * Math.sin(Math.PI * Math.min(1, k * 1.4 + 0.1))
-        tone(c, out, t + i * 0.11, 0.07, f, f * 0.97, Math.max(v, 0.004), p, 210)
-      }
-    },
-  )
-}
-
-/** 虫の声：スズムシ（リーン）とコオロギ（コロコロコロ）。何匹か、遠くと近くで */
-function insects(c: AudioContext, out: AudioNode, amount: number) {
-  const n = amount >= 1 ? 3 : 2
-  for (let k = 0; k < n; k++) {
-    const p = rand(-0.8, 0.8)
-    const far = rand(0.4, 1)
-    if (k % 2 === 0) {
-      // スズムシ：リーン、リーン
-      const f = rand(4300, 4700)
-      loop(
-        c,
-        () => rand(1.1, 2.2),
-        (t) => tone(c, out, t, rand(0.35, 0.55), f, f * 0.99, 0.014 * far * amount, p, 45),
-      )
-    } else {
-      // コオロギ：コロコロコロ、リー
-      const f = rand(2700, 3200)
-      loop(
-        c,
-        () => rand(0.9, 2.5),
-        (t) => {
-          const m = 3 + Math.floor(rand(0, 3))
-          for (let i = 0; i < m; i++) tone(c, out, t + i * 0.075, 0.045, f, f, 0.016 * far * amount, p, 30)
-        },
-      )
+    g.gain.setTargetAtTime(vol, c.currentTime + 0.1, 1.2)
+    let node: AudioNode = s
+    if (lowpass) {
+      const f = c.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.value = lowpass
+      s.connect(f)
+      node = f
     }
-  }
+    node.connect(g)
+    g.connect(out)
+    s.start(0, 0.06 + Math.random() * (buf.duration - 0.2))
+    src = s
+  })
 }
 
 /** 鳴らしはじめる（同じ内容なら、そのまま） */
@@ -380,12 +162,14 @@ export function startAmbient(plan: AmbientPlan) {
   m.gain.setTargetAtTime(0.9, c.currentTime + 0.3, 1.4)
   m.connect(c.destination)
   master = m
-  if (plan.wind > 0 || plan.gale) wind(c, m, Math.max(plan.wind, 0.3), plan.gale, plan.snow)
-  if (plan.rain) rain(c, m)
-  if (plan.birds > 0) birds(c, m, plan.birds)
-  if (plan.cicada > 0) cicada(c, m, plan.cicada)
-  if (plan.higurashi) higurashi(c, m)
-  if (plan.insects > 0) insects(c, m, plan.insects)
+  if (plan.snow) layer(c, m, 'breeze', 0.35, 700)
+  else if (plan.wind > 0) layer(c, m, 'breeze', plan.wind * 1.3)
+  if (plan.gale) layer(c, m, 'gale', 0.75)
+  if (plan.rain) layer(c, m, 'rain', 0.85)
+  if (plan.birds > 0) layer(c, m, 'birds', plan.birds * 0.8)
+  if (plan.cicada > 0) layer(c, m, 'cicada', plan.cicada * 0.6)
+  if (plan.higurashi) layer(c, m, 'higurashi', 0.5)
+  if (plan.insects > 0) layer(c, m, 'insects', plan.insects * 0.7)
 }
 
 /** ゆっくり消す */
@@ -396,7 +180,7 @@ export function stopAmbient() {
   master = null
   stops = []
   current = ''
-  // 消えきってから、音とタイマーを止める
+  // 消えきってから、音を止める
   window.setTimeout(() => s.forEach((f) => f()), 1800)
   if (m && c) {
     m.gain.cancelScheduledValues(c.currentTime)
