@@ -5,4 +5,10 @@ export default defineConfig({
   // 相対パスで出力（サブディレクトリや静的ホスティングでもそのまま動く）
   base: './',
   plugins: [react()],
+  // 確認用：いつの版かを、確認用の帯に出す（実機で古い版が残っていないかを見分ける）
+  define: {
+    __BUILD__: JSON.stringify(
+      new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+    ),
+  },
 })

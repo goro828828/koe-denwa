@@ -130,7 +130,7 @@ export function App() {
 
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
-      {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）</p>}
+      {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）　版 {__BUILD__}</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
       {screen.name === 'consent' && (
         <Consent
@@ -639,7 +639,7 @@ function Guide({
   }, [])
   // 寄る前の位置（はじめに一度だけ測る）
   const base = useRef<{ sec: DOMRect; rects: DOMRect[] } | null>(null)
-  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; cap: React.CSSProperties } | null>(null)
+  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; inner: number; cap: React.CSSProperties } | null>(null)
   useLayoutEffect(() => {
     if (step < 0) return
     if (!base.current) {
@@ -662,12 +662,13 @@ function Guide({
     const cx = clamp(W / 2, W - g.scale * (W - X), g.scale * X)
     const cy = clamp(H * g.at, H - g.scale * (H - Y), g.scale * Y)
     onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
-    // 縁のぼかし（内側へ約60px）のぶん、楕円は大きめにとる
-    const rx = (r.width * g.scale) / 2 + 64
-    const ry = (r.height * g.scale) / 2 + 46
+    // 明るいところ：ボタンより少し大きめの楕円。縁から外へ、約70pxかけて暗くなる
+    const rx = (r.width * g.scale) / 2 + 80
+    const ry = (r.height * g.scale) / 2 + 62
+    const inner = Math.max(0, 1 - 70 / Math.min(rx, ry))
     // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
-    const cap: React.CSSProperties = cy + ry + 30 + 130 < H ? { top: cy + ry + 30 } : { top: H * 0.3 }
-    setSpot({ x: cx, y: cy, rx, ry, cap })
+    const cap: React.CSSProperties = cy + ry + 130 < H ? { top: cy + ry - 10 } : { top: H * 0.3 }
+    setSpot({ x: cx, y: cy, rx, ry, inner, cap })
     // 動いているあいだは薄暗く。寄りきるころに、明るいところがひらいて、そのあと字幕
     later(step === 0 ? 300 : 0, () => setDim('half'))
     later(1350, () => setDim('full'))
@@ -697,13 +698,14 @@ function Guide({
   }
   return createPortal(
     <div className="guide" onClick={next} role="dialog" aria-label="ホームの案内">
+      {/* 薄暗さ（カメラが動いているあいだ） */}
+      <div className={`guide-shade ${dim}`} />
+      {/* ボタンのところだけ明るい暗さ（寄りきったら、薄暗さと入れかわって、ふわっとひらく）。縁は大きくぼかす */}
       <div
-        className={`guide-spot ${dim}`}
-        style={
-          dim === 'full'
-            ? { left: spot.x - spot.rx, top: spot.y - spot.ry, width: spot.rx * 2, height: spot.ry * 2 }
-            : { left: spot.x, top: spot.y, width: 0, height: 0 }
-        }
+        className={`guide-hole ${dim}`}
+        style={{
+          background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent ${Math.round(spot.inner * 100)}%, rgba(5, 5, 8, 0.88) 100%)`,
+        }}
       />
       <p key={step} className={`guide-caption${capOn ? ' on' : ''}`} style={spot.cap}>
         {g.caption[0]}

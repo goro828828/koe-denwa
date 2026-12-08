@@ -1619,27 +1619,22 @@ div.cam-layer {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-/* 明るいところ：ふちをぼかした楕円。そのまわりを、影で暗くする。カメラといっしょに、すべって動く */
-.guide-spot {
+/* 暗さは2枚：薄暗さ（カメラが動いているあいだ）と、ボタンのところだけ明るい暗さ。寄りきったら入れかわる */
+.guide-shade,
+.guide-hole {
   position: absolute;
-  border-radius: 50%;
-  /* ふちを大きくぼかす：楕円の内側の縁から、外へ向かって、だんだん暗くなる（外は同じ暗さで埋める） */
-  box-shadow: inset 0 0 60px 34px rgba(5, 5, 8, 0.88), 0 0 0 300vmax rgba(5, 5, 8, 0.88);
+  inset: 0;
   opacity: 0;
-  transition:
-    opacity 1.1s ease,
-    left 0.9s ease,
-    top 0.9s ease,
-    width 0.9s ease,
-    height 0.9s ease;
+  transition: opacity 1.1s ease;
   pointer-events: none;
 }
-/* カメラが動いているあいだ：薄暗いだけ（明るいところは閉じている） */
-.guide-spot.half {
+.guide-shade {
+  background: rgba(5, 5, 8, 0.88);
+}
+.guide-shade.half {
   opacity: 0.55;
 }
-/* 寄りきったら：ボタンのところだけ、ふわっとひらく */
-.guide-spot.full {
+.guide-hole.full {
   opacity: 1;
 }
 .guide-caption {
@@ -1682,7 +1677,8 @@ div.cam-layer {
 }
 @media (prefers-reduced-motion: reduce) {
   .cam-layer,
-  .guide-spot,
+  .guide-shade,
+  .guide-hole,
   .guide-caption,
   .guide-caption.on,
   .guide-tap,
