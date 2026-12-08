@@ -4,7 +4,7 @@ import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Room } from './Room'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadWeatherOn, newId, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { WEATHERS, weatherHere } from './lib/weather'
 
 type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' }
@@ -14,9 +14,12 @@ export function App() {
   // はじめて開いたときは、はじめる前に → はじめの話 → そのまま1本目のテープ（ひとりでに回る）→ ラベル → ホーム（案内はせず、テープの束を一度だけ光らせる）
   // 物語を途中で切らずに、アプリの使い方は、1本目を聞き終えてから
   // いちばん最初は、暗い画面で「はじめる前に」（声のこと・保存のこと・答え方）→ ムービー
-  const [screen, setScreen] = useState<Screen>(() =>
-    loadSeenIntro() ? { name: 'home' } : loadInputMode() ? { name: 'intro', first: true } : { name: 'consent' },
-  )
+  const [screen, setScreen] = useState<Screen>(() => {
+    // 確認用（?test&done=N）：N本目を聞き終えて、取り出したところから
+    const seeded = loadTapes()
+    if (takeStartDone() && seeded.length) return { name: 'done', tape: seeded[seeded.length - 1] }
+    return loadSeenIntro() ? { name: 'home' } : loadInputMode() ? { name: 'intro', first: true } : { name: 'consent' }
+  })
   // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
   const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
   const setInput = useCallback((m: InputMode) => {

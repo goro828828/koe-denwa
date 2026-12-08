@@ -8,6 +8,8 @@
  */
 export const TEST = new URLSearchParams(location.search).has('test')
 const NS = TEST ? 'mirai-tape-test:' : 'mirai-tape:'
+/** 確認用：?test&done=N（N本目を聞き終えて、取り出したところから始める） */
+export const DONE_AT = TEST ? Math.max(0, Math.min(20, Number(new URLSearchParams(location.search).get('done')) || 0)) : 0
 export const DB_NAME = TEST ? 'mirai-tape-test' : 'mirai-tape'
 
 export type Sense = 'see' | 'hear' | 'smell' | 'air'
@@ -68,6 +70,42 @@ if (TEST && !sessionStorage.getItem(NS + 'cleared')) {
     .filter((k) => k.startsWith(NS))
     .forEach((k) => localStorage.removeItem(k))
   indexedDB.deleteDatabase(DB_NAME)
+  seedDone()
+}
+
+/**
+ * 確認用：?test&done=N で、N本目のテープを聞き終えて、取り出したところから始める。
+ * それまでのテープ（文字で答えたもの）を用意しておく。2本目以降は、ホームの案内も見たことにする
+ */
+function seedDone() {
+  if (!DONE_AT) return
+  const now = Date.now()
+  const tapes: Tape[] = Array.from({ length: DONE_AT }, (_, i) => {
+    const index = i + 1
+    const at = new Date(now - (DONE_AT - index) * 3 * 864e5).toISOString()
+    return {
+      id: `seed${index}`,
+      at,
+      index,
+      sense: (['hear', 'see', 'smell', 'air'] as Sense[])[i % 4],
+      clips: [
+        { id: `seed${index}d`, kind: 'day', prompt: '今日は、どんな一日だった？', sec: 0, text: `（確認用）${index}本目の、今日のこと` },
+        { id: `seed${index}l`, kind: 'last', prompt: 'いつかの自分に、ひとこと', sec: 0, text: `（確認用）${index}本目の、ひとこと` },
+      ],
+      line: 'この声を、いつかの自分は、ちゃんと覚えている。',
+    }
+  })
+  localStorage.setItem(NS + 'tapes', JSON.stringify(tapes))
+  localStorage.setItem(NS + 'seen-intro', 'true')
+  if (!localStorage.getItem(NS + 'input')) localStorage.setItem(NS + 'input', JSON.stringify('voice'))
+  if (DONE_AT >= 2) localStorage.setItem(NS + 'seen-guide', 'true')
+  sessionStorage.setItem(NS + 'start-done', '1')
+}
+/** 確認用：取り出したところから始めるか（一度だけ。再読み込みしたときはホームから） */
+export function takeStartDone(): boolean {
+  if (!DONE_AT || !sessionStorage.getItem(NS + 'start-done')) return false
+  sessionStorage.removeItem(NS + 'start-done')
+  return true
 }
 
 export const loadTapes = () => read<Tape[]>('tapes', [])

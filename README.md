@@ -72,6 +72,8 @@ SNSで日常を簡単に残せる今、誰かに見せることを意識する�
 ## 確認用リンク
 - `?test`：ふだんの記録とは別の場所を使い、開くたびに空から始まる。前のテープが、14日待たずに次のテープで巻き戻せる
   https://goro828828.github.io/koe-denwa/?test
+- `?test&done=N`：N本目のテープを聞き終えて、取り出したところ（ラベルとカードの画面）から始める。それまでのテープは、文字で答えたものを用意しておく。`done=1` なら、しまうとホームの案内（スポットライト）が出る。再読み込みするとホームから
+  https://goro828828.github.io/koe-denwa/?test&done=2
 - 前の版も残してある
   - 声だけの電話版（ソースは `denwa-version` ブランチ）：https://goro828828.github.io/koe-denwa/denwa/
   - 選択肢で答えて、最後だけ声で残す版（ソースは `ab-version` ブランチ）：https://goro828828.github.io/koe-denwa/ab/
