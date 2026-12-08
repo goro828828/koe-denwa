@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildTape, type TapeCtx } from './story'
-import { fmtDate, loadVoice, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
+import { fmtDate, loadSeenEdgeHint, loadVoice, saveSeenEdgeHint, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
 import { askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 
@@ -516,6 +516,22 @@ export function Player({
     return () => window.clearTimeout(t)
   }, [remain, remainTarget])
 
+  // 2本目以降の始めに一度だけ：画面の左右が光り、長押しで巻き戻し・早送りできることを知らせる（テープは止めない）
+  const [edgeHint, setEdgeHint] = useState(false)
+  const hintDone = useRef(ctx.index < 2 || loadSeenEdgeHint())
+  useEffect(() => {
+    if (hintDone.current || mode !== 'playing') return
+    hintDone.current = true
+    const t1 = window.setTimeout(() => {
+      setEdgeHint(true)
+      saveSeenEdgeHint()
+    }, 2500)
+    const t2 = window.setTimeout(() => setEdgeHint(false), 2500 + 3200)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+  }, [mode])
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const writing = mode === 'waiting' && input === 'text'
   const hint = switchNote
@@ -600,11 +616,17 @@ export function Player({
         onPointerCancel={holdUp}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <span className={`edge left${charge === 'left' || hold === 'left' ? ' show' : ''}`} aria-hidden="true">
+        <span className={`edge left${charge === 'left' || hold === 'left' || edgeHint ? ' show' : ''}`} aria-hidden="true">
           ◀◀
         </span>
-        <span className={`edge right${fastOn && mode === 'playing' ? ' show' : ''}`} aria-hidden="true">
+        <span className={`edge right${(fastOn && mode === 'playing') || edgeHint ? ' show' : ''}`} aria-hidden="true">
           ▶▶
+        </span>
+        <span className={`edge-hint left${edgeHint ? ' show' : ''}`} aria-hidden="true">
+          <span className="edge-glow" />
+        </span>
+        <span className={`edge-hint right${edgeHint ? ' show' : ''}`} aria-hidden="true">
+          <span className="edge-glow" />
         </span>
         <Subtitles lines={mode === 'ended' ? [{ id: -1, text: '……カチッ。テープが、終わった。' }] : lines} />
       </div>
@@ -634,7 +656,7 @@ export function Player({
         </form>
       )}
 
-      <p className="key-hint" aria-live="polite">
+      <p className={`key-hint${edgeHint ? ' lit' : ''}`} aria-live="polite">
         {hint}
       </p>
 

@@ -914,6 +914,52 @@ audio {
   opacity: 0.35;
 }
 
+/* 2本目以降の始めに一度だけ：画面の左右の長押しの案内 */
+.edge-hint {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  pointer-events: none;
+}
+.edge-hint.left {
+  left: 0;
+  justify-content: flex-start;
+}
+.edge-hint.right {
+  right: 0;
+  justify-content: flex-end;
+}
+.edge-hint.show {
+  opacity: 1;
+}
+.edge-glow {
+  position: absolute;
+  inset: 0;
+}
+.edge-hint.left .edge-glow {
+  background: radial-gradient(60% 45% at 0% 50%, rgba(255, 196, 120, 0.24), transparent 72%);
+}
+.edge-hint.right .edge-glow {
+  background: radial-gradient(60% 45% at 100% 50%, rgba(255, 196, 120, 0.24), transparent 72%);
+}
+.key-hint {
+  transition: color 0.9s ease, text-shadow 0.9s ease;
+}
+.key-hint.lit {
+  color: rgba(255, 228, 190, 0.95);
+  text-shadow: 0 0 12px rgba(255, 196, 120, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-hint {
+    transition: none;
+  }
+}
+
 /* ---------- テープの残り：リールに巻かれたテープの量 ---------- */
 .reel-wrap {
   position: relative;
