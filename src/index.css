@@ -1943,7 +1943,7 @@ div.cam-layer {
   height: auto;
   border: 1px solid var(--print);
   border-radius: 5px;
-  filter: grayscale(1) brightness(1.35) contrast(0.95);
+  filter: grayscale(1) contrast(0.68) brightness(1.6);
   mix-blend-mode: multiply;
   user-select: none;
   -webkit-user-drag: none;
@@ -2145,7 +2145,7 @@ div.cam-layer {
 .m-cover-photo img {
   display: block;
   width: 100%;
-  filter: grayscale(1) brightness(1.25) contrast(0.95);
+  filter: grayscale(1) contrast(0.72) brightness(1.45);
   mix-blend-mode: multiply;
 }
 .m-barcode {
