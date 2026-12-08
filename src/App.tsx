@@ -473,6 +473,117 @@ function TapeView({ tape }: { tape: Tape }) {
   )
 }
 
+/**
+ * 開いたテープを、左右にめくる（手に持ったカセットを1本ずつ見ていくように）。
+ * 左へはらうと、ひとつ前の日（束の下のほう）へ。右へはらうと、あとの日へ。
+ * 縦のスクロールはそのまま。声の再生バーの上では、めくらない
+ */
+function TapeFlip({ tapes, id, onPick }: { tapes: Tape[]; id: string; onPick: (id: string) => void }) {
+  const i = tapes.findIndex((t) => t.id === id)
+  const tape = tapes[i]
+  const older = tapes[i + 1]
+  const newer = tapes[i - 1]
+  const [dx, setDx] = useState(0)
+  // in：めくったあと、反対側から入ってくる
+  const [phase, setPhase] = useState<'idle' | 'drag' | 'out' | 'in'>('idle')
+  const drag = useRef<{ x: number; y: number; t: number; on: boolean | null; pid: number } | null>(null)
+  const go = useCallback(
+    (dir: 1 | -1) => {
+      const next = dir === 1 ? older : newer
+      if (!next || phase === 'out') return
+      const w = window.innerWidth
+      setPhase('out')
+      setDx(-dir * w)
+      window.setTimeout(() => {
+        onPick(next.id)
+        setPhase('in')
+        setDx(dir * w * 0.6)
+        window.scrollTo({ top: 0 })
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            setPhase('idle')
+            setDx(0)
+          }),
+        )
+      }, 220)
+    },
+    [older, newer, onPick, phase],
+  )
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key === 'ArrowRight') go(1)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [go])
+  const down = (e: React.PointerEvent) => {
+    if (phase === 'out' || (e.target as HTMLElement).closest('audio, button, input, textarea')) return
+    drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), on: null, pid: e.pointerId }
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.pid !== e.pointerId) return
+    const mx = e.clientX - d.x
+    const my = e.clientY - d.y
+    if (d.on === null) {
+      if (Math.abs(mx) < 10 && Math.abs(my) < 10) return
+      d.on = Math.abs(mx) > Math.abs(my) * 1.2
+      if (!d.on) return
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      setPhase('drag')
+    }
+    if (!d.on) return
+    // 端のテープは、少しだけ動いて戻る
+    const edge = (mx < 0 && !older) || (mx > 0 && !newer)
+    setDx(edge ? mx * 0.25 : mx)
+  }
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d || !d.on) return
+    const mx = e.clientX - d.x
+    const fast = Math.abs(mx) / Math.max(1, performance.now() - d.t) > 0.5
+    if ((Math.abs(mx) > 70 || (fast && Math.abs(mx) > 24)) && (mx < 0 ? older : newer)) go(mx < 0 ? 1 : -1)
+    else {
+      setPhase('idle')
+      setDx(0)
+    }
+  }
+  if (!tape) return null
+  return (
+    <div className="flip">
+      <div
+        className={`flip-card ${phase}`}
+        style={{ transform: `translateX(${dx}px) rotate(${dx / 90}deg)`, opacity: phase === 'out' || phase === 'in' ? 0.2 : 1 }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      >
+        <TapeView key={tape.id} tape={tape} />
+      </div>
+      {tapes.length > 1 && (
+        <nav className="flip-nav" aria-label="ほかのテープ">
+          <button type="button" className="flip-btn" onClick={() => go(-1)} disabled={!newer} aria-label="あとの日のテープ" title="あとの日のテープ">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <span className="flip-pos">
+            {i + 1} / {tapes.length}
+          </span>
+          <button type="button" className="flip-btn" onClick={() => go(1)} disabled={!older} aria-label="前の日のテープ" title="前の日のテープ">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </nav>
+      )}
+    </div>
+  )
+}
+
 function ClipRow({ clip }: { clip: Clip }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
@@ -587,7 +698,7 @@ function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; in
         )}
       </header>
       {current ? (
-        <TapeView key={current.id} tape={current} />
+        <TapeFlip tapes={sorted} id={current.id} onPick={setOpen} />
       ) : (
         <>
           <ul className="shelf">

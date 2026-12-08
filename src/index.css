@@ -800,6 +800,68 @@ audio {
   padding-top: 56px;
 }
 
+/* ---------- テープの束：開いたテープを、左右にめくる ---------- */
+.flip {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.flip-card {
+  touch-action: pan-y;
+  transition: transform 0.22s ease-in, opacity 0.22s ease-in;
+}
+.flip-card.drag,
+.flip-card.in {
+  transition: none;
+}
+.flip-card.idle {
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.3s ease-out;
+}
+.flip-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding-bottom: 8px;
+}
+.flip-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  background: #00000040;
+  color: var(--on-sub, #ddd);
+  cursor: pointer;
+}
+.flip-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.flip-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flip-pos {
+  min-width: 64px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--on-sub, #ccc);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-card,
+  .flip-card.idle {
+    transition: opacity 0.2s;
+  }
+}
+
 /* ---------- テープの束：カセットの背が並ぶ棚 ---------- */
 .shelf {
   list-style: none;
