@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ambientPlan, preloadAmbient } from './lib/ambient'
+import { ambientPlan, preloadAmbient, preloadCount } from './lib/ambient'
 import { wakeAudio } from './lib/sound'
 import { FORCE_SKY, FORCE_TIME, timeOfDay } from './Room'
 
@@ -8,22 +8,35 @@ const LOAD_MIN = 3000
 /** 回線が遅くても、これ以上は待たせない */
 const LOAD_MAX = 9000
 
-/** 部屋の絵・文字・窓の外の音を、先に読んでおく */
-function preload() {
+/** 部屋の絵・文字・窓の外の音を、先に読んでおく。1つ読めるたびに onStep(読めた割合) */
+function preload(onStep: (frac: number) => void) {
   const now = new Date()
   const time = FORCE_TIME ?? timeOfDay(now.getHours())
+  const plan = ambientPlan(FORCE_SKY ?? null, time, now.getMonth() + 1, false)
+  const total = 2 + preloadCount(plan)
+  let n = 0
+  const step = () => onStep(++n / total)
   const img = new Promise<void>((ok) => {
     const i = new Image()
     i.onload = i.onerror = () => ok()
     i.src = `${import.meta.env.BASE_URL}rooms/${time}.jpg`
-  })
-  const fonts = document.fonts?.ready.then(() => undefined) ?? Promise.resolve()
-  const sound = preloadAmbient(ambientPlan(FORCE_SKY ?? null, time, now.getMonth() + 1, false))
+  }).then(step)
+  const fonts = (document.fonts?.ready.then(() => undefined) ?? Promise.resolve()).then(step)
+  const sound = preloadAmbient(plan, step)
   return Promise.all([img, fonts, sound])
 }
 
+/** テープの巻きの大きさ：左に巻いてあった分が、進むほど右へ移る（テープの量＝面積は変わらない） */
+const PACK_MAX = 12.5
+const PACK_MIN = 7.6
+function packs(p: number) {
+  const a = PACK_MAX * PACK_MAX - PACK_MIN * PACK_MIN
+  return [Math.sqrt(PACK_MAX * PACK_MAX - a * p), Math.sqrt(PACK_MIN * PACK_MIN + a * p)]
+}
+
 /** デフォルメしたカセット（あの日拾った「いつか」のテープ）。字は入れない。白いハブが回る */
-function LoadingTape({ done }: { done: boolean }) {
+function LoadingTape({ done, progress }: { done: boolean; progress: number }) {
+  const [left, right] = packs(Math.min(1, Math.max(0, progress)))
   const hub = (cx: number) => (
     <g className="lt-reel" style={{ transformOrigin: `${cx}px 37px` }}>
       <circle cx={cx} cy="37" r="7.2" fill="#ece8df" stroke="#b9b3a6" strokeWidth="0.6" />
@@ -42,8 +55,9 @@ function LoadingTape({ done }: { done: boolean }) {
         {/* 中の灰色の板 */}
         <rect x="12" y="20" width="76" height="27" rx="5" fill="#4b4b4a" />
         {/* 左に、たくさん巻かれた茶色のテープ */}
-        <circle cx="32" cy="37" r="12.5" fill="#6a4530" stroke="#8a5d40" strokeWidth="0.6" />
-        <circle cx="68" cy="37" r="9" fill="#5a3b2a" />
+        {/* テープの巻き：左から右へ巻かれていく */}
+        <circle cx="32" cy="37" r={left} fill="#6a4530" stroke="#8a5d40" strokeWidth="0.6" />
+        <circle cx="68" cy="37" r={right} fill="#6a4530" stroke="#8a5d40" strokeWidth="0.6" />
         {hub(32)}
         {hub(68)}
         {/* ラベル（字は書かない） */}
@@ -78,6 +92,8 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
   const [loaded, setLoaded] = useState(kind !== 'eyes')
   // ロード中にふれていたら、ロードが終わりしだい目を開ける
   const queued = useRef(false)
+  // 進み具合（0〜1）。時間（3秒）と、実際に読めた割合の、遅いほう
+  const [progress, setProgress] = useState(0)
   const start = () => {
     setPhase('opening')
     window.setTimeout(() => {
@@ -88,10 +104,23 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
   useEffect(() => {
     if (kind !== 'eyes') return
     let live = true
+    let got = 0
+    const t0 = performance.now()
+    let raf = 0
+    const tick = () => {
+      const t = (performance.now() - t0) / LOAD_MIN
+      // 読みこみが遅いときも、少しずつは進む（9秒で必ず終わる）
+      const slow = (performance.now() - t0) / LOAD_MAX
+      setProgress(Math.min(t, Math.max(got, slow)))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
     const min = new Promise((ok) => window.setTimeout(ok, LOAD_MIN))
     const max = new Promise((ok) => window.setTimeout(ok, LOAD_MAX))
-    void Promise.race([Promise.all([min, preload()]), max]).then(() => {
+    void Promise.race([Promise.all([min, preload((f) => (got = f))]), max]).then(() => {
       if (!live) return
+      cancelAnimationFrame(raf)
+      setProgress(1)
       setLoaded(true)
       // テープが止まるのを見せてから
       window.setTimeout(() => {
@@ -102,6 +131,7 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
     })
     return () => {
       live = false
+      cancelAnimationFrame(raf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -143,7 +173,7 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
         <rect width="100" height="100" fill="#050407" mask="url(#wake-eye)" />
       </svg>
       <p className="wake-hint">目を、開ける</p>
-      {phase === 'loading' && <LoadingTape done={loaded} />}
+      {phase === 'loading' && <LoadingTape done={loaded} progress={progress} />}
     </div>
   )
 }

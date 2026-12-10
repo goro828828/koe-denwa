@@ -115,8 +115,13 @@ function clipsOf(plan: AmbientPlan): Clip[] {
 }
 
 /** 先に読んでおく（音はまだ出さない。失敗しても気にしない） */
-export function preloadAmbient(plan: AmbientPlan) {
-  return Promise.all(clipsOf(plan).map((k) => fetchClip(k).catch(() => null))).then(() => undefined)
+export function preloadAmbient(plan: AmbientPlan, onEach?: () => void) {
+  return Promise.all(clipsOf(plan).map((k) => fetchClip(k).catch(() => null).then(() => onEach?.()))).then(() => undefined)
+}
+
+/** 先に読むファイルの数 */
+export function preloadCount(plan: AmbientPlan) {
+  return clipsOf(plan).length
 }
 
 // 一度ほどいた音は、覚えておく

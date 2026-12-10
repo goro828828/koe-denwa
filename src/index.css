@@ -2426,7 +2426,7 @@ div.cam-layer {
   animation-play-state: paused;
 }
 @keyframes reel {
-  to { transform: rotate(-360deg); }
+  to { transform: rotate(360deg); }
 }
 .lt-text {
   margin: 0;
