@@ -22,34 +22,44 @@ function preload() {
   return Promise.all([img, fonts, sound])
 }
 
-/** デフォルメしたカセット。リールが回る */
+/** デフォルメしたカセット（あの日拾った「いつか」のテープ）。字は入れない。白いハブが回る */
 function LoadingTape({ done }: { done: boolean }) {
-  const reel = (cx: number) => (
-    <g className="lt-reel" style={{ transformOrigin: `${cx}px 29px` }}>
-      <circle cx={cx} cy="29" r="7.5" fill="#2a2420" stroke="#e9dcc4" strokeWidth="1.6" />
+  const hub = (cx: number) => (
+    <g className="lt-reel" style={{ transformOrigin: `${cx}px 37px` }}>
+      <circle cx={cx} cy="37" r="7.2" fill="#ece8df" stroke="#b9b3a6" strokeWidth="0.6" />
+      <circle cx={cx} cy="37" r="4.4" fill="#2b2b2b" />
       {[0, 60, 120, 180, 240, 300].map((a) => (
-        <rect key={a} x={cx - 0.9} y="22.6" width="1.8" height="3.6" rx="0.6" fill="#e9dcc4" transform={`rotate(${a} ${cx} 29)`} />
+        <rect key={a} x={cx - 0.8} y="32.2" width="1.6" height="2.4" rx="0.3" fill="#ece8df" transform={`rotate(${a} ${cx} 37)`} />
       ))}
-      <circle cx={cx} cy="29" r="2.4" fill="#e9dcc4" />
+      <circle cx={cx} cy="37" r="1.5" fill="#9a9a96" />
     </g>
   )
   return (
     <div className={`lt-box ${done ? 'done' : ''}`} role="status" aria-live="polite">
-      <svg className="lt" viewBox="0 0 84 54" aria-hidden="true">
-        {/* 本体 */}
-        <rect x="2" y="2" width="80" height="50" rx="7" fill="#d8c7a6" stroke="#3a302a" strokeWidth="2" />
-        {/* ラベル */}
-        <rect x="9" y="8" width="66" height="30" rx="4" fill="#f3ead8" stroke="#3a302a" strokeWidth="1.4" />
-        <rect x="9" y="8" width="66" height="6" rx="3" fill="#c96f4a" />
-        {/* 窓 */}
-        <rect x="20" y="20" width="44" height="18" rx="9" fill="#2a2420" stroke="#3a302a" strokeWidth="1.4" />
-        <path d="M30 36.5 H54" stroke="#6b4a36" strokeWidth="3" />
-        {reel(30)}
-        {reel(54)}
-        {/* 下の台形 */}
-        <path d="M20 52 L24 43 H60 L64 52" fill="#cbb995" stroke="#3a302a" strokeWidth="1.4" strokeLinejoin="round" />
-        <circle cx="32" cy="48" r="1.6" fill="#3a302a" />
-        <circle cx="52" cy="48" r="1.6" fill="#3a302a" />
+      <svg className="lt" viewBox="0 0 100 64" aria-hidden="true">
+        {/* 透明なケース（うすい灰色に、白っぽいふち） */}
+        <rect x="2" y="2" width="96" height="60" rx="8" fill="rgba(150,150,146,0.28)" stroke="rgba(230,226,216,0.8)" strokeWidth="2" />
+        {/* 中の灰色の板 */}
+        <rect x="12" y="20" width="76" height="27" rx="5" fill="#4b4b4a" />
+        {/* 左に、たくさん巻かれた茶色のテープ */}
+        <circle cx="32" cy="37" r="12.5" fill="#6a4530" stroke="#8a5d40" strokeWidth="0.6" />
+        <circle cx="68" cy="37" r="9" fill="#5a3b2a" />
+        {hub(32)}
+        {hub(68)}
+        {/* ラベル（字は書かない） */}
+        <rect x="12" y="7" width="76" height="11" rx="3" fill="#e9e3d3" />
+        {/* 下の台形と、穴 */}
+        <path d="M24 62 L28 50 H72 L76 62" fill="rgba(120,120,116,0.45)" stroke="rgba(230,226,216,0.6)" strokeWidth="1" strokeLinejoin="round" />
+        <circle cx="36" cy="57" r="1.7" fill="#1a1a1a" />
+        <circle cx="64" cy="57" r="1.7" fill="#1a1a1a" />
+        <rect x="43" y="55.4" width="3" height="3" rx="0.6" fill="#1a1a1a" />
+        <rect x="54" y="55.4" width="3" height="3" rx="0.6" fill="#1a1a1a" />
+        <circle cx="50" cy="52.5" r="1.3" fill="rgba(230,226,216,0.6)" />
+        {/* すみのネジ */}
+        <circle cx="13" cy="55" r="2.2" fill="none" stroke="rgba(230,226,216,0.5)" strokeWidth="0.8" />
+        <circle cx="87" cy="55" r="2.2" fill="none" stroke="rgba(230,226,216,0.5)" strokeWidth="0.8" />
+        {/* ケースの光 */}
+        <path d="M6 6 Q8 4 12 4" stroke="rgba(255,255,255,0.7)" strokeWidth="1.2" fill="none" strokeLinecap="round" />
       </svg>
       <p className="lt-text">
         ロード中<span className="lt-dot">.</span>
@@ -60,12 +70,6 @@ function LoadingTape({ done }: { done: boolean }) {
   )
 }
 
-/**
- * 【試作】開いたときの入口。ここで一度ふれてもらうと、ホームで窓の外の音が鳴らせる（ブラウザは、ふれる前は音を出せない）。
- * 自分で屋根裏に上がるのではなく、「気がつくと、また屋根裏にいる」ように。
- * - eyes：まぶたを閉じた暗さ。ふれると、一度まばたきして、ゆっくり目が開き、屋根裏が見えてくる
- * - tape：暗がりに、あの日拾ったテープだけが見えている。ふれると、テープが光って、気がつくと屋根裏
- */
 export type WakeKind = 'eyes' | 'tape'
 
 export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {

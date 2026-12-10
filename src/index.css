@@ -2415,9 +2415,9 @@ div.cam-layer {
   from { opacity: 0; }
 }
 .lt {
-  width: 64px;
+  width: 84px;
   height: auto;
-  opacity: 0.92;
+  opacity: 0.95;
 }
 .lt-reel {
   animation: reel 1.4s linear infinite;
