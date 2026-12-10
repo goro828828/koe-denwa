@@ -2448,3 +2448,11 @@ div.cam-layer {
 @media (prefers-reduced-motion: reduce) {
   .lt-reel { animation-duration: 4s; }
 }
+/* ロード中にふれたときの、一瞬の明るさ */
+.wake-pat {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 70% 30% at 50% 50%, rgba(255, 214, 160, 0.16), transparent 70%);
+}

@@ -135,10 +135,32 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const root = useRef<HTMLDivElement>(null)
+  // ロード中にふれたら、画面が「パン」とはずむ（ふれたことが分かるように）
+  const pat = () => {
+    const el = root.current
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.03)', offset: 0.25 }, { transform: 'scale(1.008)', offset: 0.6 }, { transform: 'scale(1)' }],
+      { duration: 220, easing: 'ease-out' },
+    )
+    el.querySelector('.wake-pat')?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' })
+    // まぶたが、ぴくっと
+    el.querySelector('.wake-eye')?.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(0.06)', offset: 0.3 }, { transform: 'scaleY(0)' }], { duration: 220 })
+    // リールも、一瞬だけ早送り
+    el.querySelectorAll('.lt-reel').forEach((r) =>
+      r.getAnimations().forEach((a) => {
+        a.playbackRate = 4
+        window.setTimeout(() => (a.playbackRate = 1), 300)
+      }),
+    )
+    navigator.vibrate?.(8)
+  }
   const open = () => {
     wakeAudio()
     if (phase === 'loading') {
       queued.current = true
+      pat()
       return
     }
     if (phase !== 'closed') return
@@ -157,7 +179,7 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
     )
   }
   return (
-    <div className={`wake wake-eyes ${phase}`} onClick={open} role="button" tabIndex={0} aria-label="目を開ける" onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open()}>
+    <div ref={root} className={`wake wake-eyes ${phase}`} onClick={open} role="button" tabIndex={0} aria-label="目を開ける" onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open()}>
       <div className="wake-blur" />
       {/* まぶた：暗い幕に、目の形（ふちのぼやけた横長のだ円）の穴。だ円の高さで、開き具合を変える */}
       <svg className="wake-lids" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -173,6 +195,7 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
         <rect width="100" height="100" fill="#050407" mask="url(#wake-eye)" />
       </svg>
       <p className="wake-hint">目を、開ける</p>
+      <div className="wake-pat" />
       {phase === 'loading' && <LoadingTape done={loaded} progress={progress} />}
     </div>
   )
