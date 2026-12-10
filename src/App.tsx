@@ -78,8 +78,13 @@ export function App() {
   }, [inAttic, ambientOn, sky, windy])
   // 音は、はじめて画面にふれたときから鳴る（ブラウザの決まりで、ふれる前は鳴らせない）
   useEffect(() => {
-    const wake = () => wakeAudio()
-    window.addEventListener('pointerdown', wake, { once: true })
+    // iPhone は pointerdown では起きないことがあるので、touchend / click でも起こす（鳴りだすまで）
+    const evs = ['pointerdown', 'touchend', 'click', 'keydown'] as const
+    const wake = () => {
+      wakeAudio()
+      if (audioCtx(false)?.state === 'running') evs.forEach((e) => window.removeEventListener(e, wake, true))
+    }
+    evs.forEach((e) => window.addEventListener(e, wake, true))
     // ほかのアプリに切りかえたら、止めておく
     const vis = () => {
       const c = audioCtx(false)
@@ -89,7 +94,7 @@ export function App() {
     }
     document.addEventListener('visibilitychange', vis)
     return () => {
-      window.removeEventListener('pointerdown', wake)
+      evs.forEach((e) => window.removeEventListener(e, wake, true))
       document.removeEventListener('visibilitychange', vis)
     }
   }, [])
