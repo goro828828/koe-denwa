@@ -89,14 +89,43 @@ const FILES = {
 } as const
 type Clip = keyof typeof FILES
 
-// 一度読んだ音は、覚えておく
+// 読みこんだファイルは、覚えておく（ロード画面のあいだに先に読んでおける）
+const raws = new Map<Clip, Promise<ArrayBuffer>>()
+function fetchClip(k: Clip) {
+  let r = raws.get(k)
+  if (!r) {
+    r = fetch(FILES[k]).then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+    r.catch(() => raws.delete(k))
+    raws.set(k, r)
+  }
+  return r
+}
+
+/** その音の組み合わせで使うファイル */
+function clipsOf(plan: AmbientPlan): Clip[] {
+  const ks: Clip[] = []
+  if (plan.snow || plan.wind > 0) ks.push('breeze')
+  if (plan.gale) ks.push('gale')
+  if (plan.rain) ks.push('rain')
+  if (plan.birds > 0) ks.push('birds')
+  if (plan.cicada > 0) ks.push('cicada')
+  if (plan.higurashi) ks.push('higurashi')
+  if (plan.insects > 0) ks.push('insects')
+  return ks
+}
+
+/** 先に読んでおく（音はまだ出さない。失敗しても気にしない） */
+export function preloadAmbient(plan: AmbientPlan) {
+  return Promise.all(clipsOf(plan).map((k) => fetchClip(k).catch(() => null))).then(() => undefined)
+}
+
+// 一度ほどいた音は、覚えておく
 const bufs = new Map<Clip, Promise<AudioBuffer | null>>()
 function load(c: AudioContext, k: Clip) {
   let b = bufs.get(k)
   if (!b) {
-    b = fetch(FILES[k])
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-      .then((a) => c.decodeAudioData(a))
+    b = fetchClip(k)
+      .then((a) => c.decodeAudioData(a.slice(0)))
       .catch(() => {
         bufs.delete(k)
         return null

@@ -2381,3 +2381,70 @@ div.cam-layer {
     transition: opacity 1s;
   }
 }
+
+/* ロード：目を閉じた暗がりの右下で、小さなテープが回る */
+.wake-eyes.loading .wake-eye {
+  transform: scaleY(0);
+}
+.wake-eyes.loading .wake-hint {
+  opacity: 0;
+  animation: none;
+}
+.wake-eyes.closed .wake-hint {
+  animation: hint-in 0.8s ease both, hint 3.2s ease-in-out 0.8s infinite;
+}
+@keyframes hint-in {
+  from { opacity: 0; }
+}
+.lt-box {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  animation: loading-in 0.6s ease both;
+  transition: opacity 0.5s ease 0.25s;
+}
+.lt-box.done {
+  opacity: 0;
+}
+@keyframes loading-in {
+  from { opacity: 0; }
+}
+.lt {
+  width: 64px;
+  height: auto;
+  opacity: 0.92;
+}
+.lt-reel {
+  animation: reel 1.4s linear infinite;
+}
+.lt-box.done .lt-reel {
+  animation-play-state: paused;
+}
+@keyframes reel {
+  to { transform: rotate(-360deg); }
+}
+.lt-text {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: rgba(238, 230, 214, 0.7);
+  white-space: nowrap;
+}
+/* 点が1つずつ増えて、3つになったら1つにもどる */
+.lt-dot {
+  animation: dot 1.6s steps(1, end) infinite;
+}
+.lt-dot:nth-child(1) { animation-name: dot1; }
+.lt-dot:nth-child(2) { animation-name: dot2; }
+.lt-dot:nth-child(3) { animation-name: dot3; }
+@keyframes dot1 { 0%, 100% { opacity: 1; } }
+@keyframes dot2 { 0% { opacity: 0; } 33.3% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes dot3 { 0% { opacity: 0; } 66.6% { opacity: 1; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .lt-reel { animation-duration: 4s; }
+}

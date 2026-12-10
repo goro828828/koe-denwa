@@ -1,5 +1,64 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ambientPlan, preloadAmbient } from './lib/ambient'
 import { wakeAudio } from './lib/sound'
+import { FORCE_SKY, FORCE_TIME, timeOfDay } from './Room'
+
+/** ロードは、あえて少し見せる（すぐ消えると、ただのチラつきになる） */
+const LOAD_MIN = 3000
+/** 回線が遅くても、これ以上は待たせない */
+const LOAD_MAX = 9000
+
+/** 部屋の絵・文字・窓の外の音を、先に読んでおく */
+function preload() {
+  const now = new Date()
+  const time = FORCE_TIME ?? timeOfDay(now.getHours())
+  const img = new Promise<void>((ok) => {
+    const i = new Image()
+    i.onload = i.onerror = () => ok()
+    i.src = `${import.meta.env.BASE_URL}rooms/${time}.jpg`
+  })
+  const fonts = document.fonts?.ready.then(() => undefined) ?? Promise.resolve()
+  const sound = preloadAmbient(ambientPlan(FORCE_SKY ?? null, time, now.getMonth() + 1, false))
+  return Promise.all([img, fonts, sound])
+}
+
+/** デフォルメしたカセット。リールが回る */
+function LoadingTape({ done }: { done: boolean }) {
+  const reel = (cx: number) => (
+    <g className="lt-reel" style={{ transformOrigin: `${cx}px 29px` }}>
+      <circle cx={cx} cy="29" r="7.5" fill="#2a2420" stroke="#e9dcc4" strokeWidth="1.6" />
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <rect key={a} x={cx - 0.9} y="22.6" width="1.8" height="3.6" rx="0.6" fill="#e9dcc4" transform={`rotate(${a} ${cx} 29)`} />
+      ))}
+      <circle cx={cx} cy="29" r="2.4" fill="#e9dcc4" />
+    </g>
+  )
+  return (
+    <div className={`lt-box ${done ? 'done' : ''}`} role="status" aria-live="polite">
+      <svg className="lt" viewBox="0 0 84 54" aria-hidden="true">
+        {/* 本体 */}
+        <rect x="2" y="2" width="80" height="50" rx="7" fill="#d8c7a6" stroke="#3a302a" strokeWidth="2" />
+        {/* ラベル */}
+        <rect x="9" y="8" width="66" height="30" rx="4" fill="#f3ead8" stroke="#3a302a" strokeWidth="1.4" />
+        <rect x="9" y="8" width="66" height="6" rx="3" fill="#c96f4a" />
+        {/* 窓 */}
+        <rect x="20" y="20" width="44" height="18" rx="9" fill="#2a2420" stroke="#3a302a" strokeWidth="1.4" />
+        <path d="M30 36.5 H54" stroke="#6b4a36" strokeWidth="3" />
+        {reel(30)}
+        {reel(54)}
+        {/* 下の台形 */}
+        <path d="M20 52 L24 43 H60 L64 52" fill="#cbb995" stroke="#3a302a" strokeWidth="1.4" strokeLinejoin="round" />
+        <circle cx="32" cy="48" r="1.6" fill="#3a302a" />
+        <circle cx="52" cy="48" r="1.6" fill="#3a302a" />
+      </svg>
+      <p className="lt-text">
+        ロード中<span className="lt-dot">.</span>
+        <span className="lt-dot">.</span>
+        <span className="lt-dot">.</span>
+      </p>
+    </div>
+  )
+}
 
 /**
  * 【試作】開いたときの入口。ここで一度ふれてもらうと、ホームで窓の外の音が鳴らせる（ブラウザは、ふれる前は音を出せない）。
@@ -10,15 +69,46 @@ import { wakeAudio } from './lib/sound'
 export type WakeKind = 'eyes' | 'tape'
 
 export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
-  const [phase, setPhase] = useState<'closed' | 'opening' | 'gone'>('closed')
-  const open = () => {
-    if (phase !== 'closed') return
-    wakeAudio()
+  // eyes は、まずロード（目を閉じた暗がりで、右下のテープが回る）→ 終わったら「目を、開ける」
+  const [phase, setPhase] = useState<'loading' | 'closed' | 'opening' | 'gone'>(kind === 'eyes' ? 'loading' : 'closed')
+  const [loaded, setLoaded] = useState(kind !== 'eyes')
+  // ロード中にふれていたら、ロードが終わりしだい目を開ける
+  const queued = useRef(false)
+  const start = () => {
     setPhase('opening')
     window.setTimeout(() => {
       setPhase('gone')
       onDone()
     }, kind === 'eyes' ? 2600 : 2400)
+  }
+  useEffect(() => {
+    if (kind !== 'eyes') return
+    let live = true
+    const min = new Promise((ok) => window.setTimeout(ok, LOAD_MIN))
+    const max = new Promise((ok) => window.setTimeout(ok, LOAD_MAX))
+    void Promise.race([Promise.all([min, preload()]), max]).then(() => {
+      if (!live) return
+      setLoaded(true)
+      // テープが止まるのを見せてから
+      window.setTimeout(() => {
+        if (!live) return
+        if (queued.current) start()
+        else setPhase('closed')
+      }, 700)
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const open = () => {
+    wakeAudio()
+    if (phase === 'loading') {
+      queued.current = true
+      return
+    }
+    if (phase !== 'closed') return
+    start()
   }
   if (phase === 'gone') return null
   if (kind === 'tape') {
@@ -49,6 +139,7 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
         <rect width="100" height="100" fill="#050407" mask="url(#wake-eye)" />
       </svg>
       <p className="wake-hint">目を、開ける</p>
+      {phase === 'loading' && <LoadingTape done={loaded} />}
     </div>
   )
 }
