@@ -25,32 +25,21 @@ export function audioCtx(wake = true): AudioContext | null {
 /** 音を出せるようにしておく（iPhone は、タップの中で一度起こしておかないと、あとで鳴らない） */
 let unlocked = false
 export function wakeAudio() {
-  // iPhone はマナーモード（消音スイッチ）だと Web Audio が鳴らない。
-  // 「再生」用の音声として扱ってもらうと、消音スイッチ中でも鳴る。
+  // iPhone：音は「まわりの音」として扱う（マナーモードなら鳴らさない・ほかのアプリの音楽を止めない）
   try {
     const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession
-    if (s && s.type !== 'playback') s.type = 'playback'
+    if (s && s.type !== 'ambient') s.type = 'ambient'
   } catch {}
   const c = ac()
-  if (!unlocked) {
+  if (c && !unlocked) {
     unlocked = true
-    // 古い iPhone 向け：無音の <audio> をタップの中で一度鳴らし、音声の出口を「再生」に切りかえる
-    try {
-      const a = new Audio('data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==')
-      a.setAttribute('playsinline', '')
-      a.volume = 0
-      void a.play().catch(() => {})
-    } catch {}
     // 無音を一瞬だけ流して、出口を確実に開けておく
-    if (c) {
-      try {
-        const b = c.createBuffer(1, 1, 22050)
-        const src = c.createBufferSource()
-        src.buffer = b
-        src.connect(c.destination)
-        src.start(0)
-      } catch {}
-    }
+    try {
+      const src = c.createBufferSource()
+      src.buffer = c.createBuffer(1, 1, 22050)
+      src.connect(c.destination)
+      src.start(0)
+    } catch {}
   }
   if (c && c.state !== 'running') void c.resume()
 }

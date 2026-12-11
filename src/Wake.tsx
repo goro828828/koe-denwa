@@ -84,25 +84,16 @@ function LoadingTape({ done, progress }: { done: boolean; progress: number }) {
   )
 }
 
-export type WakeKind = 'eyes' | 'tape'
+/** 暗がりが明けて、屋根裏が見えてくるまで（ふれなくても、ひとりでに） */
+const OPEN_MS = 2300
 
-export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
-  // eyes は、まずロード（目を閉じた暗がりで、右下のテープが回る）→ 終わったら「目を、開ける」
-  const [phase, setPhase] = useState<'loading' | 'closed' | 'opening' | 'gone'>(kind === 'eyes' ? 'loading' : 'closed')
-  const [loaded, setLoaded] = useState(kind !== 'eyes')
-  // ロード中にふれていたら、ロードが終わりしだい目を開ける
-  const queued = useRef(false)
+export function Wake({ onDone }: { onDone: () => void }) {
+  // ロード（目を閉じた暗がりで、右下のテープが巻かれていく）→ 終わったら、ひとりでに目が開いて屋根裏
+  const [phase, setPhase] = useState<'loading' | 'opening' | 'gone'>('loading')
+  const [loaded, setLoaded] = useState(false)
   // 進み具合（0〜1）。時間（3秒）と、実際に読めた割合の、遅いほう
   const [progress, setProgress] = useState(0)
-  const start = () => {
-    setPhase('opening')
-    window.setTimeout(() => {
-      setPhase('gone')
-      onDone()
-    }, kind === 'eyes' ? 2600 : 2400)
-  }
   useEffect(() => {
-    if (kind !== 'eyes') return
     let live = true
     let got = 0
     const t0 = performance.now()
@@ -122,11 +113,15 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
       cancelAnimationFrame(raf)
       setProgress(1)
       setLoaded(true)
-      // テープが止まるのを見せてから
+      // テープが止まるのを見せてから、目が開く
       window.setTimeout(() => {
         if (!live) return
-        if (queued.current) start()
-        else setPhase('closed')
+        setPhase('opening')
+        window.setTimeout(() => {
+          if (!live) return
+          setPhase('gone')
+          onDone()
+        }, OPEN_MS)
       }, 700)
     })
     return () => {
@@ -136,41 +131,21 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const root = useRef<HTMLDivElement>(null)
-  // ふれたところが、ぱっと光る（光の輪が広がって消える）
-  const glow = (x: number, y: number) => {
+  // ふれたところが、ぱっと光る（光の輪が広がって消える）。ふれたついでに、音も鳴らせるようにしておく
+  const touch = (e: { clientX: number; clientY: number }) => {
+    wakeAudio()
     const el = root.current
-    if (!el) return
+    if (!el || phase !== 'loading') return
     const g = document.createElement('span')
     g.className = 'wake-tap'
-    g.style.left = `${x}px`
-    g.style.top = `${y}px`
+    g.style.left = `${e.clientX}px`
+    g.style.top = `${e.clientY}px`
     el.appendChild(g)
     g.addEventListener('animationend', () => g.remove())
   }
-  const open = (e?: { clientX: number; clientY: number }) => {
-    wakeAudio()
-    if (e && phase !== 'opening') glow(e.clientX, e.clientY)
-    if (phase === 'loading') {
-      queued.current = true
-      return
-    }
-    if (phase !== 'closed') return
-    start()
-  }
   if (phase === 'gone') return null
-  if (kind === 'tape') {
-    return (
-      <div className={`wake wake-tape ${phase}`}>
-        <div className="wake-photo" style={{ backgroundImage: 'url(./movie/tape.jpg)' }}>
-          <button type="button" className="wake-tape-hit" onClick={open} aria-label="拾ったテープにふれる" />
-        </div>
-        <p className="wake-line">あの日、拾ったテープ。</p>
-        <div className="wake-flash" />
-      </div>
-    )
-  }
   return (
-    <div ref={root} className={`wake wake-eyes ${phase}`} onClick={open} role="button" tabIndex={0} aria-label="目を開ける" onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && open()}>
+    <div ref={root} className={`wake wake-eyes ${phase}`} onPointerDown={touch} aria-hidden={phase !== 'loading'}>
       <div className="wake-blur" />
       {/* まぶた：暗い幕に、目の形（ふちのぼやけた横長のだ円）の穴。だ円の高さで、開き具合を変える */}
       <svg className="wake-lids" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -185,7 +160,6 @@ export function Wake({ kind, onDone }: { kind: WakeKind; onDone: () => void }) {
         </defs>
         <rect width="100" height="100" fill="#050407" mask="url(#wake-eye)" />
       </svg>
-      <p className="wake-hint">目を、開ける</p>
       {phase === 'loading' && <LoadingTape done={loaded} progress={progress} />}
     </div>
   )

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
-import { Wake, type WakeKind } from './Wake'
+import { Wake } from './Wake'
 import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
@@ -15,7 +15,6 @@ type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 
 
 const WAKE_PARAMS = new URLSearchParams(location.search)
 const WAKE_TEST = TEST && WAKE_PARAMS.has('wake')
-const WAKE_KIND: WakeKind = WAKE_PARAMS.get('entry') === 'tape' ? 'tape' : 'eyes'
 
 export function App() {
   const [tapes, setTapes] = useState<Tape[]>(loadTapes)
@@ -34,7 +33,7 @@ export function App() {
     return loadSeenIntro() ? { name: 'home' } : loadInputMode() ? { name: 'intro', first: true } : { name: 'consent' }
   })
   // 【試作】開いたときの入口（ホームから始まるとき、まわりの音を鳴らす人だけ）
-  const [wake, setWake] = useState(() => screen.name === 'home' && loadAmbientOn())
+  const [wake, setWake] = useState(() => screen.name === 'home')
   // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
   const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
   const setInput = useCallback((m: InputMode) => {
@@ -186,7 +185,7 @@ export function App() {
 
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
-      {wake && <Wake kind={WAKE_KIND} onDone={() => setWake(false)} />}
+      {wake && <Wake onDone={() => setWake(false)} />}
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）　版 {__BUILD__}</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
       {screen.name === 'consent' && (
