@@ -24,7 +24,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(() => {
     // 確認用（?test&done=N）：N本目を聞き終えて、取り出したところから
     const seeded = loadTapes()
-    // 【試作】?wake：テープを聞き終えた人が、ふつうに開いたところ（入口 → ホーム）
+    // 確認用（?test&wake）：2回目以降に、ふつうに開いたところ（ロード → ホーム）
     if (WAKE_TEST) {
       takeStartDone()
       return { name: 'home' }
@@ -32,7 +32,7 @@ export function App() {
     if (takeStartDone() && seeded.length) return { name: 'done', tape: seeded[seeded.length - 1] }
     return loadSeenIntro() ? { name: 'home' } : loadInputMode() ? { name: 'intro', first: true } : { name: 'consent' }
   })
-  // 【試作】開いたときの入口（ホームから始まるとき、まわりの音を鳴らす人だけ）
+  // 2回目からは、ホームの前にロード（暗がりの右下で、テープが巻かれていく → ひとりでに目が開いて屋根裏）
   const [wake, setWake] = useState(() => screen.name === 'home')
   // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
   const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
