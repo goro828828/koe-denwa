@@ -2223,58 +2223,66 @@ div.cam-layer {
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
-/* まぶた：目の形の穴の高さ（scaleY）で、開き具合を変える */
-.wake-lids {
+/* まぶた：上と下の2枚。ふちは影でぼかし、丸く切ってある。transform で動かすだけなので、なめらか */
+.wake-lid {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  left: -30%;
+  right: -30%;
+  height: 72%;
+  background: #050407;
+  box-shadow: 0 0 60px 48px #050407;
+  will-change: transform;
 }
-.wake-eye {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-  transform: scaleY(0);
+.wake-lid.top {
+  top: -14%;
+  border-radius: 0 0 50% 50% / 0 0 38% 38%;
 }
-/* ロードが終わったら、ひとりでに：うすく開いて、閉じて（まばたき）、それからゆっくり開く */
-.wake-eyes.opening .wake-eye {
-  animation: eye-open 2.2s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+.wake-lid.bottom {
+  bottom: -14%;
+  border-radius: 50% 50% 0 0 / 38% 38% 0 0;
 }
-@keyframes eye-open {
-  0% { transform: scaleY(0); }
-  18% { transform: scaleY(0.14); }
-  30% { transform: scaleY(0.03); }
-  42% { transform: scaleY(0.06); }
-  72% { transform: scaleY(0.8); }
-  100% { transform: scaleY(2.2); }
+/* ロードが終わったら、ひとりでに：細く開いて、少しとどまり、それからゆっくり大きく開く */
+.wake-eyes.opening .wake-lid.top {
+  animation: lid-top 2.8s forwards;
 }
-/* 目が覚めたばかりは、ぼやけている */
+.wake-eyes.opening .wake-lid.bottom {
+  animation: lid-bottom 2.8s forwards;
+}
+@keyframes lid-top {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  35% { transform: translateY(-14%); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  50% { transform: translateY(-12%); animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1); }
+  100% { transform: translateY(-135%); }
+}
+@keyframes lid-bottom {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  35% { transform: translateY(14%); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  50% { transform: translateY(12%); animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1); }
+  100% { transform: translateY(135%); }
+}
+/* 目が覚めたばかりは、ぼやけている（開くにつれて、すっと晴れる） */
 .wake-blur {
   position: absolute;
   inset: 0;
-  backdrop-filter: blur(10px) brightness(0.8);
-  -webkit-backdrop-filter: blur(10px) brightness(0.8);
+  backdrop-filter: blur(8px) brightness(0.85);
+  -webkit-backdrop-filter: blur(8px) brightness(0.85);
 }
 .wake-eyes.opening .wake-blur {
-  animation: unblur 2.3s ease-in forwards;
+  animation: unblur 2.8s cubic-bezier(0.5, 0, 0.3, 1) forwards;
 }
 @keyframes unblur {
-  0%, 40% { opacity: 1; }
+  0%, 45% { opacity: 1; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wake-eye {
-    animation: none !important;
-  }
-  .wake-eyes.opening .wake-lids {
+  .wake-eyes.opening .wake-lid {
+    animation: none;
     opacity: 0;
-    transition: opacity 1s;
+    transition: opacity 1.2s;
   }
 }
 
 /* ロード：目を閉じた暗がりの右下で、小さなテープが回る */
-.wake-eyes.loading .wake-eye {
-  transform: scaleY(0);
-}
 .lt-box {
   position: absolute;
   right: max(20px, env(safe-area-inset-right));

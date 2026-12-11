@@ -85,7 +85,7 @@ function LoadingTape({ done, progress }: { done: boolean; progress: number }) {
 }
 
 /** 暗がりが明けて、屋根裏が見えてくるまで（ふれなくても、ひとりでに） */
-const OPEN_MS = 2300
+const OPEN_MS = 2800
 
 export function Wake({ onDone }: { onDone: () => void }) {
   // ロード（目を閉じた暗がりで、右下のテープが巻かれていく）→ 終わったら、ひとりでに目が開いて屋根裏
@@ -147,19 +147,9 @@ export function Wake({ onDone }: { onDone: () => void }) {
   return (
     <div ref={root} className={`wake wake-eyes ${phase}`} onPointerDown={touch} aria-hidden={phase !== 'loading'}>
       <div className="wake-blur" />
-      {/* まぶた：暗い幕に、目の形（ふちのぼやけた横長のだ円）の穴。だ円の高さで、開き具合を変える */}
-      <svg className="wake-lids" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <filter id="wake-soft" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3.5" />
-          </filter>
-          <mask id="wake-eye" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-            <rect width="100" height="100" fill="#fff" />
-            <ellipse className="wake-eye" cx="50" cy="50" rx="62" ry="40" fill="#000" filter="url(#wake-soft)" />
-          </mask>
-        </defs>
-        <rect width="100" height="100" fill="#050407" mask="url(#wake-eye)" />
-      </svg>
+      {/* まぶた：上と下の2枚。ふちはぼかして、すこし丸い。ずらすだけなので、なめらかに動く */}
+      <div className="wake-lid top" />
+      <div className="wake-lid bottom" />
       {phase === 'loading' && <LoadingTape done={loaded} progress={progress} />}
     </div>
   )
