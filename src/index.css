@@ -2355,3 +2355,47 @@ div.cam-layer {
 @media (prefers-reduced-motion: reduce) {
   .wake-tap { animation-duration: 0.3s; }
 }
+
+/* 屋根裏の物にふれたとき：ふれたところが光って、ひとことが浮かんで消える */
+.touch-glow {
+  position: fixed;
+  z-index: 60;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 246, 225, 0.9) 0%, rgba(255, 226, 180, 0.4) 22%, rgba(255, 210, 150, 0.1) 45%, transparent 62%);
+  box-shadow: 0 0 0 2px rgba(255, 240, 215, 0.8), 0 0 22px 2px rgba(255, 220, 170, 0.5), inset 0 0 14px rgba(255, 230, 190, 0.45);
+  animation: wake-tap 0.55s ease-out forwards;
+}
+.thing-line {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 58%;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.9;
+  letter-spacing: 0.06em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--on);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  animation: thing-line 3.6s ease forwards;
+}
+@keyframes thing-line {
+  0% { opacity: 0; transform: translateY(6px); }
+  15% { opacity: 1; transform: none; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thing-line { animation-name: fade-only; }
+}
+@keyframes fade-only {
+  0%, 100% { opacity: 0; }
+  15%, 78% { opacity: 1; }
+}

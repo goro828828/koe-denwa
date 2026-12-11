@@ -156,3 +156,32 @@ export function pageTurn() {
     s.start()
   })
 }
+
+/** 短い録音を鳴らす（屋根裏の物にふれたときなど）。一度読んだら覚えておく */
+const clips = new Map<string, Promise<AudioBuffer | null>>()
+export function playClip(url: string, gain = 0.5) {
+  const c = ac()
+  if (!c) return
+  let p = clips.get(url)
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((a) => c.decodeAudioData(a))
+      .catch(() => {
+        clips.delete(url)
+        return null
+      })
+    clips.set(url, p)
+  }
+  void p.then((b) => {
+    if (!b) return
+    const s = c.createBufferSource()
+    s.buffer = b
+    s.playbackRate.value = 0.96 + Math.random() * 0.08
+    const g = c.createGain()
+    g.gain.value = gain
+    s.connect(g)
+    g.connect(c.destination)
+    s.start()
+  })
+}

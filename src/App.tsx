@@ -4,11 +4,12 @@ import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Wake } from './Wake'
-import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
+import { FORCE_SKY, FORCE_TIME, Room, roomPoint, timeOfDay } from './Room'
+import { lineFor, SOUND, thingAt, type Thing } from './touch'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
-import { audioCtx, wakeAudio } from './lib/sound'
+import { audioCtx, playClip, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
 type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' }
@@ -283,10 +284,38 @@ interface HomeProps {
   onWeather: () => void
 }
 
+/** ふれたところが、ぱっと光る（光の輪が広がって消える） */
+function glowAt(x: number, y: number) {
+  const g = document.createElement('span')
+  g.className = 'touch-glow'
+  g.style.left = `${x}px`
+  g.style.top = `${y}px`
+  document.body.appendChild(g)
+  g.addEventListener('animationend', () => g.remove())
+}
+
 function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
+  // 屋根裏の物にふれる：ふれたところが光って、音と、ひとこと
+  const [said, setSaid] = useState<{ thing: Thing; text: string; key: number } | null>(null)
+  const saidTimer = useRef(0)
+  const touchThing = (e: React.PointerEvent) => {
+    if (guide || cam) return
+    if ((e.target as HTMLElement).closest('button, a, input, .corner-note')) return
+    const p = roomPoint(e.clientX, e.clientY)
+    if (!p) return
+    const thing = thingAt(p.time, p.x, p.y)
+    if (!thing) return
+    glowAt(e.clientX, e.clientY)
+    if (ambientOn) playClip(SOUND[thing], thing === 'books' ? 0.45 : 0.55)
+    const text = lineFor(thing, count)
+    window.clearTimeout(saidTimer.current)
+    setSaid({ thing, text, key: Date.now() })
+    saidTimer.current = window.setTimeout(() => setSaid(null), 3600)
+  }
+  useEffect(() => () => window.clearTimeout(saidTimer.current), [])
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -296,7 +325,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           ? `天気：${weather}（押すと、位置情報を使うのをやめる）`
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
-    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined}>
+    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined} onPointerUp={touchThing}>
       <div className="corner left">
         <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -350,6 +379,11 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
       </div>
+      {said && (
+        <p key={said.key} className="thing-line" aria-live="polite">
+          {said.text}
+        </p>
+      )}
       {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
     </section>
   )

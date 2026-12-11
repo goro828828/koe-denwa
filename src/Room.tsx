@@ -52,6 +52,14 @@ export const FORCE_SKY = params.get('sky')
 
 const base = import.meta.env.BASE_URL
 
+/** いま画面に、写真がどう置かれているか（毎フレーム更新）。ふれたところが写真のどこかを調べるのに使う */
+const view = { s: 0, ox: 0, oy: 0, d: 1, time: 'noon' as TimeOfDay }
+/** 画面の点（clientX, clientY）が、写真（864×1536）のどこにあたるか。まだ描いていなければ null */
+export function roomPoint(cx: number, cy: number) {
+  if (!view.s) return null
+  return { x: (cx * view.d - view.ox) / view.s, y: (cy * view.d - view.oy) / view.s, time: view.time }
+}
+
 /**
  * push：0〜1。上げると、机のラジカセへゆっくり寄っていく（はじめのムービーで使う）
  */
@@ -280,6 +288,11 @@ export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; 
       const cy = H / 2 + (g.y1 + 40 - H / 2) * pushNow
       const oy = Math.min(0, Math.max(ch - H * s, ch / 2 - cy * s))
       ctx.setTransform(s, 0, 0, s, ox, oy)
+      view.s = s
+      view.ox = ox
+      view.oy = oy
+      view.d = cw / Math.max(1, cv.clientWidth)
+      view.time = time
       if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, W, H)
       else {
         ctx.fillStyle = '#0b0a10'
