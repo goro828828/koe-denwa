@@ -33,7 +33,7 @@ export const SPOTS: Record<TimeOfDay, Record<Thing, Rect[]>> = {
   night: {
     desk: [[225, 815, 652, 1090]],
     books: [[668, 1140, 864, 1536], [0, 1350, 85, 1536]],
-    fan: [[775, 745, 864, 955]],
+    fan: [[738, 745, 864, 955]],
     box: [[0, 385, 130, 520], [88, 825, 225, 1095], [0, 1130, 175, 1400], [815, 1015, 864, 1140]],
   },
 }
@@ -45,6 +45,13 @@ export function thingAt(time: TimeOfDay, x: number, y: number): Thing | null {
     if (spots[k].some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return k
   }
   return null
+}
+
+/** ふれた物へ寄るときの、カメラの先（ふれた四角のまんなか。扇風機は羽根の中心）と、寄りの強さ */
+export function focusFor(time: TimeOfDay, thing: Thing, x: number, y: number, fan: { x: number; y: number }) {
+  if (thing === 'fan') return { x: fan.x, y: fan.y + 20, zoom: 2.3 }
+  const r = SPOTS[time][thing].find(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1) ?? SPOTS[time][thing][0]
+  return { x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, zoom: thing === 'desk' ? 1.7 : 2.1 }
 }
 
 /** ふれたときの音（Freesound の CC0 の録音を短く切ったもの） */

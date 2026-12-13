@@ -4,8 +4,8 @@ import { Player, type TakenClip } from './Player'
 import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Wake } from './Wake'
-import { FORCE_SKY, FORCE_TIME, Room, roomPoint, timeOfDay } from './Room'
-import { lineFor, SOUND, thingAt, type Thing } from './touch'
+import { FAN, FORCE_SKY, FORCE_TIME, Room, roomPoint, timeOfDay, type Focus } from './Room'
+import { focusFor, lineFor, SOUND, thingAt, type Thing } from './touch'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
@@ -48,6 +48,9 @@ export function App() {
   const [cam, setCamState] = useState<Cam | null>(null)
   // 引いて戻るときも、寄ったときと同じ点を中心に戻す（中心が先に戻ると、部屋だけずれて見える）
   const [lastCam, setLastCam] = useState<Cam | null>(null)
+  // 屋根裏の物にふれたとき、カメラがその物へ寄る先と、扇風機の羽根を回す合図
+  const [look, setLook] = useState<Focus | null>(null)
+  const [spin, setSpin] = useState(0)
   const setCam = useCallback((c: Cam | null) => {
     if (c) setLastCam(c)
     setCamState(c)
@@ -199,7 +202,7 @@ export function App() {
       )}
       {screen.name !== 'intro' && screen.name !== 'consent' && (
         <div className="cam-layer" style={screen.name === 'home' && lastCam ? camStyle(lastCam, 0, 0, !!cam) : undefined}>
-          <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />
+          <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} focus={screen.name === 'home' ? look : null} spin={spin} />
         </div>
       )}
       {screen.name === 'intro' && (
@@ -234,6 +237,8 @@ export function App() {
           cam={cam}
           lastCam={lastCam}
           onCam={setCam}
+          onLook={setLook}
+          onSpin={() => setSpin((n) => n + 1)}
         />
       )}
       {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
@@ -274,6 +279,8 @@ interface HomeProps {
   onGuideEnd?: () => void
   cam: Cam | null
   lastCam: Cam | null
+  onLook: (f: Focus | null) => void
+  onSpin: () => void
   onCam: (c: Cam | null) => void
   count: number
   onPlay: () => void
@@ -294,28 +301,49 @@ function glowAt(x: number, y: number) {
   g.addEventListener('animationend', () => g.remove())
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient, onLook, onSpin }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
-  // 屋根裏の物にふれる：ふれたところが光って、音と、ひとこと
+  // 屋根裏の物にふれる：ふれたところが光って、カメラがその物へ寄り、音と、ひとこと（扇風機は羽根が少し回る）。
+  // 寄っているあいだは、文字やボタンを隠す。どこかにふれると、引いて戻る
   const [said, setSaid] = useState<{ thing: Thing; text: string; key: number } | null>(null)
-  const saidTimer = useRef(0)
+  const [looking, setLooking] = useState<Thing | null>(null)
+  const timers = useRef<number[]>([])
+  const clearTimers = () => {
+    timers.current.forEach((t) => window.clearTimeout(t))
+    timers.current = []
+  }
+  const endLook = () => {
+    clearTimers()
+    setSaid(null)
+    setLooking(null)
+    onLook(null)
+  }
   const touchThing = (e: React.PointerEvent) => {
     if (guide || cam) return
+    if (looking) {
+      endLook()
+      return
+    }
     if ((e.target as HTMLElement).closest('button, a, input, .corner-note')) return
     const p = roomPoint(e.clientX, e.clientY)
     if (!p) return
     const thing = thingAt(p.time, p.x, p.y)
     if (!thing) return
     glowAt(e.clientX, e.clientY)
-    if (ambientOn) playClip(SOUND[thing], thing === 'books' ? 0.45 : 0.55)
-    const text = lineFor(thing, count)
-    window.clearTimeout(saidTimer.current)
-    setSaid({ thing, text, key: Date.now() })
-    saidTimer.current = window.setTimeout(() => setSaid(null), 3600)
+    setLooking(thing)
+    onLook(focusFor(p.time, thing, p.x, p.y, FAN[p.time]))
+    // 寄りきるころに、音（扇風機は羽根が回りだす）と、ひとこと
+    timers.current.push(
+      window.setTimeout(() => {
+        if (ambientOn) playClip(SOUND[thing], thing === 'books' ? 0.45 : 0.55)
+        if (thing === 'fan') onSpin()
+      }, 1100),
+      window.setTimeout(() => setSaid({ thing, text: lineFor(thing, count), key: Date.now() }), 1500),
+    )
   }
-  useEffect(() => () => window.clearTimeout(saidTimer.current), [])
+  useEffect(() => () => clearTimers(), [])
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -325,7 +353,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           ? `天気：${weather}（押すと、位置情報を使うのをやめる）`
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
-    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined} onPointerUp={touchThing}>
+    <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}${looking ? ' looking' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined} onPointerUp={touchThing}>
       <div className="corner left">
         <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -380,7 +408,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
         </button>
       </div>
       {said && (
-        <p key={said.key} className="thing-line" aria-live="polite">
+        <p key={said.key} className="thing-line stay" aria-live="polite">
           {said.text}
         </p>
       )}

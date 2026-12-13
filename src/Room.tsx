@@ -38,6 +38,21 @@ const SCENES: Record<TimeOfDay, Scene> = {
   night: { glass: { x0: 272, y0: 366, x1: 622, y1: 730 }, rod: { y: 310, x0: 218, x1: 688 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
 }
 
+/** 扇風機の羽根の中心（写真の座標）と、斜めから見た丸の横・縦の半径 */
+export const FAN: Record<TimeOfDay, { x: number; y: number; rx: number; ry: number }> = {
+  morning: { x: 788, y: 971, rx: 60, ry: 86 },
+  noon: { x: 690, y: 884, rx: 42, ry: 56 },
+  evening: { x: 721, y: 914, rx: 62, ry: 72 },
+  night: { x: 825, y: 822, rx: 52, ry: 76 },
+}
+
+/** カメラを寄せる先（写真の座標と、寄りの強さ） */
+export interface Focus {
+  x: number
+  y: number
+  zoom: number
+}
+
 export function timeOfDay(h: number): TimeOfDay {
   if (h >= 5 && h < 10) return 'morning'
   if (h >= 10 && h < 16) return 'noon'
@@ -63,11 +78,21 @@ export function roomPoint(cx: number, cy: number) {
 /**
  * push：0〜1。上げると、机のラジカセへゆっくり寄っていく（はじめのムービーで使う）
  */
-export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; dim?: number; push?: number }) {
+export function Room({ weather, dim = 0, push = 0, focus = null, spin = 0 }: { weather?: string | null; dim?: number; push?: number; focus?: Focus | null; spin?: number }) {
   const pushRef = useRef(push)
   useEffect(() => {
     pushRef.current = push
   }, [push])
+  // focus：ふれた物へ、カメラがゆっくり寄る（null で引いて戻る）
+  const focusRef = useRef(focus)
+  useEffect(() => {
+    focusRef.current = focus
+  }, [focus])
+  // spin：変わるたびに、扇風機の羽根が少し回る（回りだして、ゆっくり止まる）
+  const spinRef = useRef({ n: spin, at: -1 })
+  useEffect(() => {
+    if (spin !== spinRef.current.n) spinRef.current = { n: spin, at: performance.now() }
+  }, [spin])
   const ref = useRef<HTMLCanvasElement>(null)
   const dimRef = useRef(dim)
   const weatherRef = useRef(weather)
@@ -271,6 +296,25 @@ export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; 
     let raf = 0
     let last = performance.now()
     let pushNow = pushRef.current
+    // 寄り（0〜1）と、最後に寄った先（引くあいだも、そこから戻る）
+    let focusNow = 0
+    let focusAt: Focus = focusRef.current ?? { x: W / 2, y: H / 2, zoom: 1 }
+    // 扇風機：羽根の角度と、切り抜いた丸（ゆがみをもどして正円にしたもの）
+    const fan = FAN[time]
+    let fanAngle = 0
+    let fanDisc: HTMLCanvasElement | null = null
+    const FAN_R = 128
+    const makeDisc = () => {
+      const c = document.createElement('canvas')
+      c.width = c.height = FAN_R * 2
+      const x = c.getContext('2d')
+      if (!x) return null
+      x.beginPath()
+      x.arc(FAN_R, FAN_R, FAN_R, 0, Math.PI * 2)
+      x.clip()
+      x.drawImage(img, fan.x - fan.rx, fan.y - fan.ry, fan.rx * 2, fan.ry * 2, 0, 0, FAN_R * 2, FAN_R * 2)
+      return c
+    }
     const frame = (now: number) => {
       const t = reduce ? 0 : now / 1000
       const dt = Math.min(0.05, (now - last) / 1000)
@@ -280,12 +324,19 @@ export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; 
       // 少し寄って、窓が画面の真ん中に来るように（横はみ出さない範囲で）
       // 寄り：目標の値へ、ゆっくり近づける（カメラが静かに動くように）
       pushNow += (pushRef.current - pushNow) * Math.min(1, dt * 0.6)
-      const zoom = 1.06 + pushNow * 0.5 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
+      if (focusRef.current) focusAt = focusRef.current
+      const fTarget = focusRef.current ? 1 : 0
+      focusNow += (fTarget - focusNow) * Math.min(1, dt * (reduce ? 6 : 1.6))
+      // なめらかに（はじめと終わりをゆっくり）
+      const fe = focusNow * focusNow * (3 - 2 * focusNow)
+      const baseZoom = 1.06 + pushNow * 0.5 + (reduce ? 0 : 0.015 * (1 - Math.cos((t / 20) * Math.PI)))
+      const zoom = baseZoom + (focusAt.zoom - baseZoom) * fe
       const s = Math.max(cw / W, ch / H) * zoom
-      const cx = (g.x0 + g.x1) / 2
-      const ox = Math.min(0, Math.max(cw - W * s, cw / 2 - cx * s))
       // 寄るほど、見る高さを机のラジカセのあたりへ
-      const cy = H / 2 + (g.y1 + 40 - H / 2) * pushNow
+      const cx = (g.x0 + g.x1) / 2 + (focusAt.x - (g.x0 + g.x1) / 2) * fe
+      const ox = Math.min(0, Math.max(cw - W * s, cw / 2 - cx * s))
+      const cy0 = H / 2 + (g.y1 + 40 - H / 2) * pushNow
+      const cy = cy0 + (focusAt.y - cy0) * fe
       const oy = Math.min(0, Math.max(ch - H * s, ch / 2 - cy * s))
       ctx.setTransform(s, 0, 0, s, ox, oy)
       view.s = s
@@ -297,6 +348,37 @@ export function Room({ weather, dim = 0, push = 0 }: { weather?: string | null; 
       else {
         ctx.fillStyle = '#0b0a10'
         ctx.fillRect(0, 0, W, H)
+      }
+      // 扇風機の羽根：回りだして（0.5秒）、少し回って、ゆっくり止まる（2.6秒）。速いほど、ぶれて見える
+      const sp = spinRef.current
+      if (sp.at >= 0 && img.complete && img.naturalWidth) {
+        const e = (now - sp.at) / 1000
+        const speed = e < 0.5 ? e / 0.5 : e < 1.6 ? 1 : Math.max(0, 1 - (e - 1.6) / 2.6) ** 1.6
+        if (speed <= 0 && e > 2) sp.at = -1
+        else {
+          fanDisc ??= makeDisc()
+          fanAngle += speed * 14 * dt
+          if (fanDisc) {
+            const copies = 1 + Math.round(speed * 10)
+            ctx.save()
+            ctx.translate(fan.x, fan.y)
+            ctx.scale(fan.rx / FAN_R, fan.ry / FAN_R)
+            ctx.beginPath()
+            ctx.arc(0, 0, FAN_R * 0.84, 0, Math.PI * 2)
+            ctx.clip()
+            for (let k = 0; k < copies; k++) {
+              ctx.save()
+              ctx.rotate(fanAngle - k * speed * 0.11)
+              ctx.globalAlpha = (k === 0 ? 0.9 : 0.55 / copies) * Math.min(1, speed * 3 + 0.2)
+              ctx.drawImage(fanDisc, -FAN_R, -FAN_R)
+              ctx.restore()
+            }
+            // まんなかの軸と、外の網は止まって見えるように、元の写真をうすく重ねる
+            ctx.globalAlpha = 0.32 * speed
+            ctx.drawImage(img, fan.x - fan.rx, fan.y - fan.ry, fan.rx * 2, fan.ry * 2, -FAN_R, -FAN_R, FAN_R * 2, FAN_R * 2)
+            ctx.restore()
+          }
+        }
       }
       const sky = FORCE_SKY ?? weatherRef.current ?? null
 

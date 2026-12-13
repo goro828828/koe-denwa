@@ -2399,3 +2399,25 @@ div.cam-layer {
   0%, 100% { opacity: 0; }
   15%, 78% { opacity: 1; }
 }
+/* 物に寄っているあいだ：文字とボタンを隠して、ひとことは下のほうに */
+.home .corner,
+.home .home-text,
+.home .home-actions,
+.home .corner-note {
+  transition: opacity 0.7s ease;
+}
+.home.looking .corner,
+.home.looking .home-text,
+.home.looking .home-actions,
+.home.looking .corner-note {
+  opacity: 0;
+  pointer-events: none;
+}
+.thing-line.stay {
+  top: auto;
+  bottom: 14%;
+  animation: thing-in 1s ease both;
+}
+@keyframes thing-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
