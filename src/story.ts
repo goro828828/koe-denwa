@@ -15,7 +15,7 @@
  *
  * 屋根裏の手がかり（CLUE）を、決まった本数目にだけ混ぜる。
  *
- * 台詞は人が書いたもの。生成AIも合成音声も使わない。
+ * 台詞は決まった台本（その場で文章を作ることはしない）。声は合成音声を使わず、字幕で出す。
  */
 import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
 import { agoLabel } from './lib/store'
@@ -128,6 +128,24 @@ const DAY_ACK: string[][] = [
   ['……そっか。そういう日だったんだね。', '……大丈夫。ちゃんと、ここまで来てるよ。'],
 ]
 
+/** 暦の上で、何日あいたか（同じ日なら0） */
+function daysApart(iso: string, now: Date) {
+  const a = new Date(iso)
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  return Math.round((day(now) - day(a)) / 864e5)
+}
+
+/**
+ * 2本目のあいさつ（1本目からの間で変える）。
+ * 同じ日：またかけてきてくれた ／ 1〜2日：◯日ぶり ／ 3日以上：久しぶり（30日以上は longago のあいさつ）
+ */
+function secondHello(lastAt: string, now: Date, when: string): string[] {
+  const d = daysApart(lastAt, now)
+  if (d <= 0) return ['……お？　また、かけてきてくれたの？', '……うれしい。', '2本目のテープだね。']
+  if (d < 3) return ['……あ。また、回ってる。', `${d}日ぶりだね。`, `2本目のテープ。今日は、${when}`]
+  return ['……あ。回ってる。', '……久しぶり。', `2本目のテープ。今日は、${when}`]
+}
+
 export function buildTape(c: TapeCtx): Step[] {
   const s = SENSE[c.sense]
   const h = c.now.getHours()
@@ -144,6 +162,8 @@ export function buildTape(c: TapeCtx): Step[] {
             '……変なこと言ってるのは、分かってる。',
           ],
         }
+      : c.index === 2 && c.lastAt && c.event !== 'longago'
+        ? { kind: 'say', lines: secondHello(c.lastAt, c.now, when) }
       : c.event === 'longago' && c.lastAt
         ? {
             kind: 'say',
@@ -192,7 +212,15 @@ export function buildTape(c: TapeCtx): Step[] {
       skipAck: ['……答えなくても、いいよ。', 'その静けさも、ちゃんとテープに入ってるから。'],
     },
   ]
-  if (c.returning) {
+  if (c.returning && c.index === 2) {
+    // 2本目：1本目の「いつかの自分に、ひとこと」を、すぐに返す。まだ日が浅いので「懐かしい」「覚えてない」は言わない
+    const d = daysApart(c.returning.at, c.now)
+    steps.push(
+      { kind: 'say', lines: ['……ねえ。', `${d <= 0 ? 'さっき' : d < 7 ? `${d}日前に` : agoLabel(c.returning.at, c.now) + 'に'}録ったテープ、まだ持ってる？`, 'ちょっと、巻き戻してみて。'] },
+      { kind: 'return', tape: c.returning },
+      { kind: 'say', lines: ['……ふふ。', '残してくれて、ありがとう。'] },
+    )
+  } else if (c.returning) {
     steps.push(
       { kind: 'say', lines: ['……ねえ。', `${agoLabel(c.returning.at)}に録ったテープ、まだ持ってる？`, 'ちょっと、巻き戻してみて。'] },
       { kind: 'return', tape: c.returning },

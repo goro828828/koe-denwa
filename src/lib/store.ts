@@ -174,9 +174,11 @@ export function clearAll() {
 
 /**
  * 今日のテープで巻き戻す、前のテープを1つ選ぶ。
- * 14日以上前で、まだ返していないもののうち、いちばん古いもの（確認用 ?test では、前のテープならすぐ返す）。
+ * 2本目では1本目を返す。3本目からは、14日以上前で、まだ返していないもののうち、いちばん古いもの（確認用 ?test では、前のテープならすぐ返す）。
  */
 export function pickReturn(tapes: Tape[], now = new Date()): Tape | undefined {
+  // 2本目は、1本目の言葉をすぐに返す（日数は問わない）
+  if (tapes.length === 1 && !tapes[0].returnedAt && tapes[0].clips.length > 0) return tapes[0]
   const minDays = TEST ? 0 : 14
   return tapes
     .filter((t) => !t.returnedAt && t.clips.length > 0)
