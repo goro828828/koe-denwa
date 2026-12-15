@@ -128,6 +128,9 @@ export const saveAmbientOn = (on: boolean) => write('ambient-on', on)
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)
+/** 屋根裏で見つけたもの（src/touch.ts の Attic） */
+export const loadAttic = <T extends object>() => read<T>('attic', {} as T)
+export const saveAttic = (a: object) => write('attic', a)
 
 // ---------- 声（IndexedDB） ----------
 function db(): Promise<IDBDatabase> {

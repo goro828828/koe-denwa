@@ -41,6 +41,8 @@ export interface TapeCtx {
   weather?: string
   /** 答え方（テープを入れたときの設定）。文字のときは、答え方の説明や、声を前提にした頼み方を言いかえる */
   input?: 'voice' | 'text'
+  /** ホームで雑誌の束を見ていた（一度だけ、そのことを言う） */
+  magazine?: boolean
 }
 
 /** 録音のはずなのに、なぜか今の天気を言い当てる */
@@ -182,6 +184,7 @@ export function buildTape(c: TapeCtx): Step[] {
     opening,
     ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
+    ...(c.magazine ? [{ kind: 'say', lines: ['……雑誌、見てたでしょ。', 'あの束、こっちでも、まだ縛ったままなんだ。'] } as Step] : []),
     {
       kind: 'say',
       lines: [

@@ -5,11 +5,11 @@ import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Wake } from './Wake'
 import { FAN, FORCE_SKY, FORCE_TIME, Room, roomPoint, timeOfDay, type Focus } from './Room'
-import { focusFor, lineFor, SOUND, SPOTS, thingAt, type Thing } from './touch'
+import { focusFor, react, SOUND, SPOTS, thingAt, type Attic, type Thing } from './touch'
 import { Closeup, preloadCloseups } from './Closeup'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { loadAttic, saveAttic, clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, playClip, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
@@ -154,6 +154,7 @@ export function App() {
         lastAt: tapes[tapes.length - 1]?.at,
         weather: weatherOn && weather ? weather : undefined,
         input,
+        magazine: takeMagazine(),
       },
       first,
     })
@@ -221,6 +222,7 @@ export function App() {
       {screen.name === 'home' && (
         <Home
           count={tapes.length}
+          lastSense={tapes[tapes.length - 1]?.sense}
           onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
           weatherOn={weatherOn}
@@ -282,6 +284,8 @@ interface HomeProps {
   lastCam: Cam | null
   onLook: (f: Focus | null) => void
   onSpin: () => void
+  /** 前のテープのお題（雑誌の特集に使う） */
+  lastSense?: string
   onCam: (c: Cam | null) => void
   count: number
   onPlay: () => void
@@ -290,6 +294,14 @@ interface HomeProps {
   weather: string | null
   weatherState: 'idle' | 'busy' | 'fail'
   onWeather: () => void
+}
+
+/** ホームで雑誌を見ていたら、次のテープで一度だけ、未来の自分がそのことを言う */
+function takeMagazine() {
+  const a = loadAttic<Attic>()
+  if (!a.magazine) return false
+  saveAttic({ ...a, magazine: false })
+  return true
 }
 
 /** ふれたところが、ぱっと光る（光の輪が広がって消える） */
@@ -302,13 +314,13 @@ function glowAt(x: number, y: number) {
   g.addEventListener('animationend', () => g.remove())
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient, onLook }: HomeProps) {
+function Home({ count, lastSense, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient, onLook }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
   // 屋根裏の物にふれる：ふれたところが光って、カメラがその物へ寄り、音と、ひとこと（扇風機は羽根が少し回る）。
   // 寄っているあいだは、文字やボタンを隠す。どこかにふれると、引いて戻る
-  const [said, setSaid] = useState<{ thing: Thing; text: string; key: number } | null>(null)
+  const [said, setSaid] = useState<{ lines: string[]; note?: string[]; key: number } | null>(null)
   const [looking, setLooking] = useState<Thing | null>(null)
   // 寄りきると、部屋の写真から、その物の寄りの絵に切りかわる（src/Closeup.tsx）
   const [near, setNear] = useState(false)
@@ -347,7 +359,12 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
         if (ambientOn) playClip(SOUND[thing], thing === 'books' ? 0.45 : 0.55)
         if (thing === 'fan') setNearSpin((n) => n + 1)
       }, 1500),
-      window.setTimeout(() => setSaid({ thing, text: lineFor(thing, count), key: Date.now() }), 1900),
+      window.setTimeout(() => {
+        const attic = loadAttic<Attic>()
+        const r = react(thing, { count, attic, lastSense, month: new Date().getMonth() + 1 })
+        if (r.set) saveAttic({ ...attic, ...r.set })
+        setSaid({ lines: r.lines, note: r.note, key: Date.now() })
+      }, 1900),
     )
   }
   // ホームを開いたら、いまの時間の寄りの絵を、少しあとで先に読んでおく
@@ -420,10 +437,24 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
         </button>
       </div>
-      {said && (
-        <p key={said.key} className="thing-line stay" aria-live="polite">
-          {said.text}
+      {said && said.lines.length > 0 && (
+        <p key={said.key} className={`thing-line stay${said.note ? ' with-note' : ''}`} aria-live="polite">
+          {said.lines.map((l, i) => (
+            <span key={i} style={{ animationDelay: `${i * 1.3}s` }}>
+              {l}
+            </span>
+          ))}
         </p>
+      )}
+      {said?.note && (
+        <div key={`n${said.key}`} className="attic-note" style={{ animationDelay: `${said.lines.length * 1.3 + 0.4}s` }}>
+          <p className="attic-note-head">言うこと</p>
+          <ul>
+            {said.note.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
     </section>

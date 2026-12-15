@@ -2,8 +2,7 @@
  * 屋根裏の物にふれる（ホームで、写真の中の物を押すと、その物の寄りの絵に変わって、音とひとこと）
  *
  * 場所は、写真（864×1536）の座標の四角で持つ。朝・昼・夕・夜の写真は別々に作ったので、物の位置が少しずつちがう。
- * ひとことは人が書く（生成AIは使わない）。いまは仮の文が入っているので、差しかえること。
- * count（テープを聞いた本数）で、ひとことを変えられる：テープの中の「屋根裏の手がかり」（story.ts の CLUE）とつなげる。
+ * 物どうし（机の鍵 → トランク）や、テープ（屋根裏の手がかり＝story.ts の CLUE、雑誌の話）とつながる。
  */
 import type { TimeOfDay } from './Room'
 
@@ -72,24 +71,83 @@ export const SOUND: Record<Thing, string> = {
   box: 'touch/box.mp3',
 }
 
-/**
- * ふれたときのひとこと。【仮】ここは人が書いて差しかえる。
- * 配列の中から、count（テープを聞いた本数）がいちばん近い（以下で最大の）ものを使う。
- */
-const LINES: Record<Thing, { from: number; text: string }[]> = {
-  radio: [{ from: 0, text: '（仮）ラジカセのひとこと' }],
-  suitcase: [{ from: 0, text: '（仮）トランクのひとこと' }],
-  desk: [{ from: 0, text: '（仮）机のひとこと' }],
-  books: [{ from: 0, text: '（仮）雑誌の束のひとこと' }],
-  fan: [{ from: 0, text: '（仮）扇風機のひとこと' }],
-  // 4本目のテープ「そのへんの段ボール、まだ開けてないでしょ。……開けなくていいよ。」のあとで変わる
-  box: [
-    { from: 0, text: '（仮）段ボールのひとこと' },
-    { from: 4, text: '（仮）4本目を聞いたあとの、段ボールのひとこと' },
-  ],
+/** 屋根裏で見つけたもの・したこと（この端末に覚えておく） */
+export interface Attic {
+  /** 机の引き出しで、鍵を見つけた */
+  key?: boolean
+  /** その鍵で、トランクを開けた */
+  trunk?: boolean
+  /** 4本目のあと、段ボールの前でためらった（次にふれると、ノートが見つかる） */
+  boxWait?: boolean
+  /** 段ボールの中のノートを見つけた */
+  note?: boolean
+  /** 雑誌を見た（次のテープで、未来の自分がそのことを言う。言ったら消す） */
+  magazine?: boolean
 }
 
-export function lineFor(thing: Thing, count: number) {
-  const ls = LINES[thing].filter((l) => l.from <= count)
-  return ls[ls.length - 1]?.text ?? ''
+export interface Reaction {
+  /** 心の声（1行ずつ、少し間をおいて出る）。空なら何も出さない */
+  lines: string[]
+  /** 段ボールの中のノート（未来の自分の字で書いた、テープで言うことのメモ） */
+  note?: string[]
+  /** 覚えておくこと */
+  set?: Partial<Attic>
+}
+
+/**
+ * ノートの中身：未来の自分が、テープで言うことを書き留めたメモ。
+ * 屋根裏の手がかり（story.ts の CLUE）を聞いた本数の分だけ書いてある（聞いていないことは、まだ読めない）
+ */
+const NOTE: { from: number; text: string }[] = [
+  { from: 2, text: '窓のこと（強く押すと開く）' },
+  { from: 3, text: '録音のボタンが固いこと' },
+  { from: 4, text: '段ボールは、開けなくていい、と言うこと' },
+  { from: 5, text: 'テープは、ずっとこの部屋に置いておくこと' },
+  { from: 10, text: '同じ机の前で、何度も聞いている、と言うこと' },
+]
+
+/** 雑誌の特集：前のテープで頼んだ「まわりを感じる」お題と同じ */
+const FEATURE: Record<string, string> = { hear: '耳をすます', see: '窓からの眺め', smell: '季節のにおい', air: '部屋の空気' }
+
+/**
+ * ふれたときの心の声と、そのとき起きること。
+ * count：テープを聞いた本数 ／ attic：これまでに見つけたもの ／ lastSense：前のテープのお題 ／ month：今の月
+ */
+export function react(thing: Thing, c: { count: number; attic: Attic; lastSense?: string; month: number }): Reaction {
+  const a = c.attic
+  switch (thing) {
+    // ラジカセ：テープを入れないと、何も起きない（ボタンの音だけ）
+    case 'radio':
+      return { lines: [] }
+    // 机：3本目を聞いたあと、引き出しの奥に鍵
+    case 'desk':
+      if (a.key) return { lines: ['引き出しは、もうからっぽ。'] }
+      if (c.count >= 3) return { lines: ['引き出しの奥に、小さな鍵がひとつ。', '……どこの鍵だろう。'], set: { key: true } }
+      return { lines: ['引き出しが、少しだけ開いている。'] }
+    // トランク：机の鍵で開く。中には「いつか」のテープが何本も
+    case 'suitcase':
+      if (a.trunk) return { lines: ['テープは、まだそこにある。', '……数えるのは、やめておいた。'] }
+      if (a.key) return { lines: ['……あの鍵で、開いた。', '中には、カセットテープが何本も。', 'ラベルは全部、自分の字で「いつか」。'], set: { trunk: true } }
+      return { lines: ['古いトランク。鍵がかかっている。'] }
+    // 段ボール：4本目「……開けなくていいよ。」のあと、紙の束の下からノート
+    case 'box': {
+      const note = NOTE.filter((n) => n.from <= c.count).map((n) => n.text)
+      if (a.note) return { lines: ['ノートを、もう一度ひらく。'], note }
+      if (a.boxWait) return { lines: ['紙の束の下に、ノートが一冊。', '……自分の字だ。'], note, set: { note: true } }
+      if (c.count >= 4) return { lines: ['……開けなくていい、って言ってたのは、', 'この箱のことかな。'], set: { boxWait: true } }
+      return { lines: ['ふたは開いたまま。', '紙の束が、ぎっしり詰まっている。'] }
+    }
+    // 雑誌の束：今と同じ月の号。特集は、前のテープのお題と同じ
+    case 'books':
+      if (c.count === 0 || !c.lastSense) return { lines: ['古い雑誌が、ひもで縛ってある。'] }
+      return {
+        lines: [`いちばん上の一冊。${c.month}月号。`, `特集は「${FEATURE[c.lastSense] ?? '耳をすます'}」。`, '……この前のテープと、同じ話だ。'],
+        set: { magazine: true },
+      }
+    // 扇風機：夏（6〜9月）と、それ以外
+    case 'fan':
+      return c.month >= 6 && c.month <= 9
+        ? { lines: ['スイッチを入れると、ゆっくり回りだした。', '……まだ、動くんだ。'] }
+        : { lines: ['冷たい風が、少しだけ。', '……この季節には、いらないか。'] }
+  }
 }

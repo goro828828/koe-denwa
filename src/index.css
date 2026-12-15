@@ -2446,3 +2446,56 @@ div.cam-layer {
 @media (prefers-reduced-motion: reduce) {
   .closeup, .closeup.show { transform: none; filter: none; }
 }
+
+/* ふれたときの心の声：1行ずつ、少し間をおいて浮かぶ */
+.thing-line.stay span {
+  display: block;
+  animation: thing-in 1s ease both;
+}
+.thing-line.stay.with-note {
+  bottom: auto;
+  top: 9%;
+}
+/* 段ボールの中のノート：未来の自分の字（カードと同じペン字） */
+.attic-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(300px, calc(100% - 48px));
+  transform: translate(-50%, -42%) rotate(-1.2deg);
+  padding: 22px 22px 26px;
+  background:
+    repeating-linear-gradient(transparent 0 33px, rgba(90, 110, 150, 0.22) 33px 34px),
+    linear-gradient(160deg, #f1e8d4, #e3d6ba);
+  background-position: 0 14px, 0 0;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(120, 90, 40, 0.18);
+  border-radius: 2px;
+  color: #2b2a33;
+  font-family: 'Mogiha Pen', 'Zen Maru Gothic', serif;
+  pointer-events: none;
+  animation: note-in 1.2s ease both;
+}
+.attic-note-head {
+  margin: 0 0 6px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  line-height: 34px;
+}
+.attic-note ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attic-note li {
+  padding-left: 1em;
+  text-indent: -1em;
+  font-size: 16px;
+  line-height: 34px;
+  letter-spacing: 0.04em;
+}
+.attic-note li::before {
+  content: '・';
+}
+@keyframes note-in {
+  from { opacity: 0; transform: translate(-50%, -38%) rotate(-1.2deg); }
+}
