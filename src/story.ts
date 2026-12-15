@@ -15,7 +15,7 @@
  *
  * 屋根裏の手がかり（CLUE）を、決まった本数目にだけ混ぜる。
  *
- * 台詞は人が書いたもの。生成AIも合成音声も使わない。
+ * 台詞は決まった台本（その場で文章を作ることはしない）。声は合成音声を使わず、字幕で出す。
  */
 import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
 import { agoLabel } from './lib/store'
