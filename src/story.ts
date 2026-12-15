@@ -184,7 +184,7 @@ export function buildTape(c: TapeCtx): Step[] {
     opening,
     ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
-    ...(c.magazine ? [{ kind: 'say', lines: ['……雑誌、見てたでしょ。', 'あの束、こっちでも、まだ縛ったままなんだ。'] } as Step] : []),
+    ...(c.magazine ? [{ kind: 'say', lines: ['……雑誌、見てたでしょ。', 'あれ、お気に入りの号なんだ。', '……こっちでも、ずっと取ってある。'] } as Step] : []),
     {
       kind: 'say',
       lines: [
