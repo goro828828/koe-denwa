@@ -5,7 +5,8 @@ import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Wake } from './Wake'
 import { FAN, FORCE_SKY, FORCE_TIME, Room, roomPoint, timeOfDay, type Focus } from './Room'
-import { focusFor, lineFor, SOUND, thingAt, type Thing } from './touch'
+import { focusFor, lineFor, SOUND, SPOTS, thingAt, type Thing } from './touch'
+import { Closeup, preloadCloseups } from './Closeup'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
@@ -301,7 +302,7 @@ function glowAt(x: number, y: number) {
   g.addEventListener('animationend', () => g.remove())
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient, onLook, onSpin }: HomeProps) {
+function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient, onLook }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
@@ -309,6 +310,9 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
   // 寄っているあいだは、文字やボタンを隠す。どこかにふれると、引いて戻る
   const [said, setSaid] = useState<{ thing: Thing; text: string; key: number } | null>(null)
   const [looking, setLooking] = useState<Thing | null>(null)
+  // 寄りきると、部屋の写真から、その物の寄りの絵に切りかわる（src/Closeup.tsx）
+  const [near, setNear] = useState(false)
+  const [nearSpin, setNearSpin] = useState(0)
   const timers = useRef<number[]>([])
   const clearTimers = () => {
     timers.current.forEach((t) => window.clearTimeout(t))
@@ -317,13 +321,15 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
   const endLook = () => {
     clearTimers()
     setSaid(null)
-    setLooking(null)
+    setNear(false)
     onLook(null)
+    // 絵が消えきってから、文字とボタンをもどす
+    timers.current.push(window.setTimeout(() => setLooking(null), 700))
   }
   const touchThing = (e: React.PointerEvent) => {
     if (guide || cam) return
     if (looking) {
-      endLook()
+      if (near) endLook()
       return
     }
     if ((e.target as HTMLElement).closest('button, a, input, .corner-note')) return
@@ -334,15 +340,21 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
     glowAt(e.clientX, e.clientY)
     setLooking(thing)
     onLook(focusFor(p.time, thing, p.x, p.y, FAN[p.time]))
-    // 寄りきるころに、音（扇風機は羽根が回りだす）と、ひとこと
+    // 部屋が寄っていくとちゅうで、寄りの絵がふわっと重なる → 音（扇風機は羽根が回りだす）→ ひとこと
     timers.current.push(
+      window.setTimeout(() => setNear(true), 650),
       window.setTimeout(() => {
         if (ambientOn) playClip(SOUND[thing], thing === 'books' ? 0.45 : 0.55)
-        if (thing === 'fan') onSpin()
-      }, 1100),
-      window.setTimeout(() => setSaid({ thing, text: lineFor(thing, count), key: Date.now() }), 1500),
+        if (thing === 'fan') setNearSpin((n) => n + 1)
+      }, 1500),
+      window.setTimeout(() => setSaid({ thing, text: lineFor(thing, count), key: Date.now() }), 1900),
     )
   }
+  // ホームを開いたら、いまの時間の寄りの絵を、少しあとで先に読んでおく
+  useEffect(() => {
+    const id = window.setTimeout(() => preloadCloseups(Object.keys(SPOTS.noon) as Thing[]), 2500)
+    return () => window.clearTimeout(id)
+  }, [])
   useEffect(() => () => clearTimers(), [])
   const weatherLabel =
     weatherState === 'busy'
@@ -354,6 +366,7 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
           : '天気を入れる設定（押すと、位置情報を使うのをやめる）'
   return (
     <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}${looking ? ' looking' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined} onPointerUp={touchThing}>
+      <Closeup thing={looking} show={near} weather={weatherOn ? weather : null} spin={nearSpin} />
       <div className="corner left">
         <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
