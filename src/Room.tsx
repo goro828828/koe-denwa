@@ -32,18 +32,18 @@ interface Scene {
 }
 
 const SCENES: Record<TimeOfDay, Scene> = {
-  morning: { glass: { x0: 244, y0: 370, x1: 616, y1: 736 }, rod: { y: 314, x0: 200, x1: 670 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
-  noon: { glass: { x0: 242, y0: 330, x1: 626, y1: 686 }, rod: { y: 284, x0: 206, x1: 666 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
-  evening: { glass: { x0: 268, y0: 340, x1: 622, y1: 686 }, rod: { y: 306, x0: 222, x1: 682 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
-  night: { glass: { x0: 272, y0: 366, x1: 622, y1: 730 }, rod: { y: 310, x0: 218, x1: 688 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
+  morning: { glass: { x0: 272, y0: 306, x1: 648, y1: 628 }, rod: { y: 290, x0: 230, x1: 690 }, cloth: [236, 238, 240], clothAlpha: 0.5, dust: [255, 240, 220], slant: 160 },
+  noon: { glass: { x0: 272, y0: 306, x1: 648, y1: 628 }, rod: { y: 290, x0: 230, x1: 690 }, cloth: [248, 246, 238], clothAlpha: 0.5, dust: [255, 250, 235], slant: 60 },
+  evening: { glass: { x0: 272, y0: 306, x1: 648, y1: 628 }, rod: { y: 290, x0: 230, x1: 690 }, cloth: [255, 214, 170], clothAlpha: 0.5, dust: [255, 200, 140], slant: -190 },
+  night: { glass: { x0: 272, y0: 306, x1: 648, y1: 628 }, rod: { y: 290, x0: 230, x1: 690 }, cloth: [150, 165, 200], clothAlpha: 0.32 },
 }
 
 /** 扇風機の羽根の中心（写真の座標）と、斜めから見た丸の横・縦の半径 */
 export const FAN: Record<TimeOfDay, { x: number; y: number; rx: number; ry: number }> = {
-  morning: { x: 788, y: 971, rx: 60, ry: 86 },
-  noon: { x: 690, y: 884, rx: 42, ry: 56 },
-  evening: { x: 721, y: 914, rx: 62, ry: 72 },
-  night: { x: 825, y: 822, rx: 52, ry: 76 },
+  morning: { x: 618, y: 820, rx: 62, ry: 66 },
+  noon: { x: 618, y: 820, rx: 62, ry: 66 },
+  evening: { x: 618, y: 820, rx: 62, ry: 66 },
+  night: { x: 618, y: 820, rx: 62, ry: 66 },
 }
 
 /** カメラを寄せる先（写真の座標と、寄りの強さ） */
