@@ -63,10 +63,10 @@
 ## 公開のしかた（本番）
 1. `npm run build`、main にコミットして push（README も更新する）
 2. `git fetch origin gh-pages` のあと、gh-pages を別の作業フォルダ（worktree）に出す
-3. その中で、`.git`・`ab`・`denwa`・`attic`・`wake`・`touch`・`room3d` **以外** を消し、`dist/` の中身をコピーしてコミット、`git push origin HEAD:gh-pages`
+3. その中で、`.git`・`ab`・`denwa`・`attic`・`wake`・`touch`・`room3d`・`meshy` **以外** を消し、`dist/` の中身をコピーしてコミット、`git push origin HEAD:gh-pages`
 4. 公開URLに新しい `assets/index-*.js` が出るまで確認する
 - 試作は、gh-pages の中の専用フォルダ（例：`/touch/`）だけを入れ替えます。ほかのフォルダには触れません
-- gh-pages に残してある前の版や試作：`/denwa/`（電話版）、`/ab/`（選択肢版）、`/wake/`、`/touch/`、`/room3d/3d.html`
+- gh-pages に残してある前の版や試作：`/denwa/`（電話版）、`/ab/`（選択肢版）、`/wake/`、`/touch/`、`/room3d/3d.html`、`/meshy/`（Meshy で屋根裏を丸ごと3Dにした試作。ソースは `proto-meshy` ブランチの `meshy-room/`）
 
 ## 未実装（作り手の判断待ち・これからやるかもしれないこと）
 
