@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>屋根裏 3D 試作（Meshy）</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14100c; color: #f3e9d8; font-family: 'Zen Maru Gothic', sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hint { position: fixed; left: 0; right: 0; bottom: 22px; text-align: center; font-size: 13px; letter-spacing: .08em; opacity: .75; pointer-events: none; }
+  .load { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; letter-spacing: .1em; }
+  .bar { position: fixed; top: 12px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+  .bar button { background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; }
+  .bar button.on { background: rgba(255,220,170,.25); }
+</style>
+</head>
+<body>
+<div class="load" id="load">読みこみ中…</div>
+<div class="bar" id="bar">
+  <button data-t="morning">朝</button><button data-t="noon" class="on">昼</button><button data-t="evening">夕</button><button data-t="night">夜</button>
+</div>
+<p class="hint">指でまわす・ふたつの指で寄る</p>
+
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+renderer.setSize(innerWidth, innerHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+document.body.prepend(renderer.domElement)
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 55 : 40, innerWidth / innerHeight, 0.01, 50)
+camera.position.set(0, 0.15, 2.6)
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.target.set(0, -0.1, 0)
+controls.enableDamping = true
+controls.minDistance = 0.4
+controls.maxDistance = 4
+controls.maxPolarAngle = Math.PI * 0.62
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x3a2c20, 1)
+scene.add(hemi)
+const sun = new THREE.DirectionalLight(0xffffff, 3)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.camera.left = sun.shadow.camera.bottom = -1.5
+sun.shadow.camera.right = sun.shadow.camera.top = 1.5
+sun.shadow.bias = -0.0005
+scene.add(sun)
+const lamp = new THREE.PointLight(0xffb56b, 0, 2.5)
+lamp.position.set(-0.35, 0.05, -0.2)
+scene.add(lamp)
+
+// 時間ごとの光（窓は奥＝-Z 側。光は窓の外から入る）
+const TIMES = {
+  morning: { bg: 0xcfd9e6, hemi: [0xdfe8f5, 0x3a2c20, 0.9], sun: [0xffe2c0, 3.2, [1.2, 0.9, -2]], lamp: 0 },
+  noon: { bg: 0xbcd3ea, hemi: [0xffffff, 0x3a2c20, 1.1], sun: [0xffffff, 3.6, [0.4, 2.5, -1.6]], lamp: 0 },
+  evening: { bg: 0x3a2418, hemi: [0xffc999, 0x2a1a10, 0.6], sun: [0xff9a50, 4.5, [-1.4, 0.5, -2]], lamp: 0.6 },
+  night: { bg: 0x0b1020, hemi: [0x8090c0, 0x100c10, 0.25], sun: [0x9fb4ff, 0.8, [0.6, 1.6, -2]], lamp: 2.2 },
+}
+function setTime(t) {
+  const c = TIMES[t]
+  scene.background = new THREE.Color(c.bg)
+  hemi.color.set(c.hemi[0]); hemi.groundColor.set(c.hemi[1]); hemi.intensity = c.hemi[2]
+  sun.color.set(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(...c.sun[2])
+  lamp.intensity = c.lamp
+  document.querySelectorAll('#bar button').forEach((b) => b.classList.toggle('on', b.dataset.t === t))
+}
+const h = new Date().getHours()
+setTime(h >= 5 && h < 10 ? 'morning' : h < 16 && h >= 10 ? 'noon' : h >= 16 && h < 19 ? 'evening' : 'night')
+document.getElementById('bar').addEventListener('click', (e) => { const t = e.target.dataset?.t; if (t) setTime(t) })
+
+const loader = new GLTFLoader()
+loader.setMeshoptDecoder(MeshoptDecoder)
+loader.load('attic.glb', (g) => {
+  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } })
+  scene.add(g.scene)
+  document.getElementById('load').remove()
+}, (e) => { if (e.total) document.getElementById('load').textContent = `読みこみ中… ${Math.round((e.loaded / e.total) * 100)}%` })
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth, innerHeight)
+})
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera) })
+</script>
+</body>
+</html>
