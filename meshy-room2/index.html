@@ -119,25 +119,51 @@ cap.position.set(0, 0.38, -0.86)
 cap.castShadow = true
 scene.add(cap)
 
-// ── 木目（椅子用）：細い線を重ねた小さなテクスチャ ──
+// ── 古びた質感のテクスチャ（乱数は固定。毎回同じ汚れ方になる） ──
+let seedN = 11
+const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647)
+function blotches(g, w, h, n, rgb, amin, amax, rmin, rmax) {
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * h, r = (rmin + rnd() * (rmax - rmin)) * w
+    const gr = g.createRadialGradient(x, y, 0, x, y, r)
+    gr.addColorStop(0, `rgba(${rgb},${amin + rnd() * (amax - amin)})`); gr.addColorStop(1, `rgba(${rgb},0)`)
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+}
+function specks(g, w, h, n, rgb, size) {
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rgb},${0.15 + rnd() * 0.45})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.4 + rnd() * size, 0, 7); g.fill() }
+}
+function scratches(g, w, h, n, rgb, len) {
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * h, l = (0.2 + rnd()) * len, a = rnd() * Math.PI
+    g.strokeStyle = `rgba(${rgb},${0.1 + rnd() * 0.25})`; g.lineWidth = 0.4 + rnd() * 0.9
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
+  }
+}
+function toTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t }
+
+// 椅子の木：日に焼けて色がまだらになり、手ずれで明るく擦れ、すき間に黒い汚れがたまった木
 function woodTexture(base) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256
+  const w = 128, h = 512
+  const c = document.createElement('canvas'); c.width = w; c.height = h
   const g = c.getContext('2d')
-  g.fillStyle = base; g.fillRect(0, 0, 64, 256)
-  for (let i = 0; i < 46; i++) {
-    const x = Math.random() * 64, w = 0.6 + Math.random() * 1.8
-    g.strokeStyle = `rgba(${Math.random() < 0.5 ? '60,30,10' : '255,220,170'},${0.08 + Math.random() * 0.14})`
-    g.lineWidth = w
+  g.fillStyle = base; g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * w
+    g.strokeStyle = `rgba(${rnd() < 0.6 ? '45,22,8' : '220,180,130'},${0.08 + rnd() * 0.18})`
+    g.lineWidth = 0.6 + rnd() * 2.2
     g.beginPath(); g.moveTo(x, 0)
-    for (let y = 0; y <= 256; y += 16) g.lineTo(x + Math.sin(y / 40 + i) * 2, y)
+    for (let y = 0; y <= h; y += 16) g.lineTo(x + Math.sin(y / 60 + i) * 3, y)
     g.stroke()
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
+  blotches(g, w, h, 40, '30,16,6', 0.15, 0.4, 0.08, 0.3)     // 黒ずみ
+  blotches(g, w, h, 22, '200,160,110', 0.08, 0.2, 0.06, 0.2) // 日焼けで色が抜けたところ
+  specks(g, w, h, 500, '25,14,6', 1.4)                       // 細かい汚れ
+  scratches(g, w, h, 120, '235,200,150', 14)                 // 擦り傷
+  return toTex(c)
 }
-const wood = new THREE.MeshStandardMaterial({ map: woodTexture('#9a6232'), roughness: 0.72 })
-const woodDark = new THREE.MeshStandardMaterial({ map: woodTexture('#7d4a24'), roughness: 0.75 })
+const wood = new THREE.MeshStandardMaterial({ map: woodTexture('#7e5230'), roughness: 0.85 })
+const woodDark = new THREE.MeshStandardMaterial({ map: woodTexture('#5e3a1e'), roughness: 0.9 })
 
 // ── 椅子：送ってもらった絵と同じ、背に細い棒が並ぶ木の椅子を組み直す ──
 function bar(w, h, d, mat = wood) {
@@ -181,41 +207,72 @@ chair.position.set(-0.272, FLOOR, 0.02)
 chair.rotation.y = 0.38
 scene.add(chair)
 
-// ── 扇風機：クリーム色の古い卓上扇。ふだんは止まっている ──
-const cream = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.45, metalness: 0.1 })
-const creamDark = new THREE.MeshStandardMaterial({ color: 0xcfc3a6, roughness: 0.5, metalness: 0.15 })
-const wire = new THREE.MeshStandardMaterial({ color: 0xd9cfb8, roughness: 0.4, metalness: 0.4 })
+// ── 扇風機：昭和の家にあったような、うす緑の扇風機。丸い台にピアノ鍵盤のようなボタン、すき通った水色の羽根、まん中に丸い飾り。ふだんは止まっている ──
+// 古びた塗装：うす緑が黄ばみ、ところどころ塗りがはげて、さびが浮く
+function paintTexture(base, { rust = 0.5, yellow = 0.5 } = {}) {
+  const w = 256, h = 256
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d')
+  g.fillStyle = base; g.fillRect(0, 0, w, h)
+  blotches(g, w, h, 30, '190,160,90', 0.1 * yellow, 0.3 * yellow, 0.1, 0.35) // 黄ばみ
+  blotches(g, w, h, 30, '80,70,55', 0.08, 0.22, 0.05, 0.2)                  // くすみ
+  specks(g, w, h, 600, '70,60,45', 1.2)                                       // 汚れ
+  blotches(g, w, h, Math.round(26 * rust), '120,62,28', 0.25, 0.6, 0.008, 0.03) // さびの点
+  scratches(g, w, h, 80, '250,245,230', 10)                                   // 擦り傷
+  return toTex(c)
+}
+const fanBody = new THREE.MeshStandardMaterial({ map: paintTexture('#b9d2c2', { rust: 0.6, yellow: 0.7 }), roughness: 0.6, metalness: 0.15 })
+const fanBodyDark = new THREE.MeshStandardMaterial({ map: paintTexture('#9fbcab', { rust: 0.8, yellow: 0.6 }), roughness: 0.65, metalness: 0.2 })
+const chrome = new THREE.MeshStandardMaterial({ map: paintTexture('#b8b4aa', { rust: 1.4, yellow: 0.3 }), roughness: 0.45, metalness: 0.7 })
+const guardMat = new THREE.MeshStandardMaterial({ map: paintTexture('#c9c6bb', { rust: 1.6, yellow: 0.4 }), roughness: 0.5, metalness: 0.6 })
+const keyMats = ['#efe9da', '#efe9da', '#efe9da', '#c4553e'].map((c) => new THREE.MeshStandardMaterial({ map: paintTexture(c, { rust: 0, yellow: 1 }), roughness: 0.5 }))
 let blades
 function makeFan() {
   const g = new THREE.Group()
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.016, 32), cream); base.position.y = 0.008; g.add(base)
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.16, 16), creamDark); pole.position.y = 0.09; g.add(pole)
-  const head = new THREE.Group(); head.position.y = 0.2; head.rotation.x = -0.12; g.add(head)
-  const motor = new THREE.Mesh(new THREE.SphereGeometry(0.03, 24, 16), cream); motor.scale.set(1, 1, 1.25); motor.position.z = -0.035; head.add(motor)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 12), creamDark); neck.position.set(0, -0.025, -0.03); head.add(neck)
-  const R = 0.075
-  // 前と後ろの輪、横の輪、放射状の針金
-  for (const z of [-0.012, 0.028]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0022, 6, 48), wire); r.position.z = z; head.add(r) }
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.001, R + 0.001, 0.04, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0xd9cfb8, metalness: 0.4, roughness: 0.4, transparent: true, opacity: 0.0 }))
-  ring.rotation.x = Math.PI / 2; ring.position.z = 0.008; head.add(ring)
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    for (const z of [-0.012, 0.028]) {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0011, R, 4), wire)
-      s.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, z); s.rotation.z = a - Math.PI / 2; head.add(s)
-    }
-    const side = new THREE.Mesh(new THREE.CylinderGeometry(0.0011, 0.0011, 0.04, 4), wire)
-    side.position.set(Math.cos(a) * R, Math.sin(a) * R, 0.008); side.rotation.x = Math.PI / 2; head.add(side)
+  // 台：少し平たい丸。前の斜めの面に、鍵盤のようなボタンが4つ（いちばん右が「切」の赤）
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.026, 40), fanBody); base.scale.set(1, 1, 0.86); base.position.y = 0.013; g.add(base)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.003, 8, 40), chrome); rim.rotation.x = Math.PI / 2; rim.scale.set(1, 0.86, 1); rim.position.y = 0.002; g.add(rim)
+  for (let i = 0; i < 4; i++) {
+    const k = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.007, 0.018), keyMats[i])
+    k.position.set(-0.019 + i * 0.0128, 0.024, 0.03); k.rotation.x = 0.35; g.add(k)
   }
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 20), cream); cap.rotation.x = Math.PI / 2; cap.position.z = 0.03; head.add(cap)
-  blades = new THREE.Group(); blades.position.z = 0.008; blades.rotation.z = 0.3; head.add(blades)
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 16), creamDark); hub.rotation.x = Math.PI / 2; blades.add(hub)
-  const bladeShape = new THREE.Shape()
-  bladeShape.moveTo(0, -0.008); bladeShape.quadraticCurveTo(0.05, -0.03, 0.064, 0.0); bladeShape.quadraticCurveTo(0.05, 0.03, 0, 0.008)
-  const bladeGeo = new THREE.ShapeGeometry(bladeShape, 12)
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xece4d0, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide })
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bladeGeo, bladeMat); b.rotation.z = (i / 4) * Math.PI * 2; b.rotation.y = 0.25; blades.add(b) }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true })
+  const timer = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.008, 20), fanBodyDark); timer.position.set(0.03, 0.03, -0.012); g.add(timer)
+  // 支柱：下はめっきの細い管、上に太い筒をかぶせ、つなぎ目に締め金具
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 16), chrome); pipe.position.y = 0.08; g.add(pipe)
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.07, 16), fanBody); sleeve.position.y = 0.155; g.add(sleeve)
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 16), fanBodyDark); collar.position.y = 0.122; g.add(collar)
+  const screw = new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 8), chrome); screw.position.set(0, 0.122, 0.013); g.add(screw)
+  // 頭：横向きの筒形のモーター。後ろは丸く、通気の溝。上に首振りのつまみ
+  const head = new THREE.Group(); head.position.y = 0.215; head.rotation.x = -0.1; g.add(head)
+  const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.02), fanBodyDark); yoke.position.set(0, -0.022, -0.035); head.add(yoke)
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.05, 32), fanBody); motor.rotation.x = Math.PI / 2; motor.position.z = -0.038; head.add(motor)
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.03, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), fanBody); back.rotation.x = -Math.PI / 2; back.scale.set(1, 1, 0.6); back.position.z = -0.063; head.add(back)
+  for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0012, 6, 32), fanBodyDark); v.position.z = -0.03 - i * 0.008; head.add(v) }
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.018, 12), fanBodyDark); knob.position.set(0, 0.038, -0.05); head.add(knob)
+  // ガード：前は同心円の輪を重ね、放射の針金でつなぐ。まん中に丸い飾り
+  const R = 0.082
+  const outer = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0028, 8, 64), guardMat); outer.position.z = 0.006; head.add(outer)
+  for (const [r, z] of [[0.066, 0.016], [0.05, 0.022], [0.034, 0.026], [0.02, 0.028]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0015, 6, 48), guardMat); t.position.z = z; head.add(t) }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    // 前：中心から外へ、少し前にふくらむ針金（2本の線分でつなぐ）
+    const pts = [new THREE.Vector3(Math.cos(a) * 0.012, Math.sin(a) * 0.012, 0.029), new THREE.Vector3(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.022), new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0.006)]
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.0009, 4), guardMat); head.add(tube)
+    // 後ろ：ガードの外の輪からモーターへ
+    const bp = [new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0.006), new THREE.Vector3(Math.cos(a) * 0.06, Math.sin(a) * 0.06, -0.012), new THREE.Vector3(Math.cos(a) * 0.03, Math.sin(a) * 0.03, -0.02)]
+    const tb = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bp), 8, 0.0008, 4), guardMat); head.add(tb)
+  }
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 28), chrome); badge.rotation.x = Math.PI / 2; badge.position.z = 0.03; head.add(badge)
+  const badgeIn = new THREE.Mesh(new THREE.CircleGeometry(0.009, 28), new THREE.MeshStandardMaterial({ map: paintTexture('#3d6f8a', { rust: 0, yellow: 0.5 }), roughness: 0.4 })); badgeIn.position.z = 0.0322; head.add(badgeIn)
+  // 羽根：すき通った水色の、幅の広い4枚（少し黄ばんでくもっている）
+  blades = new THREE.Group(); blades.position.z = 0.004; blades.rotation.z = 0.3; head.add(blades)
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.014, 20), fanBodyDark); hub.rotation.x = Math.PI / 2; blades.add(hub)
+  const bs = new THREE.Shape()
+  bs.moveTo(0.008, -0.01); bs.bezierCurveTo(0.03, -0.04, 0.07, -0.035, 0.072, 0.0); bs.bezierCurveTo(0.072, 0.025, 0.04, 0.03, 0.008, 0.01)
+  const bladeGeo = new THREE.ShapeGeometry(bs, 16)
+  const bladeMat = new THREE.MeshStandardMaterial({ map: paintTexture('#6fb4bd', { rust: 0, yellow: 0.5 }), roughness: 0.3, metalness: 0.0, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(bladeGeo, bladeMat); b.rotation.z = (i / 4) * Math.PI * 2; b.rotation.y = 0.3; blades.add(b) }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = o !== undefined; o.receiveShadow = true } })
   return g
 }
 const fan = makeFan()
@@ -269,6 +326,44 @@ const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new
 const dustTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c) })()
 const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.006, map: dustTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }))
 scene.add(dust)
+
+// ── ホーム画面用（?home）：寄ったカメラで部屋の中から窓を見る。模型には天井がないので、片流れの屋根と垂木をつけてふさぐ ──
+const HOME = q.has('home')
+if (HOME) {
+  const roofG = new THREE.Group()
+  // 奥の壁の上のふちにそった、右へ上がる屋根（左 y=0.24 → 右 y=0.57）
+  const x0 = -0.64, y0 = 0.235, x1 = 0.64, y1 = 0.575
+  const len = Math.hypot(x1 - x0, y1 - y0), ang = Math.atan2(y1 - y0, x1 - x0)
+  const boardMat = new THREE.MeshStandardMaterial({ map: woodTexture('#4a2e1a'), roughness: 0.9, side: THREE.DoubleSide })
+  boardMat.map.repeat.set(1, 4)
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, 1.85), boardMat)
+  roof.position.set((x0 + x1) / 2, (y0 + y1) / 2 + 0.006, 0.08); roof.rotation.z = ang
+  roofG.add(roof)
+  // 屋根板の継ぎ目（細い溝）
+  for (let i = 0; i < 14; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(len, 0.002, 0.004), new THREE.MeshStandardMaterial({ color: 0x1a0f08 })); s.position.set((x0 + x1) / 2, (y0 + y1) / 2 - 0.001, -0.8 + i * 0.13); s.rotation.z = ang; roofG.add(s) }
+  // 垂木：屋根の下を、傾きにそって走る太い角材
+  const rafterMat = new THREE.MeshStandardMaterial({ map: woodTexture('#3e2614'), roughness: 0.9 })
+  for (let i = 0; i < 6; i++) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.04), rafterMat)
+    r.position.set((x0 + x1) / 2, (y0 + y1) / 2 - 0.022, -0.74 + i * 0.32); r.rotation.z = ang
+    r.castShadow = r.receiveShadow = true; roofG.add(r)
+  }
+  roofG.traverse((o) => { if (o.isMesh) o.receiveShadow = true })
+  scene.add(roofG)
+  // カメラ：部屋の手前から、窓と机を正面に見る。指ではまわさない
+  controls.enabled = false
+  const fitHome = () => {
+    camera.aspect = innerWidth / innerHeight
+    camera.fov = q.get('fov') ? +q.get('fov') : 50
+    const [px, py, pz] = (q.get('cam') || '0.02,-0.1,0.92').split(',').map(Number)
+    const [tx, ty, tz] = (q.get('look') || '0.02,-0.16,-0.8').split(',').map(Number)
+    camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); camera.lookAt(tx, ty, tz)
+    camera.updateProjectionMatrix()
+  }
+  fitHome()
+  addEventListener('resize', fitHome)
+  document.querySelector('.hint').style.display = 'none'
+}
 
 // ── 時間ごとの光（窓は奥＝-Z。光は窓の外から入る） ──
 const TIMES = {
@@ -366,7 +461,7 @@ loader.load('radio.glb', (g) => {
   radio.add(g.scene)
 })
 
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); fit() })
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); if (!HOME) fit() })
 const clock = new THREE.Clock()
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta()
@@ -378,7 +473,7 @@ renderer.setAnimationLoop(() => {
     if (dustPos[i * 3 + 1] < -0.52) dustPos[i * 3 + 1] = 0.05
   }
   dustGeo.attributes.position.needsUpdate = true
-  controls.update()
+  if (!HOME) controls.update()
   renderer.render(scene, camera)
 })
 </script>
