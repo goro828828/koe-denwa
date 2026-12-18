@@ -9,7 +9,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void }
+export type Thing = 'fan'
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
 export function mount(host: HTMLElement, opts: MountOpts): () => void {
@@ -265,6 +266,65 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   fan.rotation.y = -0.55
   scene.add(fan)
 
+  // ── ふれられる物：ぼやっと黄色みの光をまとって、ゆっくり明るくなったり暗くなったりする ──
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128
+    const g = c.getContext('2d')
+    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    r.addColorStop(0, 'rgba(255,226,140,0.9)'); r.addColorStop(0.35, 'rgba(255,214,120,0.45)'); r.addColorStop(1, 'rgba(255,200,100,0)')
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128)
+    return new THREE.CanvasTexture(c)
+  })()
+  const fanGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe3a0, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }))
+  fanGlow.scale.set(0.5, 0.6, 1)
+  fanGlow.position.set(0, 0.15, 0)
+  fan.add(fanGlow)
+  // 物そのものも、うっすら黄色く光る（扇風機の材質だけ）
+  const fanMats = new Set()
+  fan.traverse((o) => { if (o.isMesh && o.material.emissive) fanMats.add(o.material) })
+  // 押しやすいように、目に見えない少し大きめの当たり
+  const fanHit = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.31, 12), new THREE.MeshBasicMaterial({ visible: false }))
+  fanHit.position.y = 0.155
+  fan.add(fanHit)
+  const touchables = [{ thing: 'fan', obj: fanHit }]
+
+  // 扇風機にふれたら：カチッ → 羽根が回りだし、少し回って、だんだん止まる（音の録音の長さに合わせる）
+  let spinT0 = -1
+  const SPIN_UP = 1.2, SPIN_HOLD = 1.3, SPIN_DOWN = 5.2, SPIN_MAX = 26
+  function spinSpeed(t) {
+    if (t < 0) return 0
+    if (t < SPIN_UP) return SPIN_MAX * (t / SPIN_UP) ** 1.5
+    if (t < SPIN_UP + SPIN_HOLD) return SPIN_MAX
+    const d = (t - SPIN_UP - SPIN_HOLD) / SPIN_DOWN
+    return d >= 1 ? 0 : SPIN_MAX * (1 - d) ** 2
+  }
+  const spinning = () => spinT0 >= 0 && clockNow() - spinT0 < SPIN_UP + SPIN_HOLD + SPIN_DOWN
+
+  // 指で押した（まわすために動かしたのではない）ときだけ、ふれたことにする
+  const ray = new THREE.Raycaster()
+  let down = null
+  const onDown = (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp } }
+  const onUp = (e) => {
+    if (!down) return
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), long = e.timeStamp - down.t
+    down = null
+    if (moved > 8 || long > 600) return
+    const r = renderer.domElement.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera)
+    for (const tc of touchables) {
+      if (ray.intersectObject(tc.obj, false).length) {
+        if (tc.thing === 'fan') {
+          if (spinning()) return
+          spinT0 = clockNow()
+        }
+        opts.onTouch?.(tc.thing)
+        return
+      }
+    }
+  }
+  renderer.domElement.addEventListener('pointerdown', onDown)
+  renderer.domElement.addEventListener('pointerup', onUp)
+
   // ── ラジカセ：作り手が Meshy で作り直したモデル（radio.glb）を、机の上の大きさに合わせて置く ──
   // 下には薄い敷き布（部屋のモデルから古いラジカセを切り取ったあとの、小さなささくれを隠す）
   const radio = new THREE.Group()
@@ -445,10 +505,16 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   const onResize = () => { renderer.setSize(W(), H()); if (!HOME) fit() }
   addEventListener('resize', onResize)
   const clock = new THREE.Clock()
+  function clockNow() { return clock.elapsedTime }
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta()
-    // 扇風機はふだん止めておく（羽根は回さない）
     const t = clock.elapsedTime
+    // 扇風機：ふだんは止まっている。ふれたときだけ、少し回って止まる
+    if (blades) blades.rotation.z -= spinSpeed(spinT0 < 0 ? -1 : t - spinT0) * dt
+    // ふれられる物の光：4秒でゆっくり明るくなって、暗くなる
+    const pulse = 0.5 + 0.5 * Math.sin(t * (Math.PI * 2 / 4))
+    fanGlow.material.opacity = 0.35 + 0.45 * pulse
+    fanMats.forEach((m) => { m.emissive.setRGB(0.5 * pulse + 0.1, 0.38 * pulse + 0.07, 0.1 * pulse) })
     for (let i = 0; i < DUST; i++) {
       dustPos[i * 3] += Math.sin(t * 0.3 + dustSeed[i]) * 0.00008
       dustPos[i * 3 + 1] += Math.sin(t * 0.21 + dustSeed[i] * 1.7) * 0.00006 - 0.00002
@@ -460,6 +526,8 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   })
   return () => {
     removeEventListener('resize', onResize)
+    renderer.domElement.removeEventListener('pointerdown', onDown)
+    renderer.domElement.removeEventListener('pointerup', onUp)
     renderer.setAnimationLoop(null)
     controls.dispose()
     scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose() }) } })
