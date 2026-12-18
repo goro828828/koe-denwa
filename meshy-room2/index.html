@@ -178,7 +178,7 @@ chair.position.set(-0.272, FLOOR, 0.02)
 chair.rotation.y = 0.38
 scene.add(chair)
 
-// ── 扇風機：クリーム色の古い卓上扇。羽根はゆっくり回る ──
+// ── 扇風機：クリーム色の古い卓上扇。ふだんは止まっている ──
 const cream = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 0.45, metalness: 0.1 })
 const creamDark = new THREE.MeshStandardMaterial({ color: 0xcfc3a6, roughness: 0.5, metalness: 0.15 })
 const wire = new THREE.MeshStandardMaterial({ color: 0xd9cfb8, roughness: 0.4, metalness: 0.4 })
@@ -205,7 +205,7 @@ function makeFan() {
     side.position.set(Math.cos(a) * R, Math.sin(a) * R, 0.008); side.rotation.x = Math.PI / 2; head.add(side)
   }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 20), cream); cap.rotation.x = Math.PI / 2; cap.position.z = 0.03; head.add(cap)
-  blades = new THREE.Group(); blades.position.z = 0.008; head.add(blades)
+  blades = new THREE.Group(); blades.position.z = 0.008; blades.rotation.z = 0.3; head.add(blades)
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 16), creamDark); hub.rotation.x = Math.PI / 2; blades.add(hub)
   const bladeShape = new THREE.Shape()
   bladeShape.moveTo(0, -0.008); bladeShape.quadraticCurveTo(0.05, -0.03, 0.064, 0.0); bladeShape.quadraticCurveTo(0.05, 0.03, 0, 0.008)
@@ -257,7 +257,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); fi
 const clock = new THREE.Clock()
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta()
-  if (blades) blades.rotation.z -= dt * 7
+  // 扇風機はふだん止めておく（羽根は回さない）
   controls.update()
   renderer.render(scene, camera)
 })
