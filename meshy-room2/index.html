@@ -28,6 +28,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 const q = new URLSearchParams(location.search)
 window.THREE = THREE
@@ -222,52 +223,18 @@ fan.position.set(0.375, FLOOR, -0.45)
 fan.rotation.y = -0.55
 scene.add(fan)
 
-// ── ラジカセ：アプリの主役なので、形を組み直す（銀の本体・左右のスピーカー・カセットの窓・取っ手・アンテナ） ──
-const silver = new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.38, metalness: 0.55 })
-const silverDark = new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.45, metalness: 0.6 })
-const black = new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.7 })
-const grillTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128
-  const g = c.getContext('2d'); g.fillStyle = '#2a2826'; g.fillRect(0, 0, 128, 128)
-  g.fillStyle = '#55524d'
-  for (let y = 4; y < 128; y += 8) for (let x = 4 + ((y / 8) % 2) * 4; x < 128; x += 8) { g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill() }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
-})()
-const grill = new THREE.MeshStandardMaterial({ map: grillTex, roughness: 0.8, metalness: 0.2 })
-function makeRadio() {
-  const g = new THREE.Group()
-  const W = 0.215, H = 0.08, D = 0.092
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), silver); body.position.y = H / 2; g.add(body)
-  // 前面の少し暗い帯（下）と上面のボタンの列
-  // 下に敷いた薄い布（モデルを切り取ったあとの小さなささくれを隠す）
-  const mat = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.006, D + 0.028), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 0.95 })); mat.position.y = 0.001; g.add(mat)
-  const band = new THREE.Mesh(new THREE.BoxGeometry(W + 0.002, 0.012, D + 0.002), silverDark); band.position.y = 0.006; g.add(band)
-  for (let i = 0; i < 6; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.005, 0.016), i === 3 ? new THREE.MeshStandardMaterial({ color: 0x9a3b2c, roughness: 0.5 }) : silverDark); k.position.set(-0.03 + i * 0.012, H + 0.0025, 0.012); g.add(k) }
-  // スピーカー：金属の輪と網
-  for (const sx of [-1, 1]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.003, 10, 40), silverDark); ring.position.set(sx * 0.064, 0.038, D / 2 + 0.001); g.add(ring)
-    const cone = new THREE.Mesh(new THREE.CircleGeometry(0.028, 40), grill); cone.position.set(sx * 0.064, 0.038, D / 2 + 0.0008); g.add(cone)
-    const cap = new THREE.Mesh(new THREE.CircleGeometry(0.006, 20), silverDark); cap.position.set(sx * 0.064, 0.038, D / 2 + 0.0012); g.add(cap)
-  }
-  // まん中：カセットの窓と小さなメーター
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.002), black); deck.position.set(0, 0.032, D / 2 + 0.001); g.add(deck)
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.014, 0.002), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.2, metalness: 0.3 })); win.position.set(0, 0.034, D / 2 + 0.0022); g.add(win)
-  for (const sx of [-1, 1]) { const reel = new THREE.Mesh(new THREE.CircleGeometry(0.0045, 16), new THREE.MeshStandardMaterial({ color: 0xe8e0cc })); reel.position.set(sx * 0.01, 0.034, D / 2 + 0.0034); g.add(reel) }
-  const meter = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.002), new THREE.MeshStandardMaterial({ color: 0xd8c690, roughness: 0.4, emissive: 0x2a2010 })); meter.position.set(0, 0.064, D / 2 + 0.001); g.add(meter)
-  // 取っ手（上の横棒と2本の柱）とアンテナ
-  for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.022, 0.012), silverDark); post.position.set(sx * 0.075, H + 0.011, -0.01); g.add(post) }
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.148, 12), silver); handle.rotation.z = Math.PI / 2; handle.position.set(0, H + 0.022, -0.01); g.add(handle)
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0018, 0.085, 6), silver); ant.position.set(0.094, H + 0.035, -0.034); ant.rotation.z = -0.35; g.add(ant)
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), silver); tip.position.set(0.094 + Math.sin(0.35) * 0.0425, H + 0.035 + Math.cos(0.35) * 0.0425, -0.034); g.add(tip)
-  // 敷き布の上にのせる
-  g.children.forEach((c) => { if (c !== mat) c.position.y += 0.005 })
-  g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true })
-  return g
-}
-const radio = makeRadio()
+// ── ラジカセ：作り手が Meshy で作り直したモデル（radio.glb）を、机の上の大きさに合わせて置く ──
+// 下には薄い敷き布（部屋のモデルから古いラジカセを切り取ったあとの、小さなささくれを隠す）
+const radio = new THREE.Group()
 radio.position.set(0.022, -0.337, -0.607)
 radio.rotation.y = -0.04
 scene.add(radio)
+{
+  const W = 0.215, D = 0.092
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.012, D + 0.03), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 0.95 }))
+  mat.position.y = 0.004; mat.castShadow = mat.receiveShadow = true
+  radio.add(mat)
+}
 
 // ── 鉛筆立て：白い陶器のつつに鉛筆を数本 ──
 {
@@ -337,6 +304,19 @@ loader.load('attic.glb', (g) => {
   document.getElementById('load').remove()
   window.ready = true; window.cam = camera; window.ctl = controls
 }, (e) => { if (e.total) document.getElementById('load').textContent = `読みこみ中… ${Math.round((e.loaded / e.total) * 100)}%` })
+
+loader.load('radio.glb', (g) => {
+  // モデルの寸法：幅 1.905・高さ 1.127（取っ手まで）・奥行き 0.758。正面は +Z
+  const box = new THREE.Box3().setFromObject(g.scene)
+  const size = box.getSize(new THREE.Vector3())
+  const s = 0.215 / size.x
+  g.scene.scale.setScalar(s)
+  g.scene.position.set(-((box.min.x + box.max.x) / 2) * s, -box.min.y * s + 0.01, -((box.min.z + box.max.z) / 2) * s)
+  // 金属がまわりを映さず黒っぽくなるので、ラジカセにだけ、やわらかい部屋の映りこみをつける
+  const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMap = env; o.material.envMapIntensity = 0.6 } })
+  radio.add(g.scene)
+})
 
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); fit() })
 const clock = new THREE.Clock()
