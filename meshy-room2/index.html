@@ -305,6 +305,45 @@ loader.load('attic.glb', (g) => {
   window.ready = true; window.cam = camera; window.ctl = controls
 }, (e) => { if (e.total) document.getElementById('load').textContent = `読みこみ中… ${Math.round((e.loaded / e.total) * 100)}%` })
 
+// 古びた色のテクスチャを作る（元の絵の上に、黄ばみ・くすみ・小さな汚れ・細かい擦り傷・まだらを重ねる。乱数は固定）
+function agedTexture(src) {
+  const img = src.image
+  const w = img.width, h = img.height
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d')
+  g.drawImage(img, 0, 0, w, h)
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  // 全体を少しくすませて黄ばませる
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = 'rgb(234,229,216)'; g.fillRect(0, 0, w, h)
+  // まだらのくすみ（大きなぼんやりした影）
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * w, y = rnd() * h, r = (0.03 + rnd() * 0.09) * w
+    const gr = g.createRadialGradient(x, y, 0, x, y, r)
+    gr.addColorStop(0, `rgba(120,108,92,${0.12 + rnd() * 0.18})`); gr.addColorStop(1, 'rgba(120,108,92,0)')
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  // 小さな汚れの点
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(${90 + rnd() * 40},${70 + rnd() * 30},${45 + rnd() * 20},${0.15 + rnd() * 0.35})`
+    const r = 0.5 + rnd() * 2.2 * (w / 1024)
+    g.beginPath(); g.arc(rnd() * w, rnd() * h, r, 0, 7); g.fill()
+  }
+  // 細い擦り傷（明るい線）
+  g.globalCompositeOperation = 'screen'
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * w, y = rnd() * h, l = (0.01 + rnd() * 0.04) * w, a = rnd() * Math.PI
+    g.strokeStyle = `rgba(255,248,230,${0.08 + rnd() * 0.18})`; g.lineWidth = 0.5 + rnd() * (w / 1024)
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
+  }
+  g.globalCompositeOperation = 'source-over'
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace; t.flipY = src.flipY; t.wrapS = src.wrapS; t.wrapT = src.wrapT
+  t.anisotropy = 4
+  return t
+}
+
 loader.load('radio.glb', (g) => {
   // モデルの寸法：幅 1.905・高さ 1.127（取っ手まで）・奥行き 0.758。正面は +Z
   const box = new THREE.Box3().setFromObject(g.scene)
@@ -314,7 +353,16 @@ loader.load('radio.glb', (g) => {
   g.scene.position.set(-((box.min.x + box.max.x) / 2) * s, -box.min.y * s + 0.01, -((box.min.z + box.max.z) / 2) * s)
   // 金属がまわりを映さず黒っぽくなるので、ラジカセにだけ、やわらかい部屋の映りこみをつける
   const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
-  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMap = env; o.material.envMapIntensity = 0.6 } })
+  // 年季の入った見た目：映りこみを弱め、金属感とつやを落とし、色を黄ばませ、汚れ・擦れ・角の黒ずみを色のテクスチャに描き足す
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return
+    o.castShadow = o.receiveShadow = true
+    const m = o.material
+    m.envMap = env; m.envMapIntensity = 0.22
+    m.metalness = Math.min(m.metalness, 0.35); m.roughness = 1
+    m.color.set(0xdedbd3)
+    if (m.map && m.map.image) m.map = agedTexture(m.map)
+  })
   radio.add(g.scene)
 })
 
