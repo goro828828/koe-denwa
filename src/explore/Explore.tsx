@@ -5,7 +5,10 @@ import type { ExploreTime } from './scene'
  * 探索する（試作）：屋根裏の断面模型を、指でまわして見る3Dの空間。
  * three.js とモデルは、この画面を開いたときにだけ読みこむ。光と窓の外は、ホームと同じ時間帯。
  */
-export function Explore({ time, onBack }: { time: ExploreTime; onBack: () => void }) {
+export function Explore({ time, onBack, onProgress, onReady }: { time: ExploreTime; onBack: () => void; onProgress?: (p: number) => void; onReady?: () => void }) {
+  // 読みこみの進み具合は、いつものロード画面にも知らせる（テープの巻きが進む）
+  const cb = useRef({ onProgress, onReady })
+  cb.current = { onProgress, onReady }
   const hostRef = useRef<HTMLDivElement>(null)
   const [progress, setProgress] = useState(0)
   const [ready, setReady] = useState(false)
@@ -20,11 +23,23 @@ export function Explore({ time, onBack }: { time: ExploreTime; onBack: () => voi
         dispose = mount(hostRef.current, {
           time,
           base: import.meta.env.BASE_URL,
-          onProgress: (p) => alive && setProgress(p),
-          onReady: () => alive && setReady(true),
+          onProgress: (p) => {
+            if (!alive) return
+            setProgress(p)
+            cb.current.onProgress?.(p)
+          },
+          onReady: () => {
+            if (!alive) return
+            setReady(true)
+            cb.current.onReady?.()
+          },
         })
       })
-      .catch(() => alive && setFailed(true))
+      .catch(() => {
+        if (!alive) return
+        setFailed(true)
+        cb.current.onReady?.()
+      })
     return () => {
       alive = false
       dispose?.()

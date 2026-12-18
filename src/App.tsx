@@ -35,6 +35,16 @@ export function App() {
   })
   // 2回目からは、ホームの前にロード（暗がりの右下で、テープが巻かれていく → ひとりでに目が開いて屋根裏）
   const [wake, setWake] = useState(() => screen.name === 'home')
+  // 探索する：いつものロード（テープが巻かれて、目が開く）をはさみ、そのあいだに3Dを読みこむ
+  const [exploreWake, setExploreWake] = useState(false)
+  const exploreLoad = useRef<{ step: (f: number) => void; done: () => void; ready: Promise<void> } | null>(null)
+  const openExplore = () => {
+    let done = () => {}
+    const ready = new Promise<void>((ok) => (done = ok))
+    exploreLoad.current = { step: () => {}, done, ready }
+    setExploreWake(true)
+    setScreen({ name: 'explore' })
+  }
   // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
   const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
   const setInput = useCallback((m: InputMode) => {
@@ -187,6 +197,17 @@ export function App() {
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {wake && <Wake onDone={() => setWake(false)} />}
+      {exploreWake && (
+        <Wake
+          onDone={() => setExploreWake(false)}
+          load={(onStep) => {
+            const l = exploreLoad.current
+            if (!l) return Promise.resolve()
+            l.step = onStep
+            return l.ready
+          }}
+        />
+      )}
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）　版 {__BUILD__}</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
       {screen.name === 'consent' && (
@@ -226,7 +247,7 @@ export function App() {
           ambientOn={ambientOn}
           onAmbient={toggleAmbient}
           onManual={() => setScreen({ name: 'manual' })}
-          onExplore={() => setScreen({ name: 'explore' })}
+          onExplore={openExplore}
           guide={guide}
           onGuideEnd={() => {
             setGuide(false)
@@ -251,7 +272,14 @@ export function App() {
         />
       )}
       {screen.name === 'manual' && <Manual onBack={() => setScreen({ name: 'home' })} />}
-      {screen.name === 'explore' && <Explore time={FORCE_TIME ?? timeOfDay(new Date().getHours())} onBack={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'explore' && (
+        <Explore
+          time={FORCE_TIME ?? timeOfDay(new Date().getHours())}
+          onProgress={(p) => exploreLoad.current?.step(p)}
+          onReady={() => exploreLoad.current?.done()}
+          onBack={() => setScreen({ name: 'home' })}
+        />
+      )}
       {screen.name === 'tapes' && (
         <Tapes
           tapes={tapes}

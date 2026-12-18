@@ -87,7 +87,8 @@ function LoadingTape({ done, progress }: { done: boolean; progress: number }) {
 /** 暗がりが明けて、屋根裏が見えてくるまで（ふれなくても、ひとりでに） */
 const OPEN_MS = 2800
 
-export function Wake({ onDone }: { onDone: () => void }) {
+/** load を渡すと、部屋の絵などの代わりにそれを待つ（探索するの3Dなど）。onStep に読めた割合（0〜1）を渡す */
+export function Wake({ onDone, load }: { onDone: () => void; load?: (onStep: (frac: number) => void) => Promise<unknown> }) {
   // ロード（目を閉じた暗がりで、右下のテープが巻かれていく）→ 終わったら、ひとりでに目が開いて屋根裏
   const [phase, setPhase] = useState<'loading' | 'opening' | 'gone'>('loading')
   const [loaded, setLoaded] = useState(false)
@@ -108,7 +109,7 @@ export function Wake({ onDone }: { onDone: () => void }) {
     raf = requestAnimationFrame(tick)
     const min = new Promise((ok) => window.setTimeout(ok, LOAD_MIN))
     const max = new Promise((ok) => window.setTimeout(ok, LOAD_MAX))
-    void Promise.race([Promise.all([min, preload((f) => (got = f))]), max]).then(() => {
+    void Promise.race([Promise.all([min, (load ?? preload)((f) => (got = f))]), max]).then(() => {
       if (!live) return
       cancelAnimationFrame(raf)
       setProgress(1)
