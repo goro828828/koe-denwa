@@ -2,6 +2,8 @@
 // 箱の中に重心がある三角形を消す。今回の箱：
 //   椅子   [-0.375,-0.548,-0.11,-0.16,-0.1,0.15]
 //   扇風機 [0.30,-0.548,-0.54,0.47,-0.22,-0.34]
+//   ラジカセ [-0.095,-0.3315,-0.672,0.142,-0.2,-0.555]
+//   鉛筆立て [-0.172,-0.3315,-0.642,-0.103,-0.24,-0.572]
 // そのあと gltf-transform optimize 出力.glb attic.glb --compress meshopt --texture-compress webp --texture-size 2048 --simplify-ratio 0.12 --simplify-error 0.0005
 const [,, src, dst, boxesJson] = process.argv
 const boxes = JSON.parse(boxesJson)
