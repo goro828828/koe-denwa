@@ -2355,3 +2355,62 @@ div.cam-layer {
 @media (prefers-reduced-motion: reduce) {
   .wake-tap { animation-duration: 0.3s; }
 }
+
+/* 探索する（試作）：屋根裏の断面模型を3Dで見る */
+.btn.explore {
+  background: rgba(255, 246, 232, 0.12);
+  color: var(--on);
+  border: 1px solid rgba(255, 236, 210, 0.35);
+  backdrop-filter: blur(4px);
+}
+.scene.explore {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  background: #2a1a12;
+}
+.explore-host {
+  position: absolute;
+  inset: 0;
+}
+.explore-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.explore-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+.explore-head {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 16px;
+}
+.explore-head .back-btn {
+  margin-left: 0;
+  background: rgba(0, 0, 0, 0.25);
+}
+.explore-load,
+.explore-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--on);
+  pointer-events: none;
+}
+.explore-load {
+  top: 50%;
+  opacity: 0.85;
+}
+.explore-hint {
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  opacity: 0.7;
+}
