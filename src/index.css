@@ -2558,3 +2558,55 @@ div.cam-layer {
     animation: none;
   }
 }
+
+/* 見つけた小物：上のほうに小さなカード（線の絵と名前）、下に「しまう」。言葉はいつもの字幕の位置に流れる */
+.explore-found {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 16%;
+  bottom: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  animation: explore-line-in 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.explore-found > * {
+  pointer-events: auto;
+}
+.explore-found-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 26px 14px;
+  border-radius: 20px 24px 18px 26px / 22px 18px 24px 20px;
+  background: rgba(32, 22, 16, 0.62);
+  border: 1px solid rgba(255, 236, 210, 0.25);
+  backdrop-filter: blur(6px);
+}
+.explore-found-icon {
+  width: 72px;
+  height: 72px;
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.explore-found-name {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  color: var(--on);
+}
+.explore-found .btn {
+  min-width: 140px;
+}
+.explore.asking .explore-bubble,
+.explore:has(.explore-found) .explore-bubble {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -9,10 +9,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type Thing = 'fan' | 'radio'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void }
+export type Thing = 'fan' | 'radio' | 'cup'
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[] }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
-export type Mounted = { dispose: () => void; unfocus: () => void }
+export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
 export function mount(host: HTMLElement, opts: MountOpts): Mounted {
@@ -311,7 +311,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     const r = renderer.domElement.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera)
     for (const tc of touchables) {
-      if (ray.intersectObject(tc.obj, false).length) { touch(tc.thing); return }
+      if (enabled.has(tc.thing) && ray.intersectObject(tc.obj, false).length) { touch(tc.thing); return }
     }
     // なにもないところにふれたら、寄っていたカメラを引いてもどす
     if (focused) unfocus()
@@ -319,6 +319,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   // ふれた物ごとの、寄ったときの見え方（物のまん中の高さ・物の幅と高さ・画面に占める割合）
   const FOCUS = {
     fan: { obj: () => fan, y: 0.155, w: 0.15, h: 0.31, fill: 0.5 },
+    cup: { obj: () => pencil, y: 0.035, w: 0.07, h: 0.07, fill: 0.3 },
     radio: { obj: () => radio, y: 0.07, w: 0.24, h: 0.15, fill: 0.62 },
   }
   // 物が、画面の縦横どちらにも fill の割合で収まる距離
@@ -340,7 +341,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     controls.enabled = false
   }
   function touch(thing) {
-    if (tween) return
+    if (tween || !enabled.has(thing)) return
     if (focused === thing) { react(thing); return }
     const f = FOCUS[thing]
     const target = f.obj().getWorldPosition(new THREE.Vector3())
@@ -380,8 +381,17 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   touchables.push({ thing: 'radio', obj: radioHit })
   let pressT0 = -1
 
+  // ── 鉛筆立て（中身はあとで作る）。小物が入っているときだけ、ふれられる ──
+  const pencil = new THREE.Group()
+  const cupHit = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.09, 12), new THREE.MeshBasicMaterial({ visible: false }))
+  cupHit.position.y = 0.04
+  pencil.add(cupHit)
+  touchables.push({ thing: 'cup', obj: cupHit })
+  // いま、ふれられる物
+  const enabled = new Set(opts.enabled ?? ['fan', 'radio'])
+
   // ── 吹き出し：ふれられる物の上に、小さな「…」の吹き出しが浮かぶ。吹き出しにふれても、物にふれたのと同じ ──
-  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' } }
+  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' } }
   const bubbles = Object.entries(BUBBLE).map(([thing, b]) => {
     const el = document.createElement('button')
     el.type = 'button'
@@ -398,7 +408,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
       b.obj.getWorldPosition(bv)
       bv.y += b.y
       bv.project(camera)
-      const show = !tween && focused !== b.thing && bv.z < 1 && Math.abs(bv.x) < 1.1 && Math.abs(bv.y) < 1.1
+      const show = enabled.has(b.thing) && !tween && focused !== b.thing && bv.z < 1 && Math.abs(bv.x) < 1.1 && Math.abs(bv.y) < 1.1
       b.el.style.transform = `translate(${((bv.x + 1) / 2) * W()}px, ${((1 - bv.y) / 2) * H()}px)`
       b.el.classList.toggle('hide', !show)
     }
@@ -406,7 +416,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
 
   // ── 鉛筆立て：白い陶器のつつに鉛筆を数本 ──
   {
-    const g = new THREE.Group()
+    const g = pencil
     const ceramic = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.35 })
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.04, 24, 1, true), ceramic); cup.material.side = THREE.DoubleSide; cup.position.y = 0.024; g.add(cup)
     const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.02, 24), ceramic); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.006; g.add(bottom)
@@ -613,6 +623,6 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     renderer.dispose()
     renderer.domElement.remove()
   }
-  return { dispose, unfocus }
+  return { dispose, unfocus, setEnabled: (thing, on) => { if (on) enabled.add(thing); else enabled.delete(thing) } }
 
 }

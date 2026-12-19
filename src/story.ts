@@ -18,6 +18,7 @@
  * 台詞は決まった台本（その場で文章を作ることはしない）。声は合成音声を使わず、字幕で出す。
  */
 import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
+import type { Topic } from './finds'
 import { agoLabel } from './lib/store'
 
 export type Step =
@@ -43,6 +44,8 @@ export interface TapeCtx {
   input?: 'voice' | 'text'
   /** 探索（3Dの屋根裏）からラジカセでテープを入れたとき：その探索でふれた物（'fan'・'radio'） */
   explored?: string[]
+  /** 屋根裏の小物の話（見つけた物にふれる・まだの物を匂わせる）。あれば小話のかわりに1つ */
+  topic?: Topic
 }
 
 /** 探索のあとのテープ：未来の自分は、さっき屋根裏を見てまわっていたことを、なぜか知っている */
@@ -333,7 +336,8 @@ export function buildTape(c: TapeCtx): Step[] {
     },
   ]
   // 未来の自分の、ちょっとした話（1本に1つ。巻き戻す回・探索のことを話した回は入れない）
-  if (c.index >= 3 && !c.returning && !c.explored) steps.push({ kind: 'say', lines: muse(c.index, c.now.getMonth() + 1) })
+  if (c.topic) steps.push({ kind: 'say', lines: c.topic.lines })
+  else if (c.index >= 3 && !c.returning && !c.explored) steps.push({ kind: 'say', lines: muse(c.index, c.now.getMonth() + 1) })
   if (c.returning && c.index === 2) {
     // 2本目：1本目の「いつかの自分に、ひとこと」を、すぐに返す。まだ日が浅いので「懐かしい」「覚えてない」は言わない
     const d = daysApart(c.returning.at, c.now)

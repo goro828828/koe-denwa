@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
+import { findable, type Item } from '../finds'
+import { loadFinds, saveFinds } from '../lib/store'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
 const LINES: Record<Thing, string[]> = {
   fan: ['コードが繋がってない古い扇風機。', '……少しだけ、回った。'],
   radio: [],
+  cup: [],
 }
 /** ラジカセにふれて、カチャ・サーーのあとに出す問い（の出るまでの間、ミリ秒） */
 const ASK_AFTER = 1400
@@ -41,12 +44,14 @@ export function Explore({
   // ふれたときの言葉（ふだんの字幕と同じように、まん中に1行ずつ出て、前の行は小さく薄くなって上へ流れる）
   const [said, setSaid] = useState<{ key: number; lines: string[]; shown: number; out: boolean } | null>(null)
   const timers = useRef<number[]>([])
-  const say = (lines: string[]) => {
+  /** stay：最後の行を消さずに残す（見つけた小物のカードを閉じるまで） */
+  const say = (lines: string[], stay = false) => {
     timers.current.forEach(clearTimeout)
     const key = Date.now()
     setSaid({ key, lines, shown: 1, out: false })
     const at = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
     lines.slice(1).forEach((_, i) => at(LINE_GAP * (i + 1), () => setSaid((v) => (v && v.key === key ? { ...v, shown: i + 2 } : v))))
+    if (stay) return
     const end = LINE_GAP * (lines.length - 1) + LINE_STAY
     at(end, () => setSaid((v) => (v && v.key === key ? { ...v, out: true } : v)))
     at(end + 1000, () => setSaid((v) => (v && v.key === key ? null : v)))
@@ -66,8 +71,25 @@ export function Explore({
     setAsk('off')
     if (yes) onTape?.([...touched.current])
   }
+  // 見つけた小物（ふれた場所に入っていたもの）
+  const [found, setFound] = useState<Item | null>(null)
+  const closeFound = () => {
+    setFound(null)
+    timers.current.forEach(clearTimeout)
+    setSaid(null)
+    scene.current?.unfocus()
+  }
   const onTouch = (thing: Thing) => {
     if (!touched.current.includes(thing)) touched.current.push(thing)
+    const item = findable(loadFinds()).find((it) => it.place === thing)
+    if (item) {
+      const f = loadFinds()
+      saveFinds({ ...f, found: { ...f.found, [item.id]: new Date().toISOString() } })
+      scene.current?.setEnabled(thing, false)
+      setFound(item)
+      say(item.found, true)
+      return
+    }
     if (thing === 'radio') {
       if (askRef.current !== 'off') return
       timers.current.forEach(clearTimeout)
@@ -98,6 +120,8 @@ export function Explore({
         scene.current = mount(hostRef.current, {
           time,
           onFocus: (t) => alive && setFocus(t),
+          // ふれられる物：扇風機・ラジカセと、いま小物が入っている場所
+          enabled: ['fan', 'radio', ...findable(loadFinds()).map((it) => it.place)],
           onTouch: (t) => touchRef.current(t),
           base: import.meta.env.BASE_URL,
           onProgress: (p) => {
@@ -148,6 +172,17 @@ export function Explore({
           })}
         </div>
       )}
+      {found && (
+        <div className="explore-found" role="dialog" aria-label={`${found.name}を見つけた`}>
+          <div className="explore-found-card">
+            <ItemIcon id={found.id} />
+            <p className="explore-found-name">{found.name}</p>
+          </div>
+          <button type="button" className="btn explore" onClick={closeFound}>
+            しまう
+          </button>
+        </div>
+      )}
       {ask === 'on' && (
         <div className="explore-ask" role="dialog" aria-label="カセットテープを入れてみる？">
           <p className="explore-line now">カセットテープを入れてみる？</p>
@@ -164,4 +199,17 @@ export function Explore({
       {ready && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわす・ふたつの指で寄る・吹き出しや物にふれる'}</p>}
     </section>
   )
+}
+
+/** 見つけた小物の絵（線で描いた、小さな印） */
+function ItemIcon({ id }: { id: Item['id'] }) {
+  if (id === 'key')
+    return (
+      <svg className="explore-found-icon" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="20" cy="22" r="10" />
+        <circle cx="20" cy="22" r="4" />
+        <path d="M27 29 L50 52 M42 44 L47 39 M46 48 L50 44" />
+      </svg>
+    )
+  return null
 }

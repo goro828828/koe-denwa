@@ -73,6 +73,11 @@ if (TEST && (!sessionStorage.getItem(NS + 'cleared') || (navType !== 'reload' &&
     .forEach((k) => localStorage.removeItem(k))
   indexedDB.deleteDatabase(DB_NAME)
   seedDone()
+  // 確認用：?test&hinted=key（テープで匂わせたことにする）・&found=key（見つけたことにする）
+  const tq = new URLSearchParams(location.search)
+  const list = (k: string) => (tq.get(k) || '').split(',').filter(Boolean)
+  if (tq.has('hinted') || tq.has('found'))
+    localStorage.setItem(NS + 'finds', JSON.stringify({ found: Object.fromEntries(list('found').map((id) => [id, new Date().toISOString()])), told: [], hinted: list('hinted') }))
 }
 
 /**
@@ -128,6 +133,14 @@ export const saveAmbientOn = (on: boolean) => write('ambient-on', on)
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)
+/** 屋根裏の小物：見つけた日時・テープで話したもの・テープで匂わせたもの（中身は src/finds.ts） */
+export interface Finds {
+  found: Record<string, string>
+  told: string[]
+  hinted: string[]
+}
+export const loadFinds = (): Finds => ({ found: {}, told: [], hinted: [], ...read<Partial<Finds>>('finds', {}) })
+export const saveFinds = (f: Finds) => write('finds', f)
 
 // ---------- 声（IndexedDB） ----------
 function db(): Promise<IDBDatabase> {
@@ -169,6 +182,7 @@ export async function loadVoice(id: string): Promise<Blob | null> {
 
 export function clearAll() {
   saveTapes([])
+  saveFinds({ found: {}, told: [], hinted: [] })
   indexedDB.deleteDatabase(DB_NAME)
 }
 
