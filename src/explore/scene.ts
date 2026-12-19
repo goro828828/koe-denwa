@@ -53,11 +53,14 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     focused = null; tween = null; controls.enabled = true
     controls.target.copy(HOME_TARGET)
     camera.aspect = W() / H()
-    // 横幅 1.5 ぶん（部屋の幅＋少しの余白）が画面に入る距離
+    // 横幅 1.5 ぶん（部屋の幅＋少しの余白）が画面に入る距離を、ななめの構図に合わせて少しつめる
     const vfov = THREE.MathUtils.degToRad(camera.fov)
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
-    const d = Math.max((camera.aspect < 1 ? 1.32 : 1.5) / 2 / Math.tan(hfov / 2), 1.45 / 2 / Math.tan(vfov / 2)) + 0.95
-    const dir = new THREE.Vector3(0, 0.2, 1).normalize()
+    // はじめの見え方：作り手が送ってくれた画面と同じ、左手前から少し見下ろすななめの構図
+    //（AZ：左右の回りこみ・EL：見下ろす角度、どちらもラジアン。VK：距離の倍率）
+    const AZ = -0.22, EL = 0.55, VK = 0.96
+    const d = (Math.max((camera.aspect < 1 ? 1.32 : 1.5) / 2 / Math.tan(hfov / 2), 1.45 / 2 / Math.tan(vfov / 2)) + 0.95) * VK
+    const dir = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL))
     camera.position.copy(controls.target).addScaledVector(dir, d)
     homePos.copy(camera.position)
     camera.updateProjectionMatrix()
