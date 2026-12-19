@@ -10,10 +10,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void }
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void }
+/** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
+export type Mounted = { dispose: () => void; unfocus: () => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
-export function mount(host: HTMLElement, opts: MountOpts): () => void {
+export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   const W = () => host.clientWidth || innerWidth
   const H = () => host.clientHeight || innerHeight
 
@@ -38,13 +40,18 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   controls.target.set(0, -0.12, 0)
   controls.enableDamping = true
   controls.enablePan = false
-  controls.minDistance = 0.5
+  controls.minDistance = 0.3
   controls.maxDistance = 6
   controls.minAzimuthAngle = -Math.PI * 0.42
   controls.maxAzimuthAngle = Math.PI * 0.42
   controls.minPolarAngle = Math.PI * 0.2
   controls.maxPolarAngle = Math.PI * 0.56
+  const HOME_TARGET = new THREE.Vector3(0, -0.12, 0)
+  const homePos = new THREE.Vector3()
   function fit() {
+    if (focused) opts.onFocus?.(null)
+    focused = null; tween = null; controls.enabled = true
+    controls.target.copy(HOME_TARGET)
     camera.aspect = W() / H()
     // 横幅 1.5 ぶん（部屋の幅＋少しの余白）が画面に入る距離
     const vfov = THREE.MathUtils.degToRad(camera.fov)
@@ -52,8 +59,12 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     const d = Math.max((camera.aspect < 1 ? 1.32 : 1.5) / 2 / Math.tan(hfov / 2), 1.45 / 2 / Math.tan(vfov / 2)) + 0.95
     const dir = new THREE.Vector3(0, 0.2, 1).normalize()
     camera.position.copy(controls.target).addScaledVector(dir, d)
+    homePos.copy(camera.position)
     camera.updateProjectionMatrix()
   }
+  // ふれた物へ寄る（カメラが、すーっと近づく）。tween が動いているあいだは、指でまわせない
+  let focused = null
+  let tween = null
   fit()
 
   // ── 光 ──
@@ -266,29 +277,11 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   fan.rotation.y = -0.55
   scene.add(fan)
 
-  // ── ふれられる物：ぼやっと黄色みの光をまとって、ゆっくり明るくなったり暗くなったりする ──
-  const glowTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 128
-    const g = c.getContext('2d')
-    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-    r.addColorStop(0, 'rgba(255,226,140,0.9)'); r.addColorStop(0.35, 'rgba(255,214,120,0.45)'); r.addColorStop(1, 'rgba(255,200,100,0)')
-    g.fillStyle = r; g.fillRect(0, 0, 128, 128)
-    return new THREE.CanvasTexture(c)
-  })()
-  const fanGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffe3a0, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }))
-  fanGlow.scale.set(0.5, 0.6, 1)
-  fanGlow.position.set(0, 0.15, 0)
-  fan.add(fanGlow)
-  // 物そのものも、うっすら黄色く光る（扇風機の材質だけ）
-  const fanMats = new Set()
-  fan.traverse((o) => { if (o.isMesh && o.material.emissive) fanMats.add(o.material) })
   // 押しやすいように、目に見えない少し大きめの当たり
   const fanHit = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.31, 12), new THREE.MeshBasicMaterial({ visible: false }))
   fanHit.position.y = 0.155
   fan.add(fanHit)
   const touchables = [{ thing: 'fan', obj: fanHit }]
-  const glowMats = new Set(fanMats)
-  const glows = [fanGlow]
 
   // 扇風機にふれたら：カチッ → 羽根が回りだし、少し回って、だんだん止まる（音の録音の長さに合わせる）
   let spinT0 = -1
@@ -314,16 +307,52 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     const r = renderer.domElement.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera)
     for (const tc of touchables) {
-      if (ray.intersectObject(tc.obj, false).length) {
-        if (tc.thing === 'fan') {
-          if (spinning()) return
-          spinT0 = clockNow()
-        }
-        if (tc.thing === 'radio') pressT0 = clockNow()
-        opts.onTouch?.(tc.thing)
-        return
-      }
+      if (ray.intersectObject(tc.obj, false).length) { touch(tc.thing); return }
     }
+    // なにもないところにふれたら、寄っていたカメラを引いてもどす
+    if (focused) unfocus()
+  }
+  // ふれた物ごとの、寄ったときの見え方（物のまん中の高さ・物の幅と高さ・画面に占める割合）
+  const FOCUS = {
+    fan: { obj: () => fan, y: 0.155, w: 0.15, h: 0.31, fill: 0.5 },
+    radio: { obj: () => radio, y: 0.07, w: 0.24, h: 0.15, fill: 0.62 },
+  }
+  // 物が、画面の縦横どちらにも fill の割合で収まる距離
+  function focusDist(f) {
+    const v = THREE.MathUtils.degToRad(camera.fov)
+    const hz = 2 * Math.atan(Math.tan(v / 2) * camera.aspect)
+    return Math.max(f.h / f.fill / (2 * Math.tan(v / 2)), f.w / f.fill / (2 * Math.tan(hz / 2)))
+  }
+  function react(thing) {
+    if (thing === 'fan') {
+      if (spinning()) return
+      spinT0 = clockNow()
+    }
+    if (thing === 'radio') pressT0 = clockNow()
+    opts.onTouch?.(thing)
+  }
+  function moveTo(pos, target, after) {
+    tween = { t0: clockNow(), dur: 1.1, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), pos, target, after }
+    controls.enabled = false
+  }
+  function touch(thing) {
+    if (tween) return
+    if (focused === thing) { react(thing); return }
+    const f = FOCUS[thing]
+    const target = f.obj().getWorldPosition(new THREE.Vector3())
+    target.y += f.y
+    // 今のカメラの向きを少し残しつつ、物の正面寄りから、やや見下ろす
+    const now = camera.position.clone().sub(controls.target).normalize()
+    const dir = now.multiplyScalar(0.4).add(new THREE.Vector3(0, 0.32, 1).normalize().multiplyScalar(0.6)).normalize()
+    focused = thing
+    opts.onFocus?.(thing)
+    moveTo(target.clone().addScaledVector(dir, focusDist(f)), target, () => react(thing))
+  }
+  function unfocus() {
+    if (!focused || tween) return
+    focused = null
+    opts.onFocus?.(null)
+    moveTo(homePos.clone(), HOME_TARGET.clone(), null)
   }
   renderer.domElement.addEventListener('pointerdown', onDown)
   renderer.domElement.addEventListener('pointerup', onUp)
@@ -340,17 +369,36 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     mat.position.y = 0.004; mat.castShadow = mat.receiveShadow = true
     radio.add(mat)
   }
-  // ラジカセもふれられる：同じ黄色っぽい光と、押しやすい当たり。押すと、ボタンを押したように少し沈む
-  const radioGlow = new THREE.Sprite(fanGlow.material.clone())
-  radioGlow.scale.set(0.42, 0.3, 1)
-  radioGlow.position.set(0, 0.07, 0.02)
-  radio.add(radioGlow)
-  glows.push(radioGlow)
+  // ラジカセもふれられる：押しやすい当たり。押すと、ボタンを押したように少し沈む
   const radioHit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.12), new THREE.MeshBasicMaterial({ visible: false }))
   radioHit.position.y = 0.075
   radio.add(radioHit)
   touchables.push({ thing: 'radio', obj: radioHit })
   let pressT0 = -1
+
+  // ── 吹き出し：ふれられる物の上に、小さな「…」の吹き出しが浮かぶ。吹き出しにふれても、物にふれたのと同じ ──
+  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' } }
+  const bubbles = Object.entries(BUBBLE).map(([thing, b]) => {
+    const el = document.createElement('button')
+    el.type = 'button'
+    el.className = 'explore-bubble'
+    el.setAttribute('aria-label', b.label)
+    el.innerHTML = '<span class="explore-bubble-in" aria-hidden="true"><i>…</i></span>'
+    el.addEventListener('click', () => touch(thing))
+    host.appendChild(el)
+    return { thing, el, obj: b.obj, y: b.y }
+  })
+  const bv = new THREE.Vector3()
+  function placeBubbles() {
+    for (const b of bubbles) {
+      b.obj.getWorldPosition(bv)
+      bv.y += b.y
+      bv.project(camera)
+      const show = !tween && focused !== b.thing && bv.z < 1 && Math.abs(bv.x) < 1.1 && Math.abs(bv.y) < 1.1
+      b.el.style.transform = `translate(${((bv.x + 1) / 2) * W()}px, ${((1 - bv.y) / 2) * H()}px)`
+      b.el.classList.toggle('hide', !show)
+    }
+  }
 
   // ── 鉛筆立て：白い陶器のつつに鉛筆を数本 ──
   {
@@ -512,7 +560,6 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
       m.metalness = Math.min(m.metalness, 0.35); m.roughness = 1
       m.color.set(0xdedbd3)
       if (m.map && m.map.image) m.map = agedTexture(m.map)
-      if (m.emissive) glowMats.add(m)
     })
     radio.add(g.scene)
   })
@@ -526,10 +573,6 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     const t = clock.elapsedTime
     // 扇風機：ふだんは止まっている。ふれたときだけ、少し回って止まる
     if (blades) blades.rotation.z -= spinSpeed(spinT0 < 0 ? -1 : t - spinT0) * dt
-    // ふれられる物の光：4秒でゆっくり明るくなって、暗くなる
-    const pulse = 0.5 + 0.5 * Math.sin(t * (Math.PI * 2 / 4))
-    glows.forEach((g) => { g.material.opacity = 0.35 + 0.45 * pulse })
-    glowMats.forEach((m) => { m.emissive.setRGB(0.5 * pulse + 0.1, 0.38 * pulse + 0.07, 0.1 * pulse) })
     // ラジカセ：押すと 0.25秒だけ、2mm 沈んで戻る
     const pt = pressT0 < 0 ? 1 : (t - pressT0) / 0.25
     radio.position.y = -0.337 - (pt < 1 ? Math.sin(pt * Math.PI) * 0.002 : 0)
@@ -539,10 +582,24 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
       if (dustPos[i * 3 + 1] < -0.52) dustPos[i * 3 + 1] = 0.05
     }
     dustGeo.attributes.position.needsUpdate = true
-    if (!HOME) controls.update()
+    if (tween) {
+      const k = Math.min(1, (t - tween.t0) / tween.dur)
+      const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
+      camera.position.lerpVectors(tween.fromPos, tween.pos, e)
+      controls.target.lerpVectors(tween.fromTarget, tween.target, e)
+      camera.lookAt(controls.target)
+      if (k >= 1) {
+        const after = tween.after
+        tween = null
+        controls.enabled = true
+        after?.()
+      }
+    } else if (!HOME) controls.update()
+    placeBubbles()
     renderer.render(scene, camera)
   })
-  return () => {
+  const dispose = () => {
+    bubbles.forEach((b) => b.el.remove())
     removeEventListener('resize', onResize)
     renderer.domElement.removeEventListener('pointerdown', onDown)
     renderer.domElement.removeEventListener('pointerup', onUp)
@@ -552,5 +609,6 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     renderer.dispose()
     renderer.domElement.remove()
   }
+  return { dispose, unfocus }
 
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, radioOn } from './fanSound'
-import type { ExploreTime, Thing } from './scene'
+import type { ExploreTime, Mounted, Thing } from './scene'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
 const LINES: Record<Thing, string[]> = {
@@ -83,18 +83,21 @@ export function Explore({
       say(LINES.fan)
     }
   }
+  // カメラが物に寄っているか（寄っているときの「もどる」は、カメラを引くだけ）
+  const [focus, setFocus] = useState<Thing | null>(null)
+  const scene = useRef<Mounted | null>(null)
   const touchRef = useRef(onTouch)
   touchRef.current = onTouch
 
   useEffect(() => {
-    let dispose: (() => void) | null = null
     let alive = true
     import('./scene')
       .then(({ mount }) => {
         if (!alive || !hostRef.current) return
         loadFanSound(import.meta.env.BASE_URL)
-        dispose = mount(hostRef.current, {
+        scene.current = mount(hostRef.current, {
           time,
+          onFocus: (t) => alive && setFocus(t),
           onTouch: (t) => touchRef.current(t),
           base: import.meta.env.BASE_URL,
           onProgress: (p) => {
@@ -116,16 +119,17 @@ export function Explore({
       })
     return () => {
       alive = false
-      dispose?.()
+      scene.current?.dispose()
+      scene.current = null
     }
   }, [time])
 
   return (
-    <section className="scene explore">
+    <section className={`scene explore${ask !== 'off' ? ' asking' : ''}`}>
       <div ref={hostRef} className="explore-host" />
       <div className="explore-vignette" />
       <header className="explore-head">
-        <button type="button" className="back-btn" onClick={onBack} aria-label="もどる" title="もどる">
+        <button type="button" className="back-btn" onClick={() => (focus ? scene.current?.unfocus() : onBack())} aria-label="もどる" title="もどる">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
@@ -157,7 +161,7 @@ export function Explore({
           </div>
         </div>
       )}
-      {ready && <p className="explore-hint">指でまわす・ふたつの指で寄る・光っている物にふれる</p>}
+      {ready && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわす・ふたつの指で寄る・吹き出しや物にふれる'}</p>}
     </section>
   )
 }

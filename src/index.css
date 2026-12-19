@@ -2419,7 +2419,8 @@ div.cam-layer {
   position: absolute;
   left: 20px;
   right: 20px;
-  bottom: 50%;
+  /* 寄った物の下（物と重ならないように） */
+  bottom: 24%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -2462,13 +2463,13 @@ div.cam-layer {
   }
 }
 
-/* ラジカセにふれたときの問い（まん中に、ふだんの字幕と同じ字で。下に、はい・いいえ） */
+/* ラジカセにふれたときの問い（寄ったラジカセの下に、ふだんの字幕と同じ字で。下に、はい・いいえ） */
 .explore-ask {
   position: absolute;
   left: 20px;
   right: 20px;
-  top: 50%;
-  transform: translateY(-60%);
+  top: 70%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2481,4 +2482,79 @@ div.cam-layer {
 }
 .explore-ask-btns .btn {
   min-width: 112px;
+}
+
+/* ふれられる物の上に浮かぶ吹き出し（場所は3Dに合わせて毎こま動かす。押せる広さは 48px 四方） */
+.explore-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: opacity 0.5s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.explore-bubble.hide,
+.explore.asking .explore-bubble {
+  opacity: 0;
+  pointer-events: none;
+}
+.explore-bubble-in {
+  position: absolute;
+  left: -24px;
+  top: -48px;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: explore-bubble-float 2.8s ease-in-out infinite;
+}
+.explore-bubble-in i {
+  position: relative;
+  display: block;
+  min-width: 34px;
+  padding: 3px 9px 5px;
+  border-radius: 14px 15px 13px 16px / 13px 14px 15px 13px;
+  background: rgba(255, 246, 232, 0.9);
+  color: #5a3a2a;
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.explore-bubble-in i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -5px;
+  border: 6px solid transparent;
+  border-top-color: rgba(255, 246, 232, 0.9);
+  border-bottom: 0;
+}
+.explore-bubble:focus-visible .explore-bubble-in i {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@keyframes explore-bubble-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-bubble-in {
+    animation: none;
+  }
 }
