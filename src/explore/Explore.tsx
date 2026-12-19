@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { fanOn, loadFanSound } from './fanSound'
+import { fanOn, loadFanSound, radioOn } from './fanSound'
 import type { ExploreTime, Thing } from './scene'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
 const LINES: Record<Thing, string[]> = {
   fan: ['コードが繋がってない古い扇風機。', '……少しだけ、回った。'],
+  radio: [],
 }
+/** ラジカセにふれて、カチャ・サーーのあとに出す問い（の出るまでの間、ミリ秒） */
+const ASK_AFTER = 1400
 /** 次の行までの間と、最後の行を出しておく長さ（ミリ秒） */
 const LINE_GAP = 2600
 const LINE_STAY = 3200
@@ -14,7 +17,20 @@ const LINE_STAY = 3200
  * 探索する（試作）：屋根裏の断面模型を、指でまわして見る3Dの空間。
  * three.js とモデルは、この画面を開いたときにだけ読みこむ。光と窓の外は、ホームと同じ時間帯。
  */
-export function Explore({ time, onBack, onProgress, onReady }: { time: ExploreTime; onBack: () => void; onProgress?: (p: number) => void; onReady?: () => void }) {
+export function Explore({
+  time,
+  onBack,
+  onTape,
+  onProgress,
+  onReady,
+}: {
+  time: ExploreTime
+  onBack: () => void
+  /** ラジカセで「はい」：いつものテープの画面へ。この探索でふれた物を渡す（テープの声が、そのことにふれる） */
+  onTape?: (touched: Thing[]) => void
+  onProgress?: (p: number) => void
+  onReady?: () => void
+}) {
   // 読みこみの進み具合は、いつものロード画面にも知らせる（テープの巻きが進む）
   const cb = useRef({ onProgress, onReady })
   cb.current = { onProgress, onReady }
@@ -36,7 +52,32 @@ export function Explore({ time, onBack, onProgress, onReady }: { time: ExploreTi
     at(end + 1000, () => setSaid((v) => (v && v.key === key ? null : v)))
   }
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  // この探索でふれた物（テープの声が、そのことにふれる）
+  const touched = useRef<Thing[]>([])
+  // ラジカセ：カチャ・サーー（砂嵐）→「カセットテープを入れてみる？」
+  const [ask, setAsk] = useState<'off' | 'wait' | 'on'>('off')
+  const askRef = useRef(ask)
+  askRef.current = ask
+  const stopNoise = useRef<((fade?: number) => void) | null>(null)
+  useEffect(() => () => stopNoise.current?.(0.2), [])
+  const answer = (yes: boolean) => {
+    stopNoise.current?.(yes ? 0.4 : 0.8)
+    stopNoise.current = null
+    setAsk('off')
+    if (yes) onTape?.([...touched.current])
+  }
   const onTouch = (thing: Thing) => {
+    if (!touched.current.includes(thing)) touched.current.push(thing)
+    if (thing === 'radio') {
+      if (askRef.current !== 'off') return
+      timers.current.forEach(clearTimeout)
+      setSaid(null)
+      stopNoise.current = radioOn(import.meta.env.BASE_URL)
+      setAsk('wait')
+      timers.current.push(window.setTimeout(() => setAsk((a) => (a === 'wait' ? 'on' : a)), ASK_AFTER))
+      return
+    }
+    if (askRef.current !== 'off') return
     if (thing === 'fan') {
       fanOn(import.meta.env.BASE_URL)
       say(LINES.fan)
@@ -101,6 +142,19 @@ export function Explore({ time, onBack, onProgress, onReady }: { time: ExploreTi
               </p>
             )
           })}
+        </div>
+      )}
+      {ask === 'on' && (
+        <div className="explore-ask" role="dialog" aria-label="カセットテープを入れてみる？">
+          <p className="explore-line now">カセットテープを入れてみる？</p>
+          <div className="explore-ask-btns">
+            <button type="button" className="btn explore" onClick={() => answer(false)}>
+              いいえ
+            </button>
+            <button type="button" className="btn primary" onClick={() => answer(true)}>
+              はい
+            </button>
+          </div>
         </div>
       )}
       {ready && <p className="explore-hint">指でまわす・ふたつの指で寄る・光っている物にふれる</p>}

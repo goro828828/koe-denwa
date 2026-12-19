@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type Thing = 'fan'
+export type Thing = 'fan' | 'radio'
 export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
@@ -287,6 +287,8 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
   fanHit.position.y = 0.155
   fan.add(fanHit)
   const touchables = [{ thing: 'fan', obj: fanHit }]
+  const glowMats = new Set(fanMats)
+  const glows = [fanGlow]
 
   // 扇風機にふれたら：カチッ → 羽根が回りだし、少し回って、だんだん止まる（音の録音の長さに合わせる）
   let spinT0 = -1
@@ -317,6 +319,7 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
           if (spinning()) return
           spinT0 = clockNow()
         }
+        if (tc.thing === 'radio') pressT0 = clockNow()
         opts.onTouch?.(tc.thing)
         return
       }
@@ -337,6 +340,17 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     mat.position.y = 0.004; mat.castShadow = mat.receiveShadow = true
     radio.add(mat)
   }
+  // ラジカセもふれられる：同じ黄色っぽい光と、押しやすい当たり。押すと、ボタンを押したように少し沈む
+  const radioGlow = new THREE.Sprite(fanGlow.material.clone())
+  radioGlow.scale.set(0.42, 0.3, 1)
+  radioGlow.position.set(0, 0.07, 0.02)
+  radio.add(radioGlow)
+  glows.push(radioGlow)
+  const radioHit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.12), new THREE.MeshBasicMaterial({ visible: false }))
+  radioHit.position.y = 0.075
+  radio.add(radioHit)
+  touchables.push({ thing: 'radio', obj: radioHit })
+  let pressT0 = -1
 
   // ── 鉛筆立て：白い陶器のつつに鉛筆を数本 ──
   {
@@ -498,6 +512,7 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
       m.metalness = Math.min(m.metalness, 0.35); m.roughness = 1
       m.color.set(0xdedbd3)
       if (m.map && m.map.image) m.map = agedTexture(m.map)
+      if (m.emissive) glowMats.add(m)
     })
     radio.add(g.scene)
   })
@@ -513,8 +528,11 @@ export function mount(host: HTMLElement, opts: MountOpts): () => void {
     if (blades) blades.rotation.z -= spinSpeed(spinT0 < 0 ? -1 : t - spinT0) * dt
     // ふれられる物の光：4秒でゆっくり明るくなって、暗くなる
     const pulse = 0.5 + 0.5 * Math.sin(t * (Math.PI * 2 / 4))
-    fanGlow.material.opacity = 0.35 + 0.45 * pulse
-    fanMats.forEach((m) => { m.emissive.setRGB(0.5 * pulse + 0.1, 0.38 * pulse + 0.07, 0.1 * pulse) })
+    glows.forEach((g) => { g.material.opacity = 0.35 + 0.45 * pulse })
+    glowMats.forEach((m) => { m.emissive.setRGB(0.5 * pulse + 0.1, 0.38 * pulse + 0.07, 0.1 * pulse) })
+    // ラジカセ：押すと 0.25秒だけ、2mm 沈んで戻る
+    const pt = pressT0 < 0 ? 1 : (t - pressT0) / 0.25
+    radio.position.y = -0.337 - (pt < 1 ? Math.sin(pt * Math.PI) * 0.002 : 0)
     for (let i = 0; i < DUST; i++) {
       dustPos[i * 3] += Math.sin(t * 0.3 + dustSeed[i]) * 0.00008
       dustPos[i * 3 + 1] += Math.sin(t * 0.21 + dustSeed[i] * 1.7) * 0.00006 - 0.00002

@@ -41,6 +41,15 @@ export interface TapeCtx {
   weather?: string
   /** 答え方（テープを入れたときの設定）。文字のときは、答え方の説明や、声を前提にした頼み方を言いかえる */
   input?: 'voice' | 'text'
+  /** 探索（3Dの屋根裏）からラジカセでテープを入れたとき：その探索でふれた物（'fan'・'radio'） */
+  explored?: string[]
+}
+
+/** 探索のあとのテープ：未来の自分は、さっき屋根裏を見てまわっていたことを、なぜか知っている */
+function exploredLines(touched: string[]): string[] {
+  return touched.includes('fan')
+    ? ['……さっき、屋根裏を見てまわってたでしょ。', 'あの扇風機、コードが繋がってないのに……少し、回ったよね。']
+    : ['……さっき、屋根裏を見てまわってたでしょ。', 'ほこりっぽいけど……いい場所だよね、そこ。']
 }
 
 /** 録音のはずなのに、なぜか今の天気を言い当てる */
@@ -182,6 +191,7 @@ export function buildTape(c: TapeCtx): Step[] {
     opening,
     ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
+    ...(c.explored ? [{ kind: 'say', lines: exploredLines(c.explored) } as Step] : []),
     {
       kind: 'say',
       lines: [

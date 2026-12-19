@@ -5,13 +5,16 @@ import { audioCtx, wakeAudio } from '../lib/sound'
  * 「Old Metal Table Fan Switch On & Off」（Sagnik_Basu）から切り出したもの
  *  - click.mp3：頭のスイッチの音（0.4秒）
  *  - blades.mp3：回っている音から止まるまで（8秒。頭を1.2秒でふくらませ、回りだすように）
+ * ラジカセの音も録音：
+ *  - radio-click.mp3：カセットのボタンの「カチャ」。Freesound CC0「Boombox cassette buttons」（DSAron）から 0.9秒
+ *  - radio-static.mp3：「サーー」という砂嵐。Freesound CC0「Radio static」（clesquir）から 8秒（くり返して鳴らす）
  */
 let bufs: Promise<(AudioBuffer | null)[]> | null = null
 export function loadFanSound(base: string) {
   const c = audioCtx(false) ?? audioCtx()
   if (!c || bufs) return
   bufs = Promise.all(
-    ['click', 'blades'].map((n) =>
+    ['click', 'blades', 'radio-click', 'radio-static'].map((n) =>
       fetch(`${base}explore/sound/${n}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then((a) => c.decodeAudioData(a))
@@ -40,4 +43,47 @@ export function fanOn(base: string) {
     play(click, t, 0.9)
     play(blades, t + 0.12, 0.7)
   })
+}
+
+/** ラジカセ：カチャ、のあとに砂嵐（サーー）。止めるときは返り値をよぶ（すっと小さくなって消える） */
+export function radioOn(base: string): (fade?: number) => void {
+  wakeAudio()
+  const c = audioCtx()
+  if (!c) return () => {}
+  loadFanSound(base)
+  let stopped = false
+  let stopAt: ((fade: number) => void) | null = null
+  void bufs?.then(([, , click, noise]) => {
+    if (stopped) return
+    const t = c.currentTime + 0.02
+    if (click) {
+      const s = c.createBufferSource()
+      s.buffer = click
+      const g = c.createGain()
+      g.gain.value = 0.9
+      s.connect(g).connect(c.destination)
+      s.start(t)
+    }
+    if (!noise) return
+    const s = c.createBufferSource()
+    s.buffer = noise
+    s.loop = true
+    const g = c.createGain()
+    g.gain.setValueAtTime(0, t + 0.25)
+    g.gain.linearRampToValueAtTime(0.55, t + 0.6)
+    s.connect(g).connect(c.destination)
+    s.start(t + 0.25)
+    stopAt = (fade) => {
+      const n = c.currentTime
+      g.gain.cancelScheduledValues(n)
+      g.gain.setValueAtTime(g.gain.value, n)
+      g.gain.linearRampToValueAtTime(0, n + fade)
+      s.stop(n + fade + 0.05)
+    }
+  })
+  return (fade = 0.6) => {
+    if (stopped) return
+    stopped = true
+    stopAt?.(fade)
+  }
 }

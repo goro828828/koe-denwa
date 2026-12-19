@@ -146,7 +146,7 @@ export function App() {
     await lookWeather(true)
   }
 
-  const startTape = (first = false) => {
+  const startTape = (first = false, explored?: string[]) => {
     const index = tapes.length + 1
     const now = new Date()
     setScreen({
@@ -160,6 +160,7 @@ export function App() {
         lastAt: tapes[tapes.length - 1]?.at,
         weather: weatherOn && weather ? weather : undefined,
         input,
+        explored,
       },
       first,
     })
@@ -278,6 +279,7 @@ export function App() {
           onProgress={(p) => exploreLoad.current?.step(p)}
           onReady={() => exploreLoad.current?.done()}
           onBack={() => setScreen({ name: 'home' })}
+          onTape={(touched) => startTape(false, touched)}
         />
       )}
       {screen.name === 'tapes' && (
