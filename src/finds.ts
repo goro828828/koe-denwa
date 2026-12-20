@@ -23,7 +23,7 @@ export interface Item {
   found: string[]
   /** 見つけたあとのテープで、未来の自分が言う言葉 */
   told: string[]
-  /** テープで匂わせる言葉と、何本目のテープから匂わせてよいか（ないときは、匂わせなくても見つかる） */
+  /** テープの最後（さよならのあと）に匂わせる言葉と、何本目のテープから匂わせてよいか（ないときは、匂わせなくても見つかる） */
   hint?: { from: number; lines: string[] }
   /** これを見つけたあとでないと、見つからない */
   needs?: ItemId
@@ -36,7 +36,7 @@ export const ITEMS: Item[] = [
     place: 'cup',
     found: ['鉛筆立ての底に、小さな鍵が入っていた。', '……どこの鍵だろう。'],
     told: ['……あの鍵、見つけたんだね。', 'どこの鍵かは……まだ、内緒。'],
-    hint: { from: 3, lines: ['……ねえ。机の上の、鉛筆立て。', '底のほう、のぞいてみて。……いいもの、入ってるから。'] },
+    hint: { from: 2, lines: ['……あ、それと。', '机の上の、鉛筆立て。……底のほう、のぞいてみて。', 'いいもの、入ってるから。……じゃあ、またね。'] },
   },
   {
     id: 'ticket',
@@ -61,7 +61,7 @@ export const ITEMS: Item[] = [
     needs: 'photo',
     found: ['トランクのふたの裏に、手紙が一通はさまっていた。', '封は、まだ開いていない。'],
     told: ['……手紙、見つけちゃったか。', 'まだ、開けなくていいよ。……開けるときは、ちゃんと分かるから。'],
-    hint: { from: 6, lines: ['……ねえ。トランクの、ふたの裏。', '見たこと、ある？ ……ちょっとした、すき間があるんだ。'] },
+    hint: { from: 6, lines: ['……あ、それと。', 'トランクの、ふたの裏。見たこと、ある？', '……ちょっとした、すき間があるんだ。……じゃあ、またね。'] },
   },
   {
     id: 'button',
@@ -112,18 +112,23 @@ export function findAt(f: Finds, place: ItemPlace, now = new Date()): Item | und
   return place === 'drawer' ? items[Math.floor(Math.random() * items.length)] : items[0]
 }
 
-/** テープに差しこむ話題：見つけたのにまだ話していない小物（見つけた順）→ まだ匂わせていない小物 の順に1つ */
+/**
+ * テープに差しこむ話題。1本に、それぞれ1つまで：
+ *  - told：見つけたのにまだ話していない小物（見つけた順）。途中の小話のかわりに
+ *  - hint：まだ匂わせていない小物。テープの最後、さよならのあとに「……あ、それと。」と
+ */
 export type Topic = { kind: 'told' | 'hint'; id: ItemId; lines: string[] }
-export function nextTopic(f: Finds, index: number): Topic | undefined {
+export function nextTopic(f: Finds): Topic | undefined {
   const told = ITEMS.filter((it) => f.found[it.id] && !f.told.includes(it.id)).sort((a, b) => f.found[a.id].localeCompare(f.found[b.id]))[0]
-  if (told) return { kind: 'told', id: told.id, lines: told.told }
+  return told && { kind: 'told', id: told.id, lines: told.told }
+}
+export function nextHint(f: Finds, index: number): Topic | undefined {
   const hint = ITEMS.find((it) => it.hint && index >= it.hint.from && !f.hinted.includes(it.id) && !f.found[it.id] && (!it.needs || f.found[it.needs]))
-  if (hint && hint.hint) return { kind: 'hint', id: hint.id, lines: hint.hint.lines }
-  return undefined
+  return hint?.hint && { kind: 'hint', id: hint.id, lines: hint.hint.lines }
 }
 
 /** テープを聞き終えたら、話した・匂わせたことを残す */
-export function afterTape(f: Finds, t: Topic | undefined): Finds {
-  if (!t) return f
-  return t.kind === 'told' ? { ...f, told: [...f.told, t.id] } : { ...f, hinted: [...f.hinted, t.id] }
+export function afterTape(f: Finds, ...ts: (Topic | undefined)[]): Finds {
+  for (const t of ts) if (t) f = t.kind === 'told' ? { ...f, told: [...f.told, t.id] } : { ...f, hinted: [...f.hinted, t.id] }
+  return f
 }

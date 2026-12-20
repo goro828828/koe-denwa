@@ -8,7 +8,7 @@ import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
 import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { afterTape, nextTopic } from './finds'
+import { afterTape, nextHint, nextTopic } from './finds'
 import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
@@ -149,7 +149,9 @@ export function App() {
 
   const startTape = (first = false, explored?: string[]) => {
     const index = tapes.length + 1
-    const topic = nextTopic(loadFinds(), index)
+    const finds = loadFinds()
+    const topic = nextTopic(finds)
+    const hint = nextHint(finds, index)
     const now = new Date()
     setScreen({
       name: 'play',
@@ -164,6 +166,7 @@ export function App() {
         input,
         explored,
         topic,
+        hint,
       },
       first,
     })
@@ -193,7 +196,7 @@ export function App() {
       const next = [...tapes.map((t) => (t.id === ctx.returning?.id ? { ...t, returnedAt: now } : t)), tape]
       setTapes(next)
       saveTapes(next)
-      if (ctx.topic) saveFinds(afterTape(loadFinds(), ctx.topic))
+      if (ctx.topic || ctx.hint) saveFinds(afterTape(loadFinds(), ctx.topic, ctx.hint))
       setScreen({ name: 'done', tape })
     },
     [screen, tapes],
