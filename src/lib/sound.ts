@@ -22,14 +22,26 @@ export function audioCtx(wake = true): AudioContext | null {
   return wake ? ac() : ctx
 }
 
+/**
+ * iPhone の音の扱い。ふだんは「まわりの音」（マナーモードなら鳴らさない・ほかのアプリの音楽を止めない）。
+ * ただし「まわりの音」のままだとマイクが使えないので、マイクを使うあいだだけ「録音もする」に切り替える
+ */
+let micOn = false
+function setSession(type: string) {
+  try {
+    const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+    if (s && s.type !== type) s.type = type
+  } catch {}
+}
+export function micSession(on: boolean) {
+  micOn = on
+  setSession(on ? 'play-and-record' : 'ambient')
+}
+
 /** 音を出せるようにしておく（iPhone は、タップの中で一度起こしておかないと、あとで鳴らない） */
 let unlocked = false
 export function wakeAudio() {
-  // iPhone：音は「まわりの音」として扱う（マナーモードなら鳴らさない・ほかのアプリの音楽を止めない）
-  try {
-    const s = (navigator as unknown as { audioSession?: { type: string } }).audioSession
-    if (s && s.type !== 'ambient') s.type = 'ambient'
-  } catch {}
+  if (!micOn) setSession('ambient')
   const c = ac()
   if (c && !unlocked) {
     unlocked = true
