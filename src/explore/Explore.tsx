@@ -30,12 +30,15 @@ const LINE_STAY = 3200
  */
 export function Explore({
   time,
+  sky,
   onBack,
   onTape,
   onProgress,
   onReady,
 }: {
   time: ExploreTime
+  /** 窓の外の天気（ホームと同じ） */
+  sky?: string | null
   onBack: () => void
   /** ラジカセで「はい」：いつものテープの画面へ。この探索でふれた物を渡す（テープの声が、そのことにふれる） */
   onTape?: (touched: Thing[]) => void
@@ -158,6 +161,12 @@ export function Explore({
   const touchRef = useRef(onTouch)
   touchRef.current = onTouch
 
+  // 天気は、あとから分かることもある（開いてから調べ終わったとき）
+  const skyRef = useRef(sky ?? null)
+  useEffect(() => {
+    skyRef.current = sky ?? null
+    scene.current?.setSky(sky ?? null)
+  }, [sky])
   useEffect(() => {
     let alive = true
     import('./scene')
@@ -166,6 +175,7 @@ export function Explore({
         loadFanSound(import.meta.env.BASE_URL)
         scene.current = mount(hostRef.current, {
           time,
+          sky: skyRef.current,
           onFocus: (t) => {
             if (!alive) return
             setFocus(t)

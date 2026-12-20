@@ -74,9 +74,9 @@ export function App() {
   const [weather, setWeather] = useState<string | null>(null)
   const [weatherState, setWeatherState] = useState<'idle' | 'busy' | 'fail'>('idle')
   const [windy, setWindy] = useState(false)
-  // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書）だけ。テープを回すときは止める
+  // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書・探索）だけ。テープを回すときは止める
   const [ambientOn, setAmbientOn] = useState(loadAmbientOn)
-  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual'
+  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore'
   const sky = FORCE_SKY ?? (weatherOn ? weather : null)
   useEffect(() => {
     if (!inAttic || !ambientOn) {
@@ -283,6 +283,7 @@ export function App() {
       {screen.name === 'explore' && (
         <Explore
           time={FORCE_TIME ?? timeOfDay(new Date().getHours())}
+          sky={sky}
           onProgress={(p) => exploreLoad.current?.step(p)}
           onReady={() => exploreLoad.current?.done()}
           onBack={() => setScreen({ name: 'home' })}

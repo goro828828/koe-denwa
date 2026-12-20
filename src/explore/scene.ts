@@ -10,9 +10,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[] }
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
-export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void }
+export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
 export function mount(host: HTMLElement, opts: MountOpts): Mounted {
@@ -100,9 +100,72 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     skyTex[t] = tx
   }
   // 窓の穴だけをおおう大きさ（屋根の上からはみ出して見えないように）
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), new THREE.MeshBasicMaterial({ toneMapped: false }))
+  // 景色の写真の上に、ホームと同じ天気（くもり・雨・雪の色、雨すじ・ガラスの雨粒・雪、晴れた夜の星）を描き重ねる
+  const SKY_W = 464, SKY_H = 570
+  const skyCanvas = document.createElement('canvas')
+  skyCanvas.width = SKY_W; skyCanvas.height = SKY_H
+  const skyCtx = skyCanvas.getContext('2d')
+  const skyCanvasTex = new THREE.CanvasTexture(skyCanvas)
+  skyCanvasTex.colorSpace = THREE.SRGBColorSpace
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), new THREE.MeshBasicMaterial({ toneMapped: false, map: skyCanvasTex }))
   sky.position.set(0.025, -0.09, -0.95)
   scene.add(sky)
+  let weather = opts.sky ?? null
+  let timeNow = opts.time
+  const drops = Array.from({ length: 60 }, () => ({ x: Math.random() * SKY_W, y: Math.random() * SKY_H, v: 700 + Math.random() * 450, l: 14 + Math.random() * 18 }))
+  const beads = Array.from({ length: 22 }, () => ({ x: Math.random() * SKY_W, y: Math.random() * SKY_H, r: 2 + Math.random() * 3.5, v: Math.random() < 0.3 ? 8 + Math.random() * 16 : 0 }))
+  const flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * SKY_W, y: Math.random() * SKY_H, v: 30 + Math.random() * 40, r: 1.6 + Math.random() * 2.6, p: Math.random() * 6 }))
+  const stars = Array.from({ length: 22 }, (_, i) => ({ x: 12 + ((i * 97) % (SKY_W - 24)), y: 10 + ((i * 53) % (SKY_H * 0.5)), r: 0.8 + (i % 3) * 0.5, p: i * 0.7 }))
+  let skyLast = -1
+  function drawSky(t, dt) {
+    // 動きのない天気は、写真が読みこまれたときに一度だけ描けばよい
+    const moving = weather === '雨' || weather === '雪' || (timeNow === 'night' && weather !== '雨' && weather !== 'くもり')
+    const img = skyTex[timeNow].image
+    if (!img || !img.width) return
+    if (!moving && skyLast >= 0) return
+    if (moving && t - skyLast < 1 / 30) return
+    dt = skyLast < 0 ? 0 : Math.min(0.1, t - skyLast)
+    skyLast = t
+    const g = skyCtx
+    g.drawImage(img, 0, 0, SKY_W, SKY_H)
+    if (timeNow === 'night' && weather !== '雨' && weather !== 'くもり') {
+      for (const st of stars) {
+        g.fillStyle = `rgba(255,248,230,${0.3 + 0.35 * Math.sin(t * 1.3 + st.p)})`
+        g.beginPath(); g.arc(st.x, st.y, st.r, 0, 7); g.fill()
+      }
+    }
+    if (weather === 'くもり' || weather === '雨' || weather === '雪') {
+      const grey = weather === '雨' ? [70, 78, 90, 0.55] : weather === '雪' ? [200, 206, 214, 0.45] : [150, 156, 166, 0.5]
+      const gr = g.createLinearGradient(0, 0, 0, SKY_H)
+      gr.addColorStop(0, `rgba(${grey[0]},${grey[1]},${grey[2]},${grey[3]})`)
+      gr.addColorStop(1, `rgba(${grey[0]},${grey[1]},${grey[2]},0.25)`)
+      g.fillStyle = gr; g.fillRect(0, 0, SKY_W, SKY_H)
+    }
+    if (weather === '雨') {
+      g.strokeStyle = 'rgba(200,210,225,0.4)'; g.lineWidth = 1.4
+      g.beginPath()
+      for (const d of drops) {
+        d.y += d.v * dt; d.x -= d.v * dt * 0.12
+        if (d.y > SKY_H) { d.y = -20; d.x = Math.random() * (SKY_W + 60) }
+        g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * 0.12, d.y + d.l)
+      }
+      g.stroke()
+      for (const b of beads) {
+        b.y += b.v * dt; if (b.y > SKY_H) b.y = 0
+        g.fillStyle = 'rgba(230,236,245,0.3)'
+        g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill()
+      }
+    }
+    if (weather === '雪') {
+      g.fillStyle = 'rgba(255,255,255,0.85)'
+      for (const f of flakes) {
+        f.y += f.v * dt; f.x += Math.sin(t + f.p) * 0.4
+        if (f.y > SKY_H) { f.y = -10; f.x = Math.random() * SKY_W }
+        g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill()
+      }
+    }
+    skyCanvasTex.needsUpdate = true
+  }
 
   // 見えない天井：模型には天井がないので、影だけを落とす板を置き、光が窓からだけ入るようにする
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.02, 2.0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
@@ -579,17 +642,22 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     evening: { bg: 0x2e1d14, hemi: [0xffd2a8, 0x4a3020, 2.3], sun: [0xffa060, 5.0, [-0.1, 0.7, -2.4]], front: 0.95, lamp: 0, dust: 0.7 },
     night: { bg: 0x10152a, hemi: [0xa4b2e0, 0x34304a, 2.0], sun: [0xb4c4ff, 2.0, [0.3, 1.0, -2.4]], front: 0.7, lamp: 0, dust: 0.35 },
   }
+  // 天気の悪い日は、窓から入る光を弱める（雨・くもりは日だまりもほこりも薄く、雪は少し青白く）
+  const WEATHER_LIGHT = { 雨: { sun: 0.3, hemi: 0.72, dust: 0 }, くもり: { sun: 0.5, hemi: 0.85, dust: 0.15 }, 雪: { sun: 0.6, hemi: 0.95, dust: 0.2 } }
   function setTime(t) {
+    timeNow = t
+    skyLast = -1
     const c = TIMES[t]
+    const w = WEATHER_LIGHT[weather] ?? { sun: 1, hemi: 1, dust: 1 }
     scene.background = new THREE.Color(c.bg)
     host.style.background = '#' + scene.background.getHexString()
-    hemi.color.set(c.hemi[0]); hemi.groundColor.set(c.hemi[1]); hemi.intensity = c.hemi[2]
-    sun.color.set(c.sun[0]); sun.intensity = c.sun[1]; sun.position.set(...c.sun[2])
+    hemi.color.set(c.hemi[0]); hemi.groundColor.set(c.hemi[1]); hemi.intensity = c.hemi[2] * w.hemi
+    sun.color.set(c.sun[0]); sun.intensity = c.sun[1] * w.sun; sun.position.set(...c.sun[2])
     front.intensity = c.front
     lamp.intensity = c.lamp
-    dust.material.opacity = c.dust
+    dust.material.opacity = c.dust * w.dust
     dust.material.color.set(c.sun[0])
-    sky.material.map = skyTex[t]; sky.material.needsUpdate = true
+    if (weather === '雪') sun.color.lerp(new THREE.Color(0xdde8ff), 0.5)
   }
   setTime(opts.time)
 
@@ -704,6 +772,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
         after?.()
       }
     } else if (!HOME) controls.update()
+    drawSky(t)
     placeBubbles()
     renderer.render(scene, camera)
   })
@@ -724,6 +793,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     setEnabled: (thing, on) => { if (on) enabled.add(thing); else enabled.delete(thing) },
     setOpen: (thing, open) => { if (thing in openTo) openTo[thing] = open ? 1 : 0 },
     shake: (thing) => { if (thing in shakeT0) shakeT0[thing] = clockNow() },
+    setSky: (s) => { if (s === weather) return; weather = s; setTime(timeNow) },
   }
 
 }
