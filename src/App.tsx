@@ -88,7 +88,7 @@ export function App() {
     startAmbient(ambientPlan(sky, time, now.getMonth() + 1, windy))
   }, [inAttic, ambientOn, sky, windy])
   // 取扱説明書を読んでいるあいだは、まわりの音を少し小さく
-  useEffect(() => setAmbientLevel(screen.name === 'manual' ? 0.55 : 1), [screen.name])
+  useEffect(() => setAmbientLevel(screen.name === 'manual' ? 0.3 : 1), [screen.name])
   // 音は、はじめて画面にふれたときから鳴る（ブラウザの決まりで、ふれる前は鳴らせない）
   useEffect(() => {
     // iPhone は pointerdown では起きないことがあるので、touchend / click でも起こす（鳴りだすまで）
