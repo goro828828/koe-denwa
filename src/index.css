@@ -1749,6 +1749,15 @@ div.cam-layer {
   background: var(--night);
   overflow: hidden;
 }
+/* マウスのとき：画面の左右で、めくれる向きの矢印 */
+html[data-turn='prev'],
+html[data-turn='prev'] * {
+  cursor: w-resize;
+}
+html[data-turn='next'],
+html[data-turn='next'] * {
+  cursor: e-resize;
+}
 .m-book {
   position: relative;
   display: flex;

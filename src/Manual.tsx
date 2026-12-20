@@ -4,7 +4,7 @@ import { loadPageTurn, pageTurn } from './lib/sound'
 /**
  * ラジカセの取扱説明書（ホームの左上から開く）。
  * 90年代の家電の説明書のような、白っぽい紙の冊子。どのページも同じ大きさ（320×500 で作って、画面に合わせて拡大縮小）。
- * 左右にはらってめくる（めくると、紙の音）。下の ○○○ でも移れる。右の端には、章の見出しのツメ。
+ * 左右にはらってめくる（めくると、紙の音）。画面の右を押す（パソコンはクリック、スマホはタップ）と次のページ、左を押すと前のページ。下の ○○○ でも移れる。右の端には、章の見出しのツメ。
  * 各ページは、実際の画面の写真（public/manual/）に、引き出し線で名前を書きこんだ図と、短い説明。
  * 余白の鉛筆の書きこみ（モギハ・ペン字）は、前にこのラジカセを使っていた誰かのもの。
  */
@@ -507,6 +507,31 @@ export function Manual({ onBack }: { onBack: () => void }) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
+  }, [goTo])
+  // 画面の右を押すと次のページ、左を押すと前のページ（パソコンはクリック、スマホはタップ）。
+  // 画面の端（冊子の外）でもめくれるように、画面全体で受ける。
+  // ボタン・リンク・上の見出しを押したときはめくらない。はらってめくったときは click が来ないので重ならない
+  useEffect(() => {
+    const skip = (t: EventTarget | null) => !(t instanceof Element) || !!t.closest('button, a, input, textarea, .cards-head, .m-pager, [role="dialog"]')
+    const side = (x: number) => (x < window.innerWidth / 2 ? -1 : 1)
+    const click = (e: MouseEvent) => {
+      if (e.button !== 0 || skip(e.target)) return
+      goTo(Math.max(0, Math.min(PAGES.length - 1, pageRef.current + side(e.clientX))))
+    }
+    // マウスのときは、押すとどちらへめくれるか、矢印の形で見せる
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const d = side(e.clientX)
+      const end = d < 0 ? pageRef.current === 0 : pageRef.current === PAGES.length - 1
+      document.documentElement.dataset.turn = skip(e.target) || end ? '' : d < 0 ? 'prev' : 'next'
+    }
+    window.addEventListener('click', click)
+    window.addEventListener('pointermove', move)
+    return () => {
+      window.removeEventListener('click', click)
+      window.removeEventListener('pointermove', move)
+      delete document.documentElement.dataset.turn
+    }
   }, [goTo])
   return (
     <section className="scene manual">
