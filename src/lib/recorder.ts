@@ -1,6 +1,7 @@
 /**
  * 声を録る（最長10秒）。マイクは録音のあいだだけ使い、終わったらすぐ止める。
  */
+import { micSession } from './sound'
 export const MAX_SEC = 10
 
 export const canRecord = () =>
@@ -21,7 +22,14 @@ export interface Recording {
 }
 
 export async function startRecording(): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  micSession(true)
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch (e) {
+    micSession(false)
+    throw e
+  }
   const type = pickType()
   const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
   const chunks: Blob[] = []
@@ -30,6 +38,7 @@ export async function startRecording(): Promise<Recording> {
   const done = new Promise<{ blob: Blob; sec: number }>((resolve) => {
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop())
+      micSession(false)
       resolve({ blob: new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), sec: Math.min(MAX_SEC, (performance.now() - started) / 1000) })
     }
   })
@@ -47,11 +56,14 @@ export async function startRecording(): Promise<Recording> {
 /** マイクを使ってよいか、先に聞いておく（許可されたら、すぐにマイクを止める）。使えるなら true */
 export async function askMic(): Promise<boolean> {
   if (!canRecord()) return false
+  micSession(true)
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     stream.getTracks().forEach((t) => t.stop())
     return true
   } catch {
     return false
+  } finally {
+    micSession(false)
   }
 }

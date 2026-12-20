@@ -384,18 +384,23 @@ export function Player({
     clunk()
     press({ text: t.slice(0, TEXT_MAX) })
   }
-  // 答え方を切り替える（声にするときは、その場でマイクの許可を聞く。だめなら文字のまま）
-  const toggleInput = async () => {
+  // 答え方を切り替える。押したらすぐ切り替わる（声にするときのマイクの許可は、そのあとで聞く。
+  // 許可を待ってから切り替えると、iPhone では返事が来ないまま、文字から戻れないことがあった）。
+  // マイクがない端末だけは、文字のまま。許可されなかったときは、録音を押したところで文字に戻して、そう伝える
+  const toggleInput = () => {
     if (mode === 'recording') return
     if (input === 'voice') {
       onInput('text')
       setSwitchNote('')
       return
     }
-    if (await askMic()) {
-      onInput('voice')
-      setSwitchNote('')
-    } else setSwitchNote('マイクが使えないので、文字のままにしています')
+    if (!canRecord()) {
+      setSwitchNote('この端末ではマイクが使えないので、文字のままにしています')
+      return
+    }
+    onInput('voice')
+    setSwitchNote('')
+    void askMic()
   }
   useEffect(() => {
     if (!switchNote) return
@@ -557,7 +562,7 @@ export function Player({
         <button
           type="button"
           className={`input-toggle ${input}`}
-          onClick={() => void toggleInput()}
+          onClick={toggleInput}
           disabled={mode === 'recording'}
           aria-label={input === 'voice' ? '答え方：声。押すと、文字で答える' : '答え方：文字。押すと、声で答える'}
           title={input === 'voice' ? '押すと、文字で答える' : '押すと、声で答える'}
