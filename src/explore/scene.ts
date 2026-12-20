@@ -9,10 +9,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type Thing = 'fan' | 'radio' | 'cup'
+export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
 export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[] }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
-export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void }
+export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
 export function mount(host: HTMLElement, opts: MountOpts): Mounted {
@@ -320,6 +320,8 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   const FOCUS = {
     fan: { obj: () => fan, y: 0.155, w: 0.15, h: 0.31, fill: 0.5 },
     cup: { obj: () => pencil, y: 0.035, w: 0.07, h: 0.07, fill: 0.3 },
+    trunk: { obj: () => trunk, y: 0.12, w: 0.26, h: 0.4, fill: 0.46 },
+    drawer: { obj: () => drawer, y: 0.0, w: 0.24, h: 0.2, fill: 0.62 },
     radio: { obj: () => radio, y: 0.07, w: 0.24, h: 0.15, fill: 0.62 },
   }
   // 物が、画面の縦横どちらにも fill の割合で収まる距離
@@ -387,11 +389,94 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   cupHit.position.y = 0.04
   pencil.add(cupHit)
   touchables.push({ thing: 'cup', obj: cupHit })
+  // ── トランク：部屋の左手前の床。濃い茶色の革に、真鍮の角金具と留め金、ふたにラベル。ふたは奥へ開く ──
+  // （部屋のモデルからは切り取ってある：x -0.595〜-0.366・z 0.565〜0.86）
+  function leatherTexture(base) {
+    const w = 256, h = 256
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const g = c.getContext('2d')
+    g.fillStyle = base; g.fillRect(0, 0, w, h)
+    blotches(g, w, h, 40, '20,10,4', 0.15, 0.45, 0.05, 0.25)    // 黒ずみ
+    blotches(g, w, h, 30, '150,105,65', 0.08, 0.25, 0.03, 0.15) // 擦れて色が抜けたところ
+    specks(g, w, h, 900, '15,8,3', 1.3)
+    scratches(g, w, h, 160, '190,140,90', 12)                   // ひび
+    return toTex(c)
+  }
+  const leather = new THREE.MeshStandardMaterial({ map: leatherTexture('#5c3c26'), roughness: 0.75 })
+  const brass = new THREE.MeshStandardMaterial({ map: paintTexture('#a8874a', { rust: 1.2, yellow: 0.2 }), roughness: 0.45, metalness: 0.75 })
+  const lining = new THREE.MeshStandardMaterial({ map: leatherTexture('#5a2420'), roughness: 0.95, side: THREE.BackSide })
+  const liningFront = new THREE.MeshStandardMaterial({ map: leatherTexture('#5a2420'), roughness: 0.95 })
+  const paper = new THREE.MeshStandardMaterial({ map: paintTexture('#a89878', { rust: 0, yellow: 1.2 }), roughness: 0.95 })
+  const TW = 0.215, TD = 0.28, TH = 0.15, LH = 0.058, TT = 0.008
+  const trunk = new THREE.Group()
+  trunk.position.set(-0.48, FLOOR, 0.71)
+  scene.add(trunk)
+  const trunkLid = new THREE.Group()
+  {
+    const add = (parent, m, x, y, z) => { m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m }
+    // 箱：底と4つの壁（中が見えるように、ふたのない箱）。内側には赤茶色の布
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TW, TT, TD), leather), 0, TT / 2, 0)
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TT, TH, TD), leather), -TW / 2 + TT / 2, TH / 2, 0)
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TT, TH, TD), leather), TW / 2 - TT / 2, TH / 2, 0)
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TW, TH, TT), leather), 0, TH / 2, -TD / 2 + TT / 2)
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TW, TH, TT), leather), 0, TH / 2, TD / 2 - TT / 2)
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(TW - TT * 2.2, TH - TT, TD - TT * 2.2), lining), 0, TT + (TH - TT) / 2 - 0.0005, 0)
+    // ふた：奥の上の辺を軸に開く。裏は布
+    trunkLid.position.set(0, TH, -TD / 2)
+    trunk.add(trunkLid)
+    const lid = add(trunkLid, new THREE.Mesh(new THREE.BoxGeometry(TW + 0.004, LH, TD + 0.004), [leather, leather, leather, liningFront, leather, leather]), 0, LH / 2, TD / 2)
+    lid.castShadow = true
+    // ふたのラベル（黄ばんだ紙）
+    add(trunkLid, new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.002, 0.1), paper), 0.02, LH + 0.001, TD / 2 - 0.01)
+    // 真鍮の角金具（箱の下の4つの角と、ふたの4つの角）と、前の留め金
+    const cap = () => new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.026), brass)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      add(trunk, cap(), sx * (TW / 2 - 0.011), 0.011, sz * (TD / 2 - 0.011))
+      add(trunkLid, cap(), sx * (TW / 2 - 0.011), LH - 0.011, TD / 2 + sz * (TD / 2 - 0.011))
+    }
+    add(trunk, new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.036, 0.006), brass), 0, TH - 0.014, TD / 2 + 0.002)
+    add(trunkLid, new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.02, 0.006), brass), 0, LH * 0.4, TD + 0.004)
+    // 革の持ち手（左右）
+    for (const sx of [-1, 1]) add(trunk, new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 12, Math.PI), leather), sx * (TW / 2 + 0.003), TH * 0.62, 0).rotation.set(0, Math.PI / 2, 0)
+  }
+  const trunkHit = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.02, TH + LH + 0.02, TD + 0.02), new THREE.MeshBasicMaterial({ visible: false }))
+  trunkHit.position.y = (TH + LH) / 2
+  trunk.add(trunkHit)
+  touchables.push({ thing: 'trunk', obj: trunkHit })
+
+  // ── 机の引き出し（右の袖の上の段）：手前にすべり出る。奥は暗い空洞 ──
+  // （部屋のモデルからは前板を切り取ってある：x 0.097〜0.243・y -0.443〜-0.362）
+  const DW = 0.146, DH = 0.081, DD = 0.15
+  const drawer = new THREE.Group()
+  drawer.position.set(0.17, -0.4025, -0.49)
+  scene.add(drawer)
+  const drawerBox = new THREE.Group()
+  drawer.add(drawerBox)
+  {
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 1, side: THREE.BackSide })
+    const cav = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.004, DH + 0.004, DD + 0.02), dark)
+    cav.position.z = -DD / 2 - 0.004
+    drawer.add(cav)
+    const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; drawerBox.add(m); return m }
+    add(new THREE.Mesh(new THREE.BoxGeometry(DW - 0.004, DH - 0.004, 0.012), woodDark), 0, 0, 0)          // 前板
+    add(new THREE.Mesh(new THREE.BoxGeometry(DW - 0.02, 0.005, DD), woodDark), 0, -DH / 2 + 0.008, -DD / 2)  // 底
+    for (const sx of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.005, DH - 0.02, DD), woodDark), sx * (DW / 2 - 0.012), -0.006, -DD / 2)
+    add(new THREE.Mesh(new THREE.BoxGeometry(DW - 0.02, DH - 0.02, 0.005), woodDark), 0, -0.006, -DD)
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.01), brass), 0, 0.003, 0.011)                 // 取っ手
+  }
+  const drawerHit = new THREE.Mesh(new THREE.BoxGeometry(DW + 0.04, DH + 0.04, 0.06), new THREE.MeshBasicMaterial({ visible: false }))
+  drawer.add(drawerHit)
+  touchables.push({ thing: 'drawer', obj: drawerHit })
+
+  // 開け閉め（0〜1 を、ゆっくり追いかける）と、鍵がかかっているときの揺れ
+  const openness = { trunk: 0, drawer: 0 }, openTo = { trunk: 0, drawer: 0 }
+  const shakeT0 = { trunk: -1, drawer: -1 }
+
   // いま、ふれられる物
   const enabled = new Set(opts.enabled ?? ['fan', 'radio'])
 
   // ── 吹き出し：ふれられる物の上に、小さな「…」の吹き出しが浮かぶ。吹き出しにふれても、物にふれたのと同じ ──
-  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' } }
+  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' }, trunk: { obj: trunk, y: 0.3, label: 'トランクにふれる' }, drawer: { obj: drawer, y: 0.1, label: '机の引き出しにふれる' } }
   const bubbles = Object.entries(BUBBLE).map(([thing, b]) => {
     const el = document.createElement('button')
     el.type = 'button'
@@ -587,6 +672,16 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     const t = clock.elapsedTime
     // 扇風機：ふだんは止まっている。ふれたときだけ、少し回って止まる
     if (blades) blades.rotation.z -= spinSpeed(spinT0 < 0 ? -1 : t - spinT0) * dt
+    // トランクのふた・引き出し：開ける・閉める（およそ0.8秒）。鍵がかかっているときは、がたっと揺れる
+    for (const k of ['trunk', 'drawer']) openness[k] += (openTo[k] - openness[k]) * Math.min(1, dt * 4.5)
+    trunkLid.rotation.x = -1.75 * openness.trunk
+    drawerBox.position.z = 0.1 * openness.drawer
+    for (const k of ['trunk', 'drawer']) {
+      const st = shakeT0[k] < 0 ? 1 : (t - shakeT0[k]) / 0.45
+      const w = st < 1 ? Math.sin(st * Math.PI * 6) * (1 - st) : 0
+      if (k === 'trunk') trunkLid.position.y = TH + Math.max(0, w) * 0.004
+      else drawerBox.position.z += w * 0.004
+    }
     // ラジカセ：押すと 0.25秒だけ、2mm 沈んで戻る
     const pt = pressT0 < 0 ? 1 : (t - pressT0) / 0.25
     radio.position.y = -0.337 - (pt < 1 ? Math.sin(pt * Math.PI) * 0.002 : 0)
@@ -623,6 +718,12 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     renderer.dispose()
     renderer.domElement.remove()
   }
-  return { dispose, unfocus, setEnabled: (thing, on) => { if (on) enabled.add(thing); else enabled.delete(thing) } }
+  return {
+    dispose,
+    unfocus,
+    setEnabled: (thing, on) => { if (on) enabled.add(thing); else enabled.delete(thing) },
+    setOpen: (thing, open) => { if (thing in openTo) openTo[thing] = open ? 1 : 0 },
+    shake: (thing) => { if (thing in shakeT0) shakeT0[thing] = clockNow() },
+  }
 
 }

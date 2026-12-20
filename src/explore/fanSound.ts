@@ -8,6 +8,10 @@ import { audioCtx, wakeAudio } from '../lib/sound'
  * ラジカセの音も録音：
  *  - radio-click.mp3：カセットのボタンの「カチャ」。Freesound CC0「Boombox cassette buttons」（DSAron）から 0.9秒
  *  - radio-static.mp3：「サーー」という砂嵐。Freesound CC0「Radio static」（clesquir）から 8秒（くり返して鳴らす）
+ * トランク・引き出しの音も録音（Freesound CC0）：
+ *  - trunk-open.mp3・trunk-close.mp3：「Old_Suitcase_Latch_open／lock」（tmkappelt）
+ *  - locked.mp3：鍵のかかった引き出しが、がたっと鳴る「Cajon_Trabado Locked_Drawer」（eldiariosonoro_）から 0.8秒
+ *  - drawer-open.mp3・drawer-close.mp3：「Wooden_Drawer_open_close_1」（Rudmer_Rotteveel）の開ける・閉めるところ
  */
 let bufs: Promise<(AudioBuffer | null)[]> | null = null
 export function loadFanSound(base: string) {
@@ -86,4 +90,29 @@ export function radioOn(base: string): (fade?: number) => void {
     stopped = true
     stopAt?.(fade)
   }
+}
+
+/** ひとつだけ鳴らす短い音（はじめて鳴らすときに読みこむ） */
+const sfx = new Map<string, Promise<AudioBuffer | null>>()
+export function playSfx(base: string, name: string, vol = 0.85) {
+  wakeAudio()
+  const c = audioCtx()
+  if (!c) return
+  if (!sfx.has(name))
+    sfx.set(
+      name,
+      fetch(`${base}explore/sound/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then((a) => c.decodeAudioData(a))
+        .catch(() => null),
+    )
+  void sfx.get(name)!.then((b) => {
+    if (!b) return
+    const s = c.createBufferSource()
+    s.buffer = b
+    const g = c.createGain()
+    g.gain.value = vol
+    s.connect(g).connect(c.destination)
+    s.start()
+  })
 }
