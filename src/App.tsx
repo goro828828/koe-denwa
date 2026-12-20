@@ -6,7 +6,7 @@ import { Manual } from './Manual'
 import { Wake } from './Wake'
 import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
-import { ambientPlan, startAmbient, stopAmbient } from './lib/ambient'
+import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { afterTape, nextHint, nextTopic } from './finds'
 import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
@@ -87,6 +87,8 @@ export function App() {
     const time = FORCE_TIME ?? timeOfDay(now.getHours())
     startAmbient(ambientPlan(sky, time, now.getMonth() + 1, windy))
   }, [inAttic, ambientOn, sky, windy])
+  // 取扱説明書を読んでいるあいだは、まわりの音を少し小さく
+  useEffect(() => setAmbientLevel(screen.name === 'manual' ? 0.55 : 1), [screen.name])
   // 音は、はじめて画面にふれたときから鳴る（ブラウザの決まりで、ふれる前は鳴らせない）
   useEffect(() => {
     // iPhone は pointerdown では起きないことがあるので、touchend / click でも起こす（鳴りだすまで）

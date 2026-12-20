@@ -183,6 +183,18 @@ function layer(c: AudioContext, out: GainNode, k: Clip, vol: number, lowpass?: n
   })
 }
 
+/** 全体の大きさ（1＝ふつう）。取扱説明書を読んでいるあいだは、少し下げる */
+let level = 1
+export function setAmbientLevel(k: number) {
+  if (k === level) return
+  level = k
+  const c = audioCtx(false)
+  if (master && c) {
+    master.gain.cancelScheduledValues(c.currentTime)
+    master.gain.setTargetAtTime(0.9 * level, c.currentTime, 0.5)
+  }
+}
+
 /** 鳴らしはじめる（同じ内容なら、そのまま） */
 export function startAmbient(plan: AmbientPlan) {
   const key = JSON.stringify(plan)
@@ -193,7 +205,7 @@ export function startAmbient(plan: AmbientPlan) {
   current = key
   const m = c.createGain()
   m.gain.value = 0
-  m.gain.setTargetAtTime(0.9, c.currentTime + 0.3, 1.4)
+  m.gain.setTargetAtTime(0.9 * level, c.currentTime + 0.3, 1.4)
   m.connect(c.destination)
   master = m
   if (plan.snow) layer(c, m, 'breeze', 0.35, 700)
