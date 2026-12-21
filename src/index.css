@@ -2364,3 +2364,258 @@ html[data-turn='next'] * {
 @media (prefers-reduced-motion: reduce) {
   .wake-tap { animation-duration: 0.3s; }
 }
+
+/* 探索する（試作）：屋根裏の断面模型を3Dで見る */
+.btn.explore {
+  background: rgba(255, 246, 232, 0.12);
+  color: var(--on);
+  border: 1px solid rgba(255, 236, 210, 0.35);
+  backdrop-filter: blur(4px);
+}
+.scene.explore {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  background: #2a1a12;
+}
+.explore-host {
+  position: absolute;
+  inset: 0;
+}
+.explore-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.explore-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+.explore-head {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 16px;
+}
+.explore-head .back-btn {
+  margin-left: 0;
+  background: rgba(0, 0, 0, 0.25);
+}
+.explore-load,
+.explore-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--on);
+  pointer-events: none;
+}
+.explore-load {
+  top: 50%;
+  opacity: 0.85;
+}
+.explore-hint {
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  opacity: 0.7;
+}
+/* ふれたときの言葉：ふだんの字幕と同じ大きさで、まん中に1行ずつ。前の行は小さく薄くなり、さらに前は上へ流れて消える */
+.explore-say {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  /* 寄った物の下（物と重ならないように） */
+  bottom: 24%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  transition: opacity 1s ease;
+}
+.explore-say.out {
+  opacity: 0;
+}
+.explore-line {
+  margin: 0;
+  text-align: center;
+  word-break: auto-phrase;
+  line-height: 1.9;
+  letter-spacing: 0.05em;
+  font-size: 19px;
+  color: var(--on);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.8);
+  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.9s ease, color 0.9s ease;
+  transform-origin: 50% 50%;
+}
+.explore-line.now {
+  animation: explore-line-in 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.explore-line.prev {
+  transform: scale(0.8);
+  opacity: 0.4;
+  color: var(--on-sub);
+}
+.explore-line.gone {
+  transform: translateY(-24px) scale(0.7);
+  opacity: 0;
+}
+@keyframes explore-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* ラジカセにふれたときの問い（寄ったラジカセの下に、ふだんの字幕と同じ字で。下に、はい・いいえ） */
+.explore-ask {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 70%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  animation: explore-line-in 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.explore-ask-btns {
+  display: flex;
+  gap: 14px;
+}
+.explore-ask-btns .btn {
+  min-width: 112px;
+}
+
+/* ふれられる物の上に浮かぶ吹き出し（場所は3Dに合わせて毎こま動かす。押せる広さは 48px 四方） */
+.explore-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: opacity 0.5s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.explore-bubble.hide,
+.explore.asking .explore-bubble {
+  opacity: 0;
+  pointer-events: none;
+}
+.explore-bubble-in {
+  position: absolute;
+  left: -24px;
+  top: -48px;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: explore-bubble-float 2.8s ease-in-out infinite;
+}
+.explore-bubble-in i {
+  position: relative;
+  display: block;
+  min-width: 34px;
+  padding: 3px 9px 5px;
+  border-radius: 14px 15px 13px 16px / 13px 14px 15px 13px;
+  background: rgba(255, 246, 232, 0.9);
+  color: #5a3a2a;
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.explore-bubble-in i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -5px;
+  border: 6px solid transparent;
+  border-top-color: rgba(255, 246, 232, 0.9);
+  border-bottom: 0;
+}
+.explore-bubble:focus-visible .explore-bubble-in i {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@keyframes explore-bubble-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-bubble-in {
+    animation: none;
+  }
+}
+
+/* 見つけた小物：上のほうに小さなカード（線の絵と名前）、下に「しまう」。言葉はいつもの字幕の位置に流れる */
+.explore-found {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 16%;
+  bottom: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  animation: explore-line-in 0.9s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.explore-found > * {
+  pointer-events: auto;
+}
+.explore-found-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 26px 14px;
+  border-radius: 20px 24px 18px 26px / 22px 18px 24px 20px;
+  background: rgba(32, 22, 16, 0.62);
+  border: 1px solid rgba(255, 236, 210, 0.25);
+  backdrop-filter: blur(6px);
+}
+.explore-found-icon {
+  width: 72px;
+  height: 72px;
+  fill: none;
+  stroke: var(--on);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.explore-found-name {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  color: var(--on);
+}
+.explore-found .btn {
+  min-width: 140px;
+}
+.explore.asking .explore-bubble,
+.explore:has(.explore-found) .explore-bubble {
+  opacity: 0;
+  pointer-events: none;
+}

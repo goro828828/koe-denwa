@@ -18,6 +18,7 @@
  * 台詞は決まった台本（その場で文章を作ることはしない）。声は合成音声を使わず、字幕で出す。
  */
 import type { ClipKind, Sense, Tape, TapeEvent } from './lib/store'
+import type { Topic } from './finds'
 import { agoLabel } from './lib/store'
 
 export type Step =
@@ -41,6 +42,19 @@ export interface TapeCtx {
   weather?: string
   /** 答え方（テープを入れたときの設定）。文字のときは、答え方の説明や、声を前提にした頼み方を言いかえる */
   input?: 'voice' | 'text'
+  /** 探索（3Dの屋根裏）からラジカセでテープを入れたとき：その探索でふれた物（'fan'・'radio'） */
+  explored?: string[]
+  /** 屋根裏で見つけた小物の話。あれば小話のかわりに1つ */
+  topic?: Topic
+  /** まだ見つけていない小物の匂わせ。あればテープの最後、さよならのあとに */
+  hint?: Topic
+}
+
+/** 探索のあとのテープ：未来の自分は、さっき屋根裏を見てまわっていたことを、なぜか知っている */
+function exploredLines(touched: string[]): string[] {
+  return touched.includes('fan')
+    ? ['……さっき、屋根裏を見てまわってたでしょ。', 'あの扇風機、コードが繋がってないのに……少し、回ったよね。']
+    : ['……さっき、屋根裏を見てまわってたでしょ。', 'ほこりっぽいけど……いい場所だよね、そこ。']
 }
 
 /** 録音のはずなのに、なぜか今の天気を言い当てる */
@@ -80,16 +94,97 @@ function seasonWord(m: number) {
   if (m >= 9 && m <= 11) return '秋'
   return '冬'
 }
-/** 時間帯に合わせた、ひとこと */
-function timeTouch(h: number) {
-  if (h < 4) return 'こんな時間まで、起きてたんだね。'
-  if (h < 10) return '朝の空気って、あとから思い出すと、なんだか懐かしいんだ。'
-  if (h < 16) return '明るい時間に、このテープを回すなんて、ちょっと意外。'
-  if (h < 19) return 'そのくらいの時間の空、好きだったな。'
-  return '一日、おつかれさま。'
+/**
+ * 言いまわしの入れ替え：何本目のテープかで、決まった順に回す（となりあうテープで同じ言葉が続かない）。
+ * その場で選ぶのではなく、同じ本数目なら、いつも同じ言葉になる（巻き戻しても変わらない）
+ */
+function pick<T>(pool: T[], n: number, salt = 0): T {
+  return pool[(((n + salt) % pool.length) + pool.length) % pool.length]
 }
 
-const SENSE: Record<Sense, { noun: string; ask: string[]; askText?: string[]; label: string; labelText?: string; ack: string[]; ambient?: boolean }> = {
+/** 時間帯に合わせた、ひとこと（1本目は、いつも先頭の言葉） */
+const TIME_TOUCH: string[][] = [
+  ['こんな時間まで、起きてたんだね。', 'そっちは、しんとしてるでしょ。', '眠れないの？ ……責めてるわけじゃないよ。'],
+  ['朝の空気って、あとから思い出すと、なんだか懐かしいんだ。', '朝から回してくれるなんて、めずらしいね。', '朝の光、もう部屋に入ってきてる？'],
+  ['明るい時間に、このテープを回すなんて、ちょっと意外。', 'お昼、ちゃんと食べた？', '昼間の屋根裏って、ほこりがきらきらしてるよね。'],
+  ['そのくらいの時間の空、好きだったな。', '夕方って、なんだか急に、さみしくなるよね。', 'もうすぐ、暗くなるね。'],
+  ['一日、おつかれさま。', '夜は、声が遠くまで届く気がする。', '今日も、ちゃんと一日が終わるね。'],
+]
+function timeTouch(h: number, n = 1) {
+  const band = h < 4 ? 0 : h < 10 ? 1 : h < 16 ? 2 : h < 19 ? 3 : 4
+  return n <= 1 ? TIME_TOUCH[band][0] : pick(TIME_TOUCH[band], n)
+}
+
+/** ふつうの日のあいさつ（3本目から。2本目と、久しぶり・真夜中は別のあいさつ） */
+function hello(n: number, when: string): string[] {
+  return pick(
+    [
+      ['……あ。また、回ってる。', `${n}本目のテープだね。`, `今日は、${when}`],
+      ['……もしもし。', '……うん、ちゃんと聞こえてる。', `${n}本目。今日は、${when}`],
+      ['……あ。来てくれたんだ。', `${n}本目のテープ。`, `今日は、${when}`],
+      ['……テープの回る音って、落ち着くね。', `${n}本目。……今日は、${when}`],
+      ['……おかえり、って言うのも、変かな。', `${n}本目のテープだね。`, `今日は、${when}`],
+    ],
+    n,
+    -3,
+  )
+}
+
+/**
+ * 「今日のこと」の問い（2本目までは「どんな一日だった？」。3本目から入れ替える）。
+ * 返事は、答えの中身に触れずに成り立つ言葉
+ */
+const DAY_Q: { q: string; label: string; ack?: string[] }[] = [
+  { q: '……ねえ。今日は、どんな一日だった？', label: '今日は、どんな一日だった？' },
+  { q: '……ねえ。今日、いちばん覚えてること、ひとつ教えて。', label: '今日、いちばん覚えてること', ack: ['……うん。', 'それ、きっと、あとで何度も思い出すよ。'] },
+  { q: '……ねえ。今日、ちょっとでも笑ったこと、あった？', label: '今日、笑ったこと', ack: ['……そっか。', 'あっても、なくても。……聞けて、よかった。'] },
+  { q: '……ねえ。今日の自分に点をつけるなら、何点？', label: '今日の自分に、何点？', ack: ['……ふふ。', 'その点数、こっちでは、少しおまけしておくね。'] },
+  { q: '……ねえ。今日、誰かと話した？', label: '今日、誰かと話した？', ack: ['……そっか。', '話しても、話さなくても。……今日は、ちゃんと今日だったよ。'] },
+  { q: '……ねえ。今、何してたところ？', label: '今、何してたところ？', ack: ['……うん。', 'その途中に、テープを回してくれたんだね。'] },
+]
+
+/**
+ * 未来の自分の、ちょっとした話（3本目から、1本に1つ。答えは求めない）。
+ * 偶数本目は季節の話、奇数本目はふだんの話。前のテープを巻き戻す回と、探索のことを話す回には入れない
+ */
+const MUSE: string[][] = [
+  ['……こっちはね、あいかわらず、この屋根裏にいる。', '変わらないものがあるって、けっこう、ほっとするんだ。'],
+  ['……昔のテープを聞くとね、声が、少し若いんだ。', '……あたりまえか。'],
+  ['……ねえ。机の木目、指でなぞったこと、ある？', 'こっちでも、同じところが、少しへこんでるんだ。'],
+  ['……ときどき、何を話したか、忘れちゃうんだ。', 'だから、テープがあって、よかった。'],
+  ['……そっちの毎日は、ちゃんと、こっちにつながってるよ。', '……ちょっとずつ、だけどね。'],
+  ['……テープって、何回も聞くと、少しずつ音が丸くなるんだ。', '……そっちの声も、だいぶ聞きなれた。'],
+  ['……この部屋の窓から見える景色、少しずつ変わっていくんだ。', '……そっちは、まだ、知らなくていいけど。'],
+  ['……ラジカセって、叩くと直るって、ほんとかな。', '……試さないでね。'],
+]
+const SEASON_MUSE: Record<string, string[][]> = {
+  春: [
+    ['……春って、窓を開けると、知らない匂いがするよね。', 'どこから来るんだろう、あれ。'],
+    ['……春は、なんだか眠いね。', 'テープの回る音で、うとうとしちゃう。'],
+    ['……そっちは、桜、もう咲いてる？', '……こっちでも、ちゃんと咲くよ。'],
+  ],
+  夏: [
+    ['……夏の屋根裏は、暑いでしょ。', '……扇風機、つけられたらいいのにね。'],
+    ['……夏の夜は、虫の声が、テープに入っちゃうんだ。', 'それも、けっこう好きなんだけど。'],
+    ['……夏は、日が長いね。', 'いつまでも、夕方みたいな気がする。'],
+  ],
+  秋: [
+    ['……秋は、日が落ちるのが早いね。', 'テープを回す時間が、少しだけ長くなる。'],
+    ['……秋になると、屋根裏が、少しだけ広く感じるんだ。', '空気が、すんでるからかな。'],
+    ['……そっちは、もう上着、いる？', '……こっちは、いるよ。'],
+  ],
+  冬: [
+    ['……冬は、息が白くなるね。', 'ラジカセのボタンも、つめたいでしょ。'],
+    ['……冬の屋根裏は、しんとしてるね。', '自分の声だけ、よく聞こえる。'],
+    ['……寒い日は、毛布にくるまって、テープを聞くんだ。', 'そっちも、あったかくしてね。'],
+  ],
+}
+function muse(n: number, month: number): string[] {
+  return n % 2 === 0 ? pick(SEASON_MUSE[seasonWord(month)], n / 2, -2) : pick(MUSE, (n - 3) / 2)
+}
+
+type SenseTalk = { noun: string; ask: string[]; askText?: string[]; label: string; labelText?: string; ack: string[]; ambient?: boolean }
+const SENSE: Record<Sense, SenseTalk> = {
   hear: {
     noun: '音',
     ask: ['少しだけ、目を閉じて。', '……そっちの音、10秒だけ、このテープに入れてくれる？ 話さなくていいから。'],
@@ -120,6 +215,37 @@ const SENSE: Record<Sense, { noun: string; ask: string[]; askText?: string[]; la
   },
 }
 
+/**
+ * まわりの感じ方の、もうひとつの頼み方（同じ感じ方が2回目にまわってきたとき＝5〜8本目、13〜16本目…に使う）
+ */
+const SENSE_ALT: Record<Sense, Partial<SenseTalk>> = {
+  hear: {
+    ask: ['……ちょっとだけ、静かにしてみて。', '……そっちの音、10秒だけ、テープに入れてくれる？ 話さなくていいから。'],
+    askText: ['……ちょっとだけ、静かにしてみて。', '……いちばん遠くで鳴ってる音、なんだろう。書いてみて。'],
+    labelText: 'いちばん遠くの音',
+    ack: ['……うん。', 'こっちでも、聞こえた気がする。'],
+  },
+  see: {
+    ask: ['……いちばん近くにある物を、ひとつ見てみて。', '……それ、どんな色で、どんな形？ 話してみて。'],
+    askText: ['……いちばん近くにある物を、ひとつ見てみて。', '……それ、どんな色で、どんな形？ 書いてみて。'],
+    label: 'いちばん近くにある物',
+    ack: ['……ふふ。', 'そういうのが、いちばん忘れちゃうんだよね。'],
+  },
+  smell: {
+    ask: ['ゆっくり、息を吸ってみて。', '……その部屋、どんな匂いがする？'],
+    label: 'その部屋の匂い',
+    ack: ['……うん。', 'その匂い、いつか急に思い出すよ。'],
+  },
+  air: {
+    ask: ['……手のひらを、上に向けてみて。', '……空気、乾いてる？ しっとりしてる？'],
+    label: '空気の手ざわり',
+    ack: ['……そっか。', 'こっちの空気と、少しだけ似てる。'],
+  },
+}
+function senseTalk(sense: Sense, n: number): SenseTalk {
+  return Math.floor((n - 1) / 4) % 2 === 1 ? { ...SENSE[sense], ...SENSE_ALT[sense] } : SENSE[sense]
+}
+
 /** 「今日はどんな一日？」への返事（回ごとに入れ替える。どんな答えにも合う言葉） */
 const DAY_ACK: string[][] = [
   ['……うん。', '……ふふ。やっぱり、そう言うと思った。'],
@@ -147,7 +273,8 @@ function secondHello(lastAt: string, now: Date, when: string): string[] {
 }
 
 export function buildTape(c: TapeCtx): Step[] {
-  const s = SENSE[c.sense]
+  const s = senseTalk(c.sense, c.index)
+  const dq = c.index <= 2 ? DAY_Q[0] : pick(DAY_Q, c.index, -2)
   const h = c.now.getHours()
   const when = `${WEEKDAY[c.now.getDay()]}の、${timeWord(h)}。……${seasonWord(c.now.getMonth() + 1)}の。`
   const opening: Step =
@@ -174,20 +301,18 @@ export function buildTape(c: TapeCtx): Step[] {
               kind: 'say',
               lines: ['……あ。こんな時間に、回してくれたんだ。', '……小さい声で、話そうか。', `${c.index}本目のテープ。今日は、${when}`],
             }
-          : {
-              kind: 'say',
-              lines: ['……あ。また、回ってる。', `${c.index}本目のテープだね。`, `今日は、${when}`],
-            }
+          : { kind: 'say', lines: hello(c.index, when) }
   const steps: Step[] = [
     opening,
     ...(CLUE[c.index] ? [{ kind: 'say', lines: CLUE[c.index] } as Step] : []),
     ...(c.weather && WEATHER_LINE[c.weather] ? [{ kind: 'say', lines: [WEATHER_LINE[c.weather]] } as Step] : []),
+    ...(c.explored ? [{ kind: 'say', lines: exploredLines(c.explored) } as Step] : []),
     {
       kind: 'say',
       lines: [
         // 1本目は「変なこと言ってるのは、分かってる。」から、「……それより、」で今日の話へ
-        c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : `${c.index === 1 ? '……それより、' : ''}${timeTouch(h)}`,
-        '……ねえ。今日は、どんな一日だった？',
+        c.event === 'midnight' && c.index > 1 ? '……そっちも、外は静かでしょ。' : `${c.index === 1 ? '……それより、' : ''}${timeTouch(h, c.index)}`,
+        dq.q,
       ],
     },
     // 1本目だけ、答え方を、聞いたすぐあとに。カメラが録音ボタン → 答え方の切り替えへ寄る
@@ -207,11 +332,14 @@ export function buildTape(c: TapeCtx): Step[] {
     {
       kind: 'listen',
       clip: 'day',
-      label: '今日は、どんな一日だった？',
-      ack: DAY_ACK[(c.index - 1) % DAY_ACK.length],
+      label: dq.label,
+      ack: dq.ack ?? DAY_ACK[(c.index - 1) % DAY_ACK.length],
       skipAck: ['……答えなくても、いいよ。', 'その静けさも、ちゃんとテープに入ってるから。'],
     },
   ]
+  // 未来の自分の、ちょっとした話（1本に1つ。巻き戻す回・探索のことを話した回は入れない）
+  if (c.topic) steps.push({ kind: 'say', lines: c.topic.lines })
+  else if (c.index >= 3 && !c.returning && !c.explored) steps.push({ kind: 'say', lines: muse(c.index, c.now.getMonth() + 1) })
   if (c.returning && c.index === 2) {
     // 2本目：1本目の「いつかの自分に、ひとこと」を、すぐに返す。まだ日が浅いので「懐かしい」「覚えてない」は言わない
     const d = daysApart(c.returning.at, c.now)
@@ -230,21 +358,55 @@ export function buildTape(c: TapeCtx): Step[] {
   steps.push(
     { kind: 'say', lines: [c.index === 1 ? 'ひとつ、お願いしていい？' : '今日も、ひとつお願いしていい？', ...(c.input === 'text' && s.askText ? s.askText : s.ask)] },
     { kind: 'listen', clip: 'sense', label: c.input === 'text' && s.labelText ? s.labelText : s.label, ack: s.ack, skipAck: ['……うん、大丈夫。'], ambient: s.ambient },
-    { kind: 'say', lines: [`今、そっちにある${s.noun}。`, `こっちからしたら、もう戻れない時間の${s.noun}なんだよ。`, '……でも、きみは今、そこにいるんだね。'] },
-    { kind: 'say', lines: ['……最後に。', 'いつかの自分に、ひとこと。'] },
+    {
+      kind: 'say',
+      lines: pick(
+        [
+          [`今、そっちにある${s.noun}。`, `こっちからしたら、もう戻れない時間の${s.noun}なんだよ。`, '……でも、きみは今、そこにいるんだね。'],
+          [`……その${s.noun}、ちゃんとテープに残ったよ。`, 'いつか巻き戻したら、きっと、今日のことを思い出す。'],
+        ],
+        c.index <= 2 ? 0 : c.index,
+      ),
+    },
+    {
+      kind: 'say',
+      lines: pick(
+        [
+          ['……最後に。', 'いつかの自分に、ひとこと。'],
+          ['……そろそろ、時間かな。', '最後に、いつかの自分に、ひとこと。'],
+          ['……ねえ。', '何年かあとの自分に、言っておきたいこと、ある？'],
+        ],
+        c.index <= 2 ? 0 : c.index,
+      ),
+    },
     {
       kind: 'listen',
       clip: 'last',
       label: 'いつかの自分に、ひとこと',
-      ack: ['……うん。ちゃんと、録れた。', 'このテープ、大事にしてね。……いつか、また巻き戻すから。'],
+      ack:
+        c.index <= 2 || c.index % 2 === 1
+          ? ['……うん。ちゃんと、録れた。', 'このテープ、大事にしてね。……いつか、また巻き戻すから。']
+          : ['……うん。受け取った。', '……ちゃんと、届いてるよ。'],
       skipAck: ['……うん。今日は、聞いてくれただけで、十分。'],
     },
     { kind: 'say', lines: ['……そろそろ、テープが終わる。', 'ケースのカードに、ひとこと書いておいたよ。……取り出したら、見てみて。'] },
     {
       kind: 'say',
-      lines: c.event === 'midnight' ? ['……もう遅いから、あったかくして、寝てね。', '……おやすみ。'] : ['また、なんでもない日に、再生して。', '……じゃあね。'],
+      lines:
+        c.event === 'midnight'
+          ? ['……もう遅いから、あったかくして、寝てね。', '……おやすみ。']
+          : c.index <= 2
+            ? ['また、なんでもない日に、再生して。', '……じゃあね。']
+            : h >= 21
+              ? pick([['また、なんでもない日に、再生して。', '……じゃあね。'], ['……今日は、ゆっくり休んでね。', '……おやすみ。']], c.index)
+              : pick([['また、なんでもない日に、再生して。', '……じゃあね。'], ['……また、話そう。', '……じゃあね。'], ['今日のテープは、ここまで。', '……またね。']], c.index),
     },
   )
+  // さよならのあとの、ひとこと
+  //  - 1本目：屋根裏を見てまわることの伏線（もう探索してからテープを入れたときは言わない）
+  //  - 2本目から：まだ見つけていない小物の匂わせ（2本目は鉛筆立ての鍵）
+  if (c.index === 1 && !c.explored) steps.push({ kind: 'say', lines: ['……あ、そうだ。', 'そこ、屋根裏でしょ。……ちょっとだけ、見てまわってみて。', '古い物が、いろいろ眠ってるんだ。'] })
+  else if (c.hint) steps.push({ kind: 'say', lines: c.hint.lines })
   return steps
 }
 

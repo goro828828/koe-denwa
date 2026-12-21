@@ -5,13 +5,15 @@ import { Consent, Intro } from './Onboarding'
 import { Manual } from './Manual'
 import { Wake } from './Wake'
 import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
+import { Explore } from './explore/Explore'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { clearAll, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { afterTape, nextHint, nextTopic } from './finds'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
-type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' }
+type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' } | { name: 'explore' }
 
 const WAKE_PARAMS = new URLSearchParams(location.search)
 const WAKE_TEST = TEST && WAKE_PARAMS.has('wake')
@@ -34,6 +36,16 @@ export function App() {
   })
   // 2回目からは、ホームの前にロード（暗がりの右下で、テープが巻かれていく → ひとりでに目が開いて屋根裏）
   const [wake, setWake] = useState(() => screen.name === 'home')
+  // 探索する：いつものロード（テープが巻かれて、目が開く）をはさみ、そのあいだに3Dを読みこむ
+  const [exploreWake, setExploreWake] = useState(false)
+  const exploreLoad = useRef<{ step: (f: number) => void; done: () => void; ready: Promise<void> } | null>(null)
+  const openExplore = () => {
+    let done = () => {}
+    const ready = new Promise<void>((ok) => (done = ok))
+    exploreLoad.current = { step: () => {}, done, ready }
+    setExploreWake(true)
+    setScreen({ name: 'explore' })
+  }
   // 答え方（声／文字）。前からの人（選んだことがない）は、声のまま
   const [input, setInputState] = useState<InputMode>(() => loadInputMode() ?? 'voice')
   const setInput = useCallback((m: InputMode) => {
@@ -62,9 +74,9 @@ export function App() {
   const [weather, setWeather] = useState<string | null>(null)
   const [weatherState, setWeatherState] = useState<'idle' | 'busy' | 'fail'>('idle')
   const [windy, setWindy] = useState(false)
-  // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書）だけ。テープを回すときは止める
+  // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書・探索）だけ。テープを回すときは止める
   const [ambientOn, setAmbientOn] = useState(loadAmbientOn)
-  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual'
+  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore'
   const sky = FORCE_SKY ?? (weatherOn ? weather : null)
   useEffect(() => {
     if (!inAttic || !ambientOn) {
@@ -137,8 +149,11 @@ export function App() {
     await lookWeather(true)
   }
 
-  const startTape = (first = false) => {
+  const startTape = (first = false, explored?: string[]) => {
     const index = tapes.length + 1
+    const finds = loadFinds()
+    const topic = nextTopic(finds)
+    const hint = nextHint(finds, index)
     const now = new Date()
     setScreen({
       name: 'play',
@@ -151,6 +166,9 @@ export function App() {
         lastAt: tapes[tapes.length - 1]?.at,
         weather: weatherOn && weather ? weather : undefined,
         input,
+        explored,
+        topic,
+        hint,
       },
       first,
     })
@@ -180,6 +198,7 @@ export function App() {
       const next = [...tapes.map((t) => (t.id === ctx.returning?.id ? { ...t, returnedAt: now } : t)), tape]
       setTapes(next)
       saveTapes(next)
+      if (ctx.topic || ctx.hint) saveFinds(afterTape(loadFinds(), ctx.topic, ctx.hint))
       setScreen({ name: 'done', tape })
     },
     [screen, tapes],
@@ -188,6 +207,17 @@ export function App() {
   return (
     <main className={`app${TEST ? ' has-badge' : ''}`}>
       {wake && <Wake onDone={() => setWake(false)} />}
+      {exploreWake && (
+        <Wake
+          onDone={() => setExploreWake(false)}
+          load={(onStep) => {
+            const l = exploreLoad.current
+            if (!l) return Promise.resolve()
+            l.step = onStep
+            return l.ready
+          }}
+        />
+      )}
       {TEST && <p className="test-badge">確認用（記録は別の場所に保存し、開くたびに空になります）　版 {__BUILD__}</p>}
       {/* 屋根裏部屋（はじめの話のあいだは出さない）。テープの再生中やラベルを書くときは、字が読めるように暗くする */}
       {screen.name === 'consent' && (
@@ -227,6 +257,7 @@ export function App() {
           ambientOn={ambientOn}
           onAmbient={toggleAmbient}
           onManual={() => setScreen({ name: 'manual' })}
+          onExplore={openExplore}
           guide={guide}
           onGuideEnd={() => {
             setGuide(false)
@@ -251,6 +282,16 @@ export function App() {
         />
       )}
       {screen.name === 'manual' && <Manual onBack={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'explore' && (
+        <Explore
+          time={FORCE_TIME ?? timeOfDay(new Date().getHours())}
+          sky={sky}
+          onProgress={(p) => exploreLoad.current?.step(p)}
+          onReady={() => exploreLoad.current?.done()}
+          onBack={() => setScreen({ name: 'home' })}
+          onTape={(touched) => startTape(false, touched)}
+        />
+      )}
       {screen.name === 'tapes' && (
         <Tapes
           tapes={tapes}
@@ -271,6 +312,7 @@ interface HomeProps {
   ambientOn: boolean
   onAmbient: () => void
   onManual: () => void
+  onExplore: () => void
   guide?: boolean
   onGuideEnd?: () => void
   cam: Cam | null
@@ -285,7 +327,7 @@ interface HomeProps {
   onWeather: () => void
 }
 
-function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
@@ -347,6 +389,9 @@ function Home({ count, onPlay, onTapes, weatherOn, weather, weatherState, onWeat
       <div className="home-actions">
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
+        </button>
+        <button type="button" className="btn explore" onClick={onExplore}>
+          探索する
         </button>
         <button type="button" ref={shelfRef} className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
           {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
