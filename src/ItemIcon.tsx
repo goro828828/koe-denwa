@@ -32,16 +32,6 @@ export function ItemIcon({ id }: { id: Item['id'] }) {
         <circle cx="32" cy="36" r="3.5" />
       </>
     ),
-    button: (
-      <>
-        <circle cx="32" cy="32" r="18" />
-        <circle cx="32" cy="32" r="13" />
-        <circle cx="27.5" cy="29" r="1.6" />
-        <circle cx="36.5" cy="29" r="1.6" />
-        <circle cx="27.5" cy="36" r="1.6" />
-        <circle cx="36.5" cy="36" r="1.6" />
-      </>
-    ),
     stamp: (
       <>
         <path d="M14 12 H50 V52 H14 Z" strokeDasharray="3 2.5" />
