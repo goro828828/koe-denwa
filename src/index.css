@@ -2619,3 +2619,90 @@ html[data-turn='next'] * {
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---------- テープの束：「テープ」「拾った物」のタブ ---------- */
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(20, 19, 28, 0.55);
+  align-self: center;
+}
+.tab {
+  min-width: 108px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-sub);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.tab.on {
+  background: #b0533a;
+  color: #fff;
+}
+.tab:focus-visible {
+  outline: 2px solid #f3c96b;
+  outline-offset: 2px;
+}
+.finds {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.finds-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.finds-item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 14px 16px;
+  border-radius: 6px;
+  background: #f7f0de;
+  border-left: 6px solid #b0533a;
+  color: #2b3a67;
+  box-shadow: 0 2px 0 #00000040;
+}
+.finds-item .explore-found-icon {
+  width: 56px;
+  height: 56px;
+  stroke: #2b3a67;
+}
+.finds-text p {
+  margin: 0;
+}
+.finds-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.finds-date {
+  font-family: 'Mogiha Pen', var(--font);
+  font-size: 12px;
+  color: #7a7269;
+  margin-bottom: 6px !important;
+}
+.finds-line {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.finds-empty,
+.finds-left {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #efe4d4;
+  text-shadow: 0 1px 6px #000;
+}

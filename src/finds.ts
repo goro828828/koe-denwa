@@ -6,8 +6,9 @@
  *  - テープで匂わせた → その小物が屋根裏に出てくる（hint）。匂わせる小物は、匂わせるまで見つからない
  * テープには、1本に1つだけ差しこむ（未来の自分の小話のかわりに）。言葉は決まった台本。
  *
- * 入っている場所：鉛筆立て（鍵）・トランク（鍵がないと開かない。チケット → 写真 → 手紙 の順）・机の引き出し（小物がランダムに）。
- * トランクと引き出しからは、1日に1つまで（毎日すこしずつ見つかる）
+ * 入っている場所：鉛筆立て（鍵）・トランク（鍵がないと開かない。鍵のほかは、ぜんぶここからランダムに出てくる。手紙だけは、テープで匂わせたあと）。
+ * 机の引き出しは開くだけで、何も入っていない。トランクからは、1日に1つまで（毎日すこしずつ見つかる）
+ * 見つけた物は、「テープの束」の「拾った物」のタブで、あとから見返せる
  */
 import type { Finds } from './lib/store'
 
@@ -42,15 +43,13 @@ export const ITEMS: Item[] = [
     id: 'ticket',
     name: 'いつかのチケット',
     place: 'trunk',
-    needs: 'key',
     found: ['古い映画のチケット。半券だけが残っている。', '……日付のところだけ、にじんで読めない。'],
-    told: ['……トランク、開けたんだ。', 'あのチケットの映画、……いつか、一緒に観ようね。'],
+    told: ['……チケット、見つけたんだ。', 'あの映画、……いつか、一緒に観ようね。'],
   },
   {
     id: 'photo',
     name: '一枚の写真',
     place: 'trunk',
-    needs: 'ticket',
     found: ['屋根裏の窓から撮った写真。', '……でも、外の景色が、少しちがう。'],
     told: ['……あの写真、見たんだね。', '窓の外、ちがったでしょ。……そのうち、分かるよ。'],
   },
@@ -58,7 +57,6 @@ export const ITEMS: Item[] = [
     id: 'letter',
     name: '封をしたままの手紙',
     place: 'trunk',
-    needs: 'photo',
     found: ['トランクのふたの裏に、手紙が一通はさまっていた。', '封は、まだ開いていない。'],
     told: ['……手紙、見つけちゃったか。', 'まだ、開けなくていいよ。……開けるときは、ちゃんと分かるから。'],
     hint: { from: 6, lines: ['……あ、それと。', 'トランクの、ふたの裏。見たこと、ある？', '……ちょっとした、すき間があるんだ。……じゃあ、またね。'] },
@@ -66,30 +64,30 @@ export const ITEMS: Item[] = [
   {
     id: 'button',
     name: '木のボタン',
-    place: 'drawer',
-    found: ['引き出しの奥に、木のボタンがひとつ。', '……何の服のだろう。'],
-    told: ['……引き出しのボタン、見つけた？', 'あれね、気に入ってた上着のなんだ。'],
+    place: 'trunk',
+    found: ['トランクの隅に、木のボタンがひとつ。', '……何の服のだろう。'],
+    told: ['……トランクのボタン、見つけた？', 'あれね、気に入ってた上着のなんだ。'],
   },
   {
     id: 'stamp',
     name: '使っていない切手',
-    place: 'drawer',
+    place: 'trunk',
     found: ['使っていない切手が一枚。', '……海の絵がかいてある。'],
     told: ['……あの切手、まだ使ってないんだ。', '出したい手紙、そのうち、できるといいね。'],
   },
   {
     id: 'marble',
     name: 'ビー玉',
-    place: 'drawer',
-    found: ['引き出しの角で、ビー玉がころがった。', '……光にかざすと、中に小さな泡がある。'],
+    place: 'trunk',
+    found: ['トランクの角で、ビー玉がころがった。', '……光にかざすと、中に小さな泡がある。'],
     told: ['……ビー玉、ころがってたでしょ。', 'あれ、窓にかざすと、きれいなんだよ。'],
   },
   {
     id: 'coin',
     name: '古い硬貨',
-    place: 'drawer',
+    place: 'trunk',
     found: ['見たことのない、古い硬貨。', '……年のところが、すり減っている。'],
-    told: ['……引き出しの硬貨、見た？', 'あれで、何が買えたんだろうね。'],
+    told: ['……トランクの硬貨、見た？', 'あれで、何が買えたんだろうね。'],
   },
 ]
 
@@ -103,13 +101,13 @@ export function findable(f: Finds): Item[] {
 
 /**
  * その場所で、いま見つかる小物（なければ undefined）。
- * トランク・引き出しは1日に1つまで。引き出しは、見つけられる物の中からランダムに
+ * トランク・引き出しは1日に1つまで。トランクは、見つけられる物の中からランダムに（引き出しには、もう何も入っていない）
  */
 export function findAt(f: Finds, place: ItemPlace, now = new Date()): Item | undefined {
   const items = findable(f).filter((it) => it.place === place)
   if (!items.length) return undefined
   if (place !== 'cup' && ITEMS.some((it) => it.place === place && f.found[it.id] && sameDay(new Date(f.found[it.id]), now))) return undefined
-  return place === 'drawer' ? items[Math.floor(Math.random() * items.length)] : items[0]
+  return place === 'trunk' ? items[Math.floor(Math.random() * items.length)] : items[0]
 }
 
 /**
