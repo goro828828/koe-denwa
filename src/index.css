@@ -2812,8 +2812,8 @@ html[data-turn='next'] * {
   padding: 8px 16px 12px;
   opacity: calc(var(--o) * 1.4 - 0.4);
 }
-/* 絵は、マスキングテープで紙にとめてある */
-.finds-body::before {
+/* 紙の物（写真・チケット・手紙・切手）は、マスキングテープで紙にとめてある。固い物はとめない */
+.finds-card.paper .finds-body::before {
   content: '';
   position: absolute;
   top: 2px;

@@ -34,9 +34,11 @@ export interface Item {
   img?: string
   /** 平たい紙の物（チケットなど）。写真と同じく、横いっぱいに見せる */
   flat?: boolean
+  /** 紙の物（写真・チケット・手紙・切手）。拾った物の一覧で、マスキングテープでとめて見せる。ビー玉や鍵などの固い物は、とめない */
+  paper?: boolean
 }
 
-const photo = (id: string, name: string, found: string[], told: string[]): Item => ({ id: `photo-${id}` as PhotoId, name, place: 'trunk', found, told, img: `photos/${id}.webp` })
+const photo = (id: string, name: string, found: string[], told: string[]): Item => ({ id: `photo-${id}` as PhotoId, name, place: 'trunk', found, told, img: `photos/${id}.webp`, paper: true })
 
 export const ITEMS: Item[] = [
   {
@@ -54,6 +56,7 @@ export const ITEMS: Item[] = [
     place: 'trunk',
     img: 'items/ticket.webp',
     flat: true,
+    paper: true,
     found: ['テーマパークのチケット。お城と観覧車の絵が、色あせている。', '……切り取り線は、まだ切られていない。'],
     told: ['……テーマパークのチケット、見つけたんだ。', '結局、行けなかったんだよね。……いつか、一緒に行こうね。'],
   },
@@ -71,6 +74,7 @@ export const ITEMS: Item[] = [
     place: 'trunk',
     img: 'items/letter.webp',
     flat: true,
+    paper: true,
     found: ['トランクのふたの裏に、手紙が一通はさまっていた。', '封は、まだ開いていない。'],
     told: ['……手紙、見つけちゃったか。', 'まだ、開けなくていいよ。……開けるときは、ちゃんと分かるから。'],
     hint: { from: 6, lines: ['……あ、それと。', 'トランクの、ふたの裏。見たこと、ある？', '……ちょっとした、すき間があるんだ。……じゃあ、またね。'] },
@@ -80,6 +84,7 @@ export const ITEMS: Item[] = [
     name: '桜とメジロの切手',
     place: 'trunk',
     img: 'items/stamp.webp',
+    paper: true,
     found: ['桜とメジロの切手。消印が、半分だけかかっている。', '……どこから届いた手紙のだろう。'],
     told: ['……あの切手、見つけたんだ。', '手紙からはがして、とっておいたんだよね。……絵が、きれいだったから。'],
   },

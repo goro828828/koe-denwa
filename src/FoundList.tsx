@@ -91,7 +91,7 @@ export function FoundList() {
               return (
                 <li
                   key={it.id}
-                  className={`finds-card${picKind(it) ? ' ' + picKind(it) : ''}${i === now ? ' now' : ''}`}
+                  className={`finds-card${picKind(it) ? ' ' + picKind(it) : ''}${it.paper ? ' paper' : ''}${i === now ? ' now' : ''}`}
                   style={{ top: tops[i] + shift, height: hs[i], width: `${86 + 14 * o}%`, zIndex: i === now ? 50 : i, ['--o' as string]: o, ['--r' as string]: `${TILT[i % TILT.length]}deg`, ['--x' as string]: `${SLIDE[i % SLIDE.length]}px` }}
                   aria-current={i === now ? 'true' : undefined}
                 >
