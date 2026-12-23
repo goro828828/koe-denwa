@@ -3,7 +3,7 @@ import { fanOn, loadFanSound, playSfx, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
 import { findable, findAt, ITEMS, type Item } from '../finds'
 import { loadFinds, saveFinds } from '../lib/store'
-import { ItemPic } from '../ItemIcon'
+import { ItemPic, picKind } from '../ItemIcon'
 import { FoundList } from '../FoundList'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
@@ -275,7 +275,7 @@ export function Explore({
       )}
       {found && (
         <div className="explore-found" role="dialog" aria-label={`${found.name}を見つけた`}>
-          <div className={`explore-found-card${found.img ? (found.img.startsWith('photos/') ? ' photo' : ' thing') : ''}`}>
+          <div className={`explore-found-card${picKind(found) ? ' ' + picKind(found) : ''}`}>
             <ItemPic item={found} />
             <p className="explore-found-name">{found.name}</p>
           </div>

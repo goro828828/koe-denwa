@@ -32,6 +32,8 @@ export interface Item {
   needs?: ItemId
   /** 絵（public/ からのパス。写真は photos/、物は items/）。あれば、印のかわりに、この絵を見せる */
   img?: string
+  /** 平たい紙の物（チケットなど）。写真と同じく、横いっぱいに見せる */
+  flat?: boolean
 }
 
 const photo = (id: string, name: string, found: string[], told: string[]): Item => ({ id: `photo-${id}` as PhotoId, name, place: 'trunk', found, told, img: `photos/${id}.webp` })
@@ -48,10 +50,12 @@ export const ITEMS: Item[] = [
   },
   {
     id: 'ticket',
-    name: 'いつかのチケット',
+    name: 'テーマパークのチケット',
     place: 'trunk',
-    found: ['古い映画のチケット。半券だけが残っている。', '……日付のところだけ、にじんで読めない。'],
-    told: ['……チケット、見つけたんだ。', 'あの映画、……いつか、一緒に観ようね。'],
+    img: 'items/ticket.webp',
+    flat: true,
+    found: ['テーマパークのチケット。お城と観覧車の絵が、色あせている。', '……切り取り線は、まだ切られていない。'],
+    told: ['……テーマパークのチケット、見つけたんだ。', '結局、行けなかったんだよね。……いつか、一緒に行こうね。'],
   },
   photo('dinner', '晩ごはんの写真', ['晩ごはんの写真。湯気の向こうに、カレーの皿。', '……どこにでもある、ふつうの夜。'], ['……晩ごはんの写真、見つけたんだ。', 'あんな夜が、いちばん懐かしいんだよね。']),
   photo('birth', '生まれた日の写真', ['生まれたばかりの、赤ちゃんの写真。', '……白い布に、くるまれている。'], ['……生まれた日の写真、見たんだね。', 'さすがに、覚えてないでしょ。……でも、みんな笑ってたって。']),

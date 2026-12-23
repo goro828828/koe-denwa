@@ -73,6 +73,9 @@ export function ItemIcon({ id }: { id: Item['id'] }) {
 
 /** 見つけた物の絵：写真なら写真そのもの、ほかは線の印 */
 export function ItemPic({ item }: { item: Item }) {
-  if (item.img) return <img className={item.img.startsWith('photos/') ? 'item-photo' : 'item-thing'} src={import.meta.env.BASE_URL + item.img} alt={item.name} draggable={false} />
+  if (item.img) return <img className={picKind(item) === 'photo' ? 'item-photo' : 'item-thing'} src={import.meta.env.BASE_URL + item.img} alt={item.name} draggable={false} />
   return <ItemIcon id={item.id} />
 }
+
+/** 絵の見せ方：写真・平たい紙は横いっぱい（photo）、ほかの物は小さく（thing）、絵がなければ空 */
+export const picKind = (item: Item): '' | 'photo' | 'thing' => (!item.img ? '' : item.img.startsWith('photos/') || item.flat ? 'photo' : 'thing')
