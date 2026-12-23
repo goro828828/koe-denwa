@@ -3,7 +3,7 @@ import type { Item } from './finds'
 
 /** 見つけた小物の絵（線で描いた、小さな印） */
 export function ItemIcon({ id }: { id: Item['id'] }) {
-  const paths: Record<Item['id'], ReactNode> = {
+  const paths: Record<string, ReactNode> = {
     key: (
       <>
         <circle cx="20" cy="22" r="10" />
@@ -66,7 +66,13 @@ export function ItemIcon({ id }: { id: Item['id'] }) {
   }
   return (
     <svg className="explore-found-icon" viewBox="0 0 64 64" aria-hidden="true">
-      {paths[id]}
+      {paths[id] ?? paths.photo}
     </svg>
   )
+}
+
+/** 見つけた物の絵：写真なら写真そのもの、ほかは線の印 */
+export function ItemPic({ item }: { item: Item }) {
+  if (item.img) return <img className="item-photo" src={import.meta.env.BASE_URL + item.img} alt={item.name} draggable={false} />
+  return <ItemIcon id={item.id} />
 }

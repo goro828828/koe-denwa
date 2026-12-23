@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, playSfx, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
-import { findable, findAt, type Item } from '../finds'
+import { findable, findAt, ITEMS, type Item } from '../finds'
 import { loadFinds, saveFinds } from '../lib/store'
-import { ItemIcon } from '../ItemIcon'
+import { ItemPic } from '../ItemIcon'
 import { FoundList } from '../FoundList'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
@@ -88,7 +88,8 @@ export function Explore({
   const [found, setFound] = useState<Item | null>(null)
   // 右上の袋：拾った物を見る。見つけたばかりのときは、袋が一度はねる
   const [bag, setBag] = useState(false)
-  const [got, setGot] = useState(() => Object.keys(loadFinds().found).length)
+  const count = () => { const f = loadFinds(); return ITEMS.filter((it) => f.found[it.id]).length }
+  const [got, setGot] = useState(count)
   const [bump, setBump] = useState(0)
   // 開いているトランク・引き出し（カメラが引いたら、閉める）
   const opened = useRef<'trunk' | 'drawer' | null>(null)
@@ -101,7 +102,7 @@ export function Explore({
   }
   const closeFound = () => {
     setFound(null)
-    setGot(Object.keys(loadFinds().found).length)
+    setGot(count())
     setBump((b) => b + 1)
     timers.current.forEach(clearTimeout)
     setSaid(null)
@@ -274,8 +275,8 @@ export function Explore({
       )}
       {found && (
         <div className="explore-found" role="dialog" aria-label={`${found.name}を見つけた`}>
-          <div className="explore-found-card">
-            <ItemIcon id={found.id} />
+          <div className={`explore-found-card${found.img ? ' photo' : ''}`}>
+            <ItemPic item={found} />
             <p className="explore-found-name">{found.name}</p>
           </div>
           <button type="button" className="btn explore" onClick={closeFound}>

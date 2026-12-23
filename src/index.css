@@ -2745,3 +2745,28 @@ html[data-turn='next'] * {
   color: #efe4d4;
   text-shadow: 0 1px 6px #000;
 }
+
+/* ---------- 写真（トランクから出てくる） ---------- */
+.item-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+  -webkit-user-select: none;
+  user-select: none;
+}
+.explore-found-card.photo {
+  width: min(86vw, 360px);
+  padding: 16px 16px 12px;
+}
+.explore-found-card.photo .item-photo {
+  transform: rotate(-2deg);
+}
+.finds-item.photo {
+  grid-template-columns: 1fr;
+}
+.finds-item.photo .item-photo {
+  width: min(100%, 300px);
+  margin: 0 auto 4px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+}

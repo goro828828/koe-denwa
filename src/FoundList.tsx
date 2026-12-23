@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { ITEMS } from './finds'
-import { ItemIcon } from './ItemIcon'
+import { ItemPic } from './ItemIcon'
 import { labelDate, loadFinds } from './lib/store'
 
 /** 拾った物：屋根裏で見つけた小物を、見つけた順に。まだの物は、数だけ */
@@ -15,8 +15,8 @@ export function FoundList() {
       ) : (
         <ul className="finds-list">
           {got.map((it) => (
-            <li key={it.id} className="finds-item">
-              <ItemIcon id={it.id} />
+            <li key={it.id} className={`finds-item${it.img ? ' photo' : ''}`}>
+              <ItemPic item={it} />
               <div className="finds-text">
                 <p className="finds-name">{it.name}</p>
                 <p className="finds-date">{labelDate(f.found[it.id]).day}</p>
