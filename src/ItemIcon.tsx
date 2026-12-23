@@ -73,6 +73,6 @@ export function ItemIcon({ id }: { id: Item['id'] }) {
 
 /** 見つけた物の絵：写真なら写真そのもの、ほかは線の印 */
 export function ItemPic({ item }: { item: Item }) {
-  if (item.img) return <img className="item-photo" src={import.meta.env.BASE_URL + item.img} alt={item.name} draggable={false} />
+  if (item.img) return <img className={item.img.startsWith('photos/') ? 'item-photo' : 'item-thing'} src={import.meta.env.BASE_URL + item.img} alt={item.name} draggable={false} />
   return <ItemIcon id={item.id} />
 }

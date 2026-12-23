@@ -30,7 +30,7 @@ export interface Item {
   hint?: { from: number; lines: string[] }
   /** これを見つけたあとでないと、見つからない */
   needs?: ItemId
-  /** 写真の絵（public/ からのパス）。あれば、印のかわりに、この絵を見せる */
+  /** 絵（public/ からのパス。写真は photos/、物は items/）。あれば、印のかわりに、この絵を見せる */
   img?: string
 }
 
@@ -41,6 +41,7 @@ export const ITEMS: Item[] = [
     id: 'key',
     name: '小さな鍵',
     place: 'cup',
+    img: 'items/key.webp',
     found: ['鉛筆立ての底に、小さな鍵が入っていた。', '……どこの鍵だろう。'],
     told: ['……あの鍵、見つけたんだね。', 'どこの鍵かは……まだ、内緒。'],
     hint: { from: 2, lines: ['……あ、それと。', '机の上の、鉛筆立て。……底のほう、のぞいてみて。', 'いいもの、入ってるから。……じゃあ、またね。'] },
@@ -86,6 +87,7 @@ export const ITEMS: Item[] = [
     id: 'marble',
     name: 'ビー玉',
     place: 'trunk',
+    img: 'items/marble.webp',
     found: ['トランクの角で、ビー玉がころがった。', '……光にかざすと、中に小さな泡がある。'],
     told: ['……ビー玉、ころがってたでしょ。', 'あれ、窓にかざすと、きれいなんだよ。'],
   },

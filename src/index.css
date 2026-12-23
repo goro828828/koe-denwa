@@ -2770,3 +2770,23 @@ html[data-turn='next'] * {
   margin: 0 auto 4px;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
 }
+/* 物の絵（鍵・ビー玉など。背景を抜いた写真） */
+.item-thing {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
+  -webkit-user-select: none;
+  user-select: none;
+}
+.explore-found-card.thing .item-thing {
+  width: min(56vw, 220px);
+  height: min(42vw, 170px);
+}
+.finds-item.thing {
+  grid-template-columns: 72px 1fr;
+}
+.finds-item.thing .item-thing {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}

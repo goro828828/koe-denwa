@@ -275,7 +275,7 @@ export function Explore({
       )}
       {found && (
         <div className="explore-found" role="dialog" aria-label={`${found.name}を見つけた`}>
-          <div className={`explore-found-card${found.img ? ' photo' : ''}`}>
+          <div className={`explore-found-card${found.img ? (found.img.startsWith('photos/') ? ' photo' : ' thing') : ''}`}>
             <ItemPic item={found} />
             <p className="explore-found-name">{found.name}</p>
           </div>

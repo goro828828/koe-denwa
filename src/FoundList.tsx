@@ -15,7 +15,7 @@ export function FoundList() {
       ) : (
         <ul className="finds-list">
           {got.map((it) => (
-            <li key={it.id} className={`finds-item${it.img ? ' photo' : ''}`}>
+            <li key={it.id} className={`finds-item${it.img ? (it.img.startsWith('photos/') ? ' photo' : ' thing') : ''}`}>
               <ItemPic item={it} />
               <div className="finds-text">
                 <p className="finds-name">{it.name}</p>
