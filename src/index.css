@@ -2681,7 +2681,9 @@ html[data-turn='next'] * {
 }
 .explore-bag-body {
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 @media (prefers-reduced-motion: reduce) {
   .explore-bag.bump svg,
@@ -2690,50 +2692,129 @@ html[data-turn='next'] * {
   }
 }
 .finds {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.finds-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.finds-item {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 14px;
-  align-items: start;
-  padding: 14px 16px;
+/* 拾った物：たたんだ帯が縦に並び、まんなかに来た1つだけが広がる */
+.finds-reel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* 上と下の端は、ぼかして消えていくように */
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+.finds-reel::-webkit-scrollbar {
+  display: none;
+}
+.finds-reel:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: -2px;
+}
+.finds-track {
+  position: relative;
+}
+.finds-mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+.finds-stage {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+.finds-card {
+  position: absolute;
+  left: 50%;
+  /* たたんでいるときは、棚のテープの背のように少しずつずらす */
+  transform: translateX(calc(-50% + (var(--i) - 1.5) * 4px * (1 - var(--o))));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 6px;
   background: #f7f0de;
   border-left: 6px solid #b0533a;
   color: #2b3a67;
-  box-shadow: 0 2px 0 #00000040;
+  box-shadow: 0 2px 0 #00000040, 0 10px 24px rgba(0, 0, 0, calc(0.35 * var(--o)));
 }
-.finds-item .explore-found-icon {
-  width: 56px;
-  height: 56px;
-  stroke: #2b3a67;
+.finds-bar {
+  flex: none;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.finds-text p {
-  margin: 0;
+.finds-card.now .finds-bar {
+  cursor: default;
+}
+.finds-bar:focus-visible {
+  outline: 2px solid #b0533a;
+  outline-offset: -4px;
 }
 .finds-name {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .finds-date {
+  flex: none;
   font-family: 'Mogiha Pen', var(--font);
   font-size: 12px;
   color: #7a7269;
-  margin-bottom: 6px !important;
+}
+.finds-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px 14px;
+  opacity: calc(var(--o) * 1.4 - 0.4);
+}
+.finds-body .item-photo {
+  width: min(100%, 300px);
+  margin-bottom: 8px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+}
+.finds-body .item-thing {
+  width: 140px;
+  height: 140px;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+}
+.finds-body .explore-found-icon {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  stroke: #2b3a67;
 }
 .finds-line {
+  margin: 0;
+  align-self: stretch;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -2762,14 +2843,6 @@ html[data-turn='next'] * {
 .explore-found-card.photo .item-photo {
   transform: rotate(-2deg);
 }
-.finds-item.photo {
-  grid-template-columns: 1fr;
-}
-.finds-item.photo .item-photo {
-  width: min(100%, 300px);
-  margin: 0 auto 4px;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
-}
 /* 物の絵（鍵・ビー玉など。背景を抜いた写真） */
 .item-thing {
   display: block;
@@ -2781,12 +2854,4 @@ html[data-turn='next'] * {
 .explore-found-card.thing .item-thing {
   width: min(56vw, 220px);
   height: min(42vw, 170px);
-}
-.finds-item.thing {
-  grid-template-columns: 72px 1fr;
-}
-.finds-item.thing .item-thing {
-  width: 72px;
-  height: 72px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
 }
