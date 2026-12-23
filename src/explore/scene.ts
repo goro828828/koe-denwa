@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
 export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
 
@@ -664,11 +664,29 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   // ── 模型の読みこみ（椅子・扇風機・ラジカセ・鉛筆立ての崩れた部分は、あらかじめ切り取ってある） ──
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
+  // 読みこみの進み具合：屋根裏（約2.2MB）とラジカセ（約0.8MB）の両方が読めたら、できあがり。
+  // 圧縮して届くと、読めた量が「全体」を超えることがあるので、それぞれ 1 で止める。
+  // ぜんぶ読めて組み立て終わるまでは、99% より先に進めない
+  const parts = { attic: { w: 0.73, f: 0 }, radio: { w: 0.27, f: 0 } }
+  let left = 2
+  let failed = false
+  const report = () => opts.onProgress?.(Math.min(0.99, parts.attic.w * parts.attic.f + parts.radio.w * parts.radio.f))
+  const step = (k) => (e) => { if (e.total) { parts[k].f = Math.min(1, e.loaded / e.total); report() } }
+  const partDone = (k) => {
+    parts[k].f = 1
+    report()
+    if (--left === 0 && !failed) opts.onReady?.()
+  }
+  const partFail = () => {
+    if (failed) return
+    failed = true
+    opts.onFail?.()
+  }
   loader.load(`${opts.base}explore/attic.glb`, (g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } })
     scene.add(g.scene)
-    opts.onReady?.()
-  }, (e) => { if (e.total) opts.onProgress?.(e.loaded / e.total) })
+    partDone('attic')
+  }, step('attic'), partFail)
 
   // 古びた色のテクスチャを作る（元の絵の上に、黄ばみ・くすみ・小さな汚れ・細かい擦り傷・まだらを重ねる。乱数は固定）
   function agedTexture(src) {
@@ -729,7 +747,8 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
       if (m.map && m.map.image) m.map = agedTexture(m.map)
     })
     radio.add(g.scene)
-  })
+    partDone('radio')
+  }, step('radio'), partFail)
 
   const onResize = () => { renderer.setSize(W(), H()); if (!HOME) fit() }
   addEventListener('resize', onResize)

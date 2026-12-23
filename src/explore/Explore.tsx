@@ -204,6 +204,12 @@ export function Explore({
             setReady(true)
             cb.current.onReady?.()
           },
+          // 読めなかったときも、ロードは終わらせて、読めなかったことを伝える
+          onFail: () => {
+            if (!alive) return
+            setFailed(true)
+            cb.current.onReady?.()
+          },
         })
       })
       .catch(() => {
@@ -220,7 +226,7 @@ export function Explore({
 
   return (
     <section className={`scene explore${ask !== 'off' ? ' asking' : ''}`}>
-      <div ref={hostRef} className="explore-host" />
+      <div ref={hostRef} className={`explore-host${ready ? ' ready' : ''}`} />
       <div className="explore-vignette" />
       <header className="explore-head">
         <button type="button" className="back-btn" onClick={() => (focus ? scene.current?.unfocus() : onBack())} aria-label="もどる" title="もどる">

@@ -2382,6 +2382,14 @@ html[data-turn='next'] * {
   position: absolute;
   inset: 0;
 }
+/* 部屋が読み終わるまでは、途中の部屋（壁のない家具だけ、など）を見せない */
+.explore-host canvas {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.explore-host.ready canvas {
+  opacity: 1;
+}
 .explore-host canvas {
   display: block;
   width: 100%;

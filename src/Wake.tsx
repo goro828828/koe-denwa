@@ -7,6 +7,8 @@ import { FORCE_SKY, FORCE_TIME, timeOfDay } from './Room'
 const LOAD_MIN = 3000
 /** 回線が遅くても、これ以上は待たせない */
 const LOAD_MAX = 9000
+/** 探索するの3Dを待つ、いちばん長い時間 */
+const LOAD_GIVE_UP = 60000
 
 /** 部屋の絵・文字・窓の外の音を、先に読んでおく。1つ読めるたびに onStep(読めた割合) */
 function preload(onStep: (frac: number) => void) {
@@ -101,14 +103,15 @@ export function Wake({ onDone, load }: { onDone: () => void; load?: (onStep: (fr
     let raf = 0
     const tick = () => {
       const t = (performance.now() - t0) / LOAD_MIN
-      // 読みこみが遅いときも、少しずつは進む（9秒で必ず終わる）
+      // 読みこみが遅いときも、少しずつは進む（ふつうは9秒で終わる。探索するの3Dは、読み終わるまで 95% で待つ）
       const slow = (performance.now() - t0) / LOAD_MAX
-      setProgress(Math.min(t, Math.max(got, slow)))
+      setProgress(Math.min(t, load ? Math.min(0.95, Math.max(got, slow)) : Math.max(got, slow)))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     const min = new Promise((ok) => window.setTimeout(ok, LOAD_MIN))
-    const max = new Promise((ok) => window.setTimeout(ok, LOAD_MAX))
+    // 探索するの3Dは、読み終わるまで待つ（電波が弱いと9秒では足りない）。それでも1分で、あきらめて進む
+    const max = new Promise((ok) => window.setTimeout(ok, load ? LOAD_GIVE_UP : LOAD_MAX))
     void Promise.race([Promise.all([min, (load ?? preload)((f) => (got = f))]), max]).then(() => {
       if (!live) return
       cancelAnimationFrame(raf)
