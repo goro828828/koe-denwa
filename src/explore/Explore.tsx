@@ -4,6 +4,7 @@ import type { ExploreTime, Mounted, Thing } from './scene'
 import { findable, findAt, type Item } from '../finds'
 import { loadFinds, saveFinds } from '../lib/store'
 import { ItemIcon } from '../ItemIcon'
+import { FoundList } from '../FoundList'
 
 /** ふれたときの言葉。1行目は作り手の文、2行目は試作で足したもの（回ったあとに出る） */
 const LINES: Record<Thing, string[]> = {
@@ -85,6 +86,10 @@ export function Explore({
   }
   // 見つけた小物（ふれた場所に入っていたもの）
   const [found, setFound] = useState<Item | null>(null)
+  // 右上の袋：拾った物を見る。見つけたばかりのときは、袋が一度はねる
+  const [bag, setBag] = useState(false)
+  const [got, setGot] = useState(() => Object.keys(loadFinds().found).length)
+  const [bump, setBump] = useState(0)
   // 開いているトランク・引き出し（カメラが引いたら、閉める）
   const opened = useRef<'trunk' | 'drawer' | null>(null)
   const closeOpened = () => {
@@ -96,6 +101,8 @@ export function Explore({
   }
   const closeFound = () => {
     setFound(null)
+    setGot(Object.keys(loadFinds().found).length)
+    setBump((b) => b + 1)
     timers.current.forEach(clearTimeout)
     setSaid(null)
     scene.current?.unfocus()
@@ -108,7 +115,7 @@ export function Explore({
   }
   const onTouch = (thing: Thing) => {
     if (!touched.current.includes(thing)) touched.current.push(thing)
-    if (found || askRef.current !== 'off') return
+    if (found || bag || askRef.current !== 'off') return
     const f = loadFinds()
     if (thing === 'cup') {
       const item = findAt(f, 'cup')
@@ -220,7 +227,38 @@ export function Explore({
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
+        {got > 0 && (
+          <button
+            type="button"
+            key={bump}
+            className={`back-btn explore-bag${bump ? ' bump' : ''}`}
+            onClick={() => setBag(true)}
+            disabled={!!found}
+            aria-label={`拾った物を見る（${got}つ）`}
+            title="拾った物"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 7.5 L7.5 4.5 Q12 6 16.5 4.5 L15 7.5" />
+              <path d="M9 7.5 Q4 12 5 17.5 Q6 20.5 12 20.5 Q18 20.5 19 17.5 Q20 12 15 7.5 Z" />
+              <path d="M9.5 7.5 H14.5" />
+            </svg>
+            <span className="explore-bag-n">{got}</span>
+          </button>
+        )}
       </header>
+      {bag && (
+        <div className="explore-bag-panel" role="dialog" aria-label="拾った物">
+          <div className="explore-bag-head">
+            <h2>拾った物</h2>
+            <button type="button" className="btn explore" onClick={() => setBag(false)}>
+              とじる
+            </button>
+          </div>
+          <div className="explore-bag-body">
+            <FoundList />
+          </div>
+        </div>
+      )}
       {!ready && <p className="explore-load">{failed ? '屋根裏を、うまく開けませんでした。' : `屋根裏を見わたす準備をしています…　${Math.round(progress * 100)}%`}</p>}
       {said && (
         <div key={said.key} className={`explore-say${said.out ? ' out' : ''}`} aria-live="polite">
@@ -258,7 +296,7 @@ export function Explore({
           </div>
         </div>
       )}
-      {ready && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわす・ふたつの指で寄る・吹き出しや物にふれる'}</p>}
+      {ready && !bag && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわす・ふたつの指で寄る・吹き出しや物にふれる'}</p>}
     </section>
   )
 }

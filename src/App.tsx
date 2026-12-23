@@ -8,8 +8,7 @@ import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
-import { afterTape, ITEMS, nextHint, nextTopic } from './finds'
-import { ItemIcon } from './ItemIcon'
+import { afterTape, nextHint, nextTopic } from './finds'
 import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
@@ -736,42 +735,9 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
 }
 
 /** テープの束：カセットの背（日付とひとこと）が並ぶ棚 */
-/** 拾った物：屋根裏で見つけた小物を、見つけた順に。まだの物は、数だけ */
-function FoundList() {
-  const f = useMemo(() => loadFinds(), [])
-  const got = ITEMS.filter((it) => f.found[it.id]).sort((a, b) => f.found[a.id].localeCompare(f.found[b.id]))
-  const left = ITEMS.length - got.length
-  return (
-    <div className="finds">
-      {got.length === 0 ? (
-        <p className="finds-empty">まだ、何も拾っていない。……屋根裏を、探してみよう。</p>
-      ) : (
-        <ul className="finds-list">
-          {got.map((it) => (
-            <li key={it.id} className="finds-item">
-              <ItemIcon id={it.id} />
-              <div className="finds-text">
-                <p className="finds-name">{it.name}</p>
-                <p className="finds-date">{labelDate(f.found[it.id]).day}</p>
-                {it.found.map((l, i) => (
-                  <p key={i} className="finds-line">
-                    {l}
-                  </p>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {left > 0 && <p className="finds-left">屋根裏には、まだ {left} つ、眠っている物がある。</p>}
-    </div>
-  )
-}
-
 function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onIntro: () => void; onClear: () => void }) {
   const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
-  const [tab, setTab] = useState<'tapes' | 'finds'>('tapes')
   const current = sorted.find((t) => t.id === open)
   return (
     <section className="scene tapes">
@@ -795,20 +761,8 @@ function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; in
           <span />
         )}
       </header>
-      {!current && (
-        <div className="tabs" role="tablist" aria-label="テープの束">
-          <button type="button" role="tab" aria-selected={tab === 'tapes'} className={`tab${tab === 'tapes' ? ' on' : ''}`} onClick={() => setTab('tapes')}>
-            テープ
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'finds'} className={`tab${tab === 'finds' ? ' on' : ''}`} onClick={() => setTab('finds')}>
-            拾った物
-          </button>
-        </div>
-      )}
       {current ? (
         <TapeFlip tapes={sorted} id={current.id} onPick={setOpen} />
-      ) : tab === 'finds' ? (
-        <FoundList />
       ) : (
         <>
           <ul className="shelf">
