@@ -10,6 +10,9 @@ const GAP = 8
 const OPEN_H = (it: Item) => (picKind(it) === 'photo' ? 380 : picKind(it) === 'thing' ? 300 : 250)
 /** 0〜1 をなめらかに（広がりはじめと終わりを、ゆっくり） */
 const ease = (x: number) => x * x * (3 - 2 * x)
+/** たたんだ紙の、手で重ねたようなずれ（傾き・横ずれ）。毎回同じになるよう、順番で決める */
+const TILT = [-0.7, 0.5, -0.3, 0.8, -0.5, 0.3, -0.9, 0.6]
+const SLIDE = [-6, 4, -2, 7, -5, 2, 5, -3]
 
 /**
  * 拾った物：見つけた順に、たたんだ帯が縦に並ぶ。
@@ -89,10 +92,11 @@ export function FoundList() {
                 <li
                   key={it.id}
                   className={`finds-card${picKind(it) ? ' ' + picKind(it) : ''}${i === now ? ' now' : ''}`}
-                  style={{ top: tops[i] + shift, height: hs[i], width: `${74 + 26 * o}%`, ['--o' as string]: o, ['--i' as string]: i % 4 }}
+                  style={{ top: tops[i] + shift, height: hs[i], width: `${86 + 14 * o}%`, zIndex: i === now ? 50 : i, ['--o' as string]: o, ['--r' as string]: `${TILT[i % TILT.length]}deg`, ['--x' as string]: `${SLIDE[i % SLIDE.length]}px` }}
                   aria-current={i === now ? 'true' : undefined}
                 >
                   <button type="button" className="finds-bar" onClick={() => goTo(i)} tabIndex={i === now ? -1 : 0}>
+                    <span className="finds-no">No.{i + 1}</span>
                     <span className="finds-name">{it.name}</span>
                     <span className="finds-date">{labelDate(f.found[it.id]).day}</span>
                   </button>
