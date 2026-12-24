@@ -2734,6 +2734,27 @@ html[data-turn='next'] * {
     transform: translateY(6px) scale(0.97);
   }
 }
+.finds-pic-obj {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+/* 写真だけ、上にマスキングテープでとめてある */
+.finds-pic.paper .finds-pic-obj::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 72px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: #e9d9a8b0;
+  box-shadow: 0 1px 1px #0000001a;
+  z-index: 1;
+}
 .finds-pic .item-photo {
   max-width: min(92%, 340px);
   max-height: calc(var(--stage) - 24px);

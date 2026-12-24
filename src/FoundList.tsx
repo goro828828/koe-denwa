@@ -85,9 +85,12 @@ export function FoundList() {
   return (
     <div className="finds" style={{ ['--stage' as string]: `${stage}px` }}>
       {/* 上の台：いま見ている物の絵。物が変わると、ふわっと入れかわる */}
-      <div className={`finds-pic${picKind(cur) ? ' ' + picKind(cur) : ''}`} aria-hidden="true">
+      <div className={`finds-pic${picKind(cur) ? ' ' + picKind(cur) : ''}${cur.id.startsWith('photo-') ? ' paper' : ''}`} aria-hidden="true">
         <div key={cur.id} className="finds-pic-in">
-          <ItemPic item={cur} />
+          {/* 写真だけ、上にマスキングテープでとめる（チケット・手紙・切手・固い物は、とめない） */}
+          <span className="finds-pic-obj">
+            <ItemPic item={cur} />
+          </span>
         </div>
       </div>
       <div ref={ref} className="finds-reel" tabIndex={0} aria-label="拾った物（上下に送る）">
