@@ -2700,11 +2700,64 @@ html[data-turn='next'] * {
   }
 }
 .finds {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+/* 上の台：いま見ている物の絵。帯は、この下にもぐる */
+.finds-pic {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--stage);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.finds-pic-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  animation: finds-pic-in 0.45s ease both;
+}
+@keyframes finds-pic-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+.finds-pic .item-photo {
+  max-width: min(92%, 340px);
+  max-height: calc(var(--stage) - 24px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform: rotate(-1.2deg);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+.finds-pic .item-thing {
+  width: min(70%, calc(var(--stage) - 40px));
+  height: calc(var(--stage) - 40px);
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.6));
+}
+.finds-pic .explore-found-icon {
+  width: 120px;
+  height: 120px;
+  stroke: #efe4d4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .finds-pic-in {
+    animation: none;
+  }
 }
 /* 拾った物：たたんだ帯が縦に並び、まんなかに来た1つだけが広がる */
 .finds-reel {
@@ -2714,9 +2767,9 @@ html[data-turn='next'] * {
   scroll-snap-type: y mandatory;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* 上と下の端は、ぼかして消えていくように */
-  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  /* 上は台（絵）の高さまで透明にして、送った帯が絵の下にもぐって消えるように。下の端は、ぼかす */
+  -webkit-mask-image: linear-gradient(transparent 0, transparent calc(var(--stage) + 17px), #000 calc(var(--stage) + 20px), #000 88%, transparent);
+  mask-image: linear-gradient(transparent 0, transparent calc(var(--stage) + 17px), #000 calc(var(--stage) + 20px), #000 88%, transparent);
 }
 .finds-reel::-webkit-scrollbar {
   display: none;
@@ -2811,37 +2864,6 @@ html[data-turn='next'] * {
   align-items: center;
   padding: 8px 16px 12px;
   opacity: calc(var(--o) * 1.4 - 0.4);
-}
-/* 紙の物（写真・チケット・手紙・切手）は、マスキングテープで紙にとめてある。固い物はとめない */
-.finds-card.paper .finds-body::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  width: 64px;
-  height: 18px;
-  transform: translateX(-50%) rotate(-3deg);
-  background: #e9d9a8b0;
-  box-shadow: 0 1px 1px #0000001a;
-  z-index: 2;
-}
-.finds-body .item-photo {
-  width: min(100%, 290px);
-  margin-bottom: 10px;
-  transform: rotate(-1.2deg);
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
-}
-.finds-body .item-thing {
-  width: 140px;
-  height: 140px;
-  margin-bottom: 10px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-}
-.finds-body .explore-found-icon {
-  width: 96px;
-  height: 96px;
-  margin-bottom: 10px;
-  stroke: #22306a;
 }
 .finds-line {
   margin: 0;

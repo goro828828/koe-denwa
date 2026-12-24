@@ -6,8 +6,10 @@ import { labelDate, loadFinds } from './lib/store'
 /** たたんだ帯の高さと、帯どうしのすき間（スクロール1段ぶん = BAR + GAP） */
 const BAR = 52
 const GAP = 8
-/** まんなかに来て広がったときの高さ（写真・平たい紙は大きく） */
-const OPEN_H = (it: Item) => (picKind(it) === 'photo' ? 380 : picKind(it) === 'thing' ? 300 : 250)
+/** 広がったときの高さ（絵は上の台に出すので、紙には名前と言葉だけ。言葉の行数で決める。1行 22px・およそ 24 字） */
+const OPEN_H = (it: Item) => BAR + 22 + 22 * it.found.reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 24)), 0)
+/** 上の台（いま見ている物の絵）の高さ：パネルの 4 割。小さすぎず、大きすぎず */
+const stageOf = (vh: number) => Math.round(Math.min(300, Math.max(180, vh * 0.4)))
 /** 0〜1 をなめらかに（広がりはじめと終わりを、ゆっくり） */
 const ease = (x: number) => x * x * (3 - 2 * x)
 /** たたんだ紙の、手で重ねたようなずれ（傾き・横ずれ）。毎回同じになるよう、順番で決める */
@@ -15,8 +17,9 @@ const TILT = [-0.7, 0.5, -0.3, 0.8, -0.5, 0.3, -0.9, 0.6]
 const SLIDE = [-6, 4, -2, 7, -5, 2, 5, -3]
 
 /**
- * 拾った物：見つけた順に、たたんだ帯が縦に並ぶ。
- * 指で送って、まんなかに来た1つだけが広がり、絵と、見つけたときの言葉が見える。
+ * 拾った物：上の台に、いま見ている物の絵。その下に、見つけた順の、たたんだ帯が縦に並ぶ。
+ * 指で上下に送ると、台のすぐ下に来た1つだけが広がり、見つけたときの言葉が見える。
+ * 上へ送った帯は、台（絵）の下にもぐって見えなくなる（帯の箱の上の部分を、台の高さまで透明にしている）。
  * スクロールは1段ずつ止まる（scroll-snap）。帯にふれると、その物がまんなかへ来る。
  * 広がり方はスクロール量から毎回計算するので、送っているあいだも、なめらかに開いたり閉じたりする。
  */
@@ -70,16 +73,23 @@ export function FoundList() {
   const hs = got.map((it, i) => BAR + (OPEN_H(it) - BAR) * open[i])
   const tops: number[] = []
   hs.reduce((y, h, i) => ((tops[i] = y), y + h + GAP), 0)
-  // いまの位置（小数）の物の中心を、画面のまんなかに合わせる
+  // いまの位置（小数）の物の上端を、台のすぐ下に合わせる
+  const stage = stageOf(vh)
   const k = Math.min(Math.max(Math.floor(pos), 0), got.length - 1)
   const t = Math.min(Math.max(pos - k, 0), 1)
-  const center = (i: number) => tops[i] + hs[i] / 2
-  const anchor = center(k) + (k + 1 < got.length ? (center(k + 1) - center(k)) * t : 0)
-  const shift = vh / 2 - anchor
+  const anchor = tops[k] + (k + 1 < got.length ? (tops[k + 1] - tops[k]) * t : 0)
+  const shift = stage + 20 - anchor
   const now = Math.min(Math.max(Math.round(pos), 0), got.length - 1)
+  const cur = got[now]
 
   return (
-    <div className="finds">
+    <div className="finds" style={{ ['--stage' as string]: `${stage}px` }}>
+      {/* 上の台：いま見ている物の絵。物が変わると、ふわっと入れかわる */}
+      <div className={`finds-pic${picKind(cur) ? ' ' + picKind(cur) : ''}`} aria-hidden="true">
+        <div key={cur.id} className="finds-pic-in">
+          <ItemPic item={cur} />
+        </div>
+      </div>
       <div ref={ref} className="finds-reel" tabIndex={0} aria-label="拾った物（上下に送る）">
         <div className="finds-track" style={{ height: vh + (got.length - 1) * step }}>
           {got.map((it, i) => (
@@ -101,7 +111,6 @@ export function FoundList() {
                     <span className="finds-date">{labelDate(f.found[it.id]).day}</span>
                   </button>
                   <div className="finds-body" aria-hidden={i !== now}>
-                    <ItemPic item={it} />
                     {it.found.map((l, j) => (
                       <p key={j} className="finds-line">
                         {l}
