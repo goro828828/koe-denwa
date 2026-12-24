@@ -557,7 +557,7 @@ export function Player({
     <section ref={sectionRef} className={`scene player real${cam ? ' zoomed' : ''}`} style={cam ? { transform: cam.t } : undefined}>
       <header className="player-head">
         <span className="head-left">
-        <span>みらいテープ　{ctx.index}本目</span>
+        <span>ECHO　{ctx.index}本目</span>
         {/* 答え方の切り替え（声／文字）。いつでも押せる（録音中だけは押せない） */}
         <button
           type="button"

@@ -368,7 +368,7 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
       </div>
       {weatherState === 'fail' && <p className="corner-note">天気が分かりませんでした。位置情報の許可を確かめてください。</p>}
       <div className="home-text">
-        <h1 className="title">みらいテープ</h1>
+        <h1 className="title">ECHO</h1>
         <p className="lead">
           {count === 0 ? (
             <>
