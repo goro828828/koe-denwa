@@ -2827,9 +2827,11 @@ html[data-turn='next'] * {
   scroll-snap-type: y mandatory;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* 上は台（絵）の高さまで透明にして、送った帯が絵の下にもぐって消えるように。下の端は、ぼかす */
-  -webkit-mask-image: linear-gradient(transparent 0, transparent calc(var(--stage) + 17px), #000 calc(var(--stage) + 20px), #000 88%, transparent);
-  mask-image: linear-gradient(transparent 0, transparent calc(var(--stage) + 17px), #000 calc(var(--stage) + 20px), #000 88%, transparent);
+  /* 送った帯は、絵の下にもぐっていく。ただし、すぐ上の1枚はうっすら残して、上にもまだ物があるとわかるように
+     （台の下の端あたりから、少しずつ見えはじめる）。下の端は、ぼかす */
+  --peek: linear-gradient(transparent 0, transparent calc(var(--stage) - 48px), rgba(0, 0, 0, 0.16) calc(var(--stage) - 22px), rgba(0, 0, 0, 0.42) calc(var(--stage) + 12px), #000 calc(var(--stage) + 20px), #000 88%, transparent);
+  -webkit-mask-image: var(--peek);
+  mask-image: var(--peek);
 }
 .finds-reel::-webkit-scrollbar {
   display: none;
