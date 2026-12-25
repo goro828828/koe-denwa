@@ -401,12 +401,15 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
           ▶　再生する
         </button>
-        <button type="button" className="btn explore" onClick={onExplore}>
-          探索する
-        </button>
-        <button type="button" ref={shelfRef} className="text-btn light" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
-          {count === 0 ? 'テープの束（まだありません）' : `テープの束（${count}本）`}
-        </button>
+        {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
+        <div className="home-row">
+          <button type="button" className="btn explore" onClick={onExplore}>
+            探索する
+          </button>
+          <button type="button" ref={shelfRef} className="btn explore" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
+            テープの束<span className="btn-count">{count === 0 ? 'まだなし' : `${count}本`}</span>
+          </button>
+        </div>
       </div>
       {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
     </section>
