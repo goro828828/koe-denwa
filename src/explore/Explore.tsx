@@ -256,8 +256,10 @@ export function Explore({
       {bag && (
         <div className="explore-bag-panel" role="dialog" aria-label="拾った物">
           <div className="explore-bag-head">
-            <button type="button" className="btn explore" onClick={() => setBag(false)}>
-              とじる
+            <button type="button" className="back-btn" onClick={() => setBag(false)} aria-label="とじる" title="とじる">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
             </button>
             <h2>拾った物</h2>
           </div>

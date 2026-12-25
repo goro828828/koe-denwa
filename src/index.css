@@ -2735,8 +2735,11 @@ html[data-turn='next'] * {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
 }
-.explore-bag-head .btn {
+.explore-bag-head .back-btn {
   justify-self: start;
+  /* 探索の画面の「もどる」と、同じ場所に来るように */
+  margin-left: 0;
+  margin-top: -4px;
 }
 .explore-bag-head h2 {
   grid-column: 2;
