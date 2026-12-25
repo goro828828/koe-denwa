@@ -6,6 +6,7 @@ import { Manual } from './Manual'
 import { Wake } from './Wake'
 import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
+import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { afterTape, nextHint, nextTopic } from './finds'
@@ -36,6 +37,14 @@ export function App() {
   })
   // 2回目からは、ホームの前にロード（暗がりの右下で、テープが巻かれていく → ひとりでに目が開いて屋根裏）
   const [wake, setWake] = useState(() => screen.name === 'home')
+  // 2回目に開いたときから：ホームが落ち着いたら（ロードが終わって2秒後）、探索するの3Dを裏で読んでおく。
+  // はじめて開いた人には、使うかわからない約2.5MBを読ませない
+  const returning = useRef(screen.name === 'home')
+  useEffect(() => {
+    if (!returning.current || wake || screen.name !== 'home') return
+    const t = setTimeout(() => preloadExplore(import.meta.env.BASE_URL), 2000)
+    return () => clearTimeout(t)
+  }, [wake, screen.name])
   // 探索する：いつものロード（テープが巻かれて、目が開く）をはさみ、そのあいだに3Dを読みこむ
   const [exploreWake, setExploreWake] = useState(false)
   const exploreLoad = useRef<{ step: (f: number) => void; done: () => void; ready: Promise<void> } | null>(null)

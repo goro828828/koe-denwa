@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { preloaded } from './preload'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
@@ -682,11 +683,22 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     failed = true
     opts.onFail?.()
   }
-  loader.load(`${opts.base}explore/attic.glb`, (g) => {
+  // 裏で読んでおいた模型があれば、それから組み立てる（なければ、いつもどおり読む）
+  const loadPart = (k: 'attic' | 'radio', onLoad: (g: any) => void) => {
+    const url = `${opts.base}explore/${k}.glb`
+    const fresh = () => loader.load(url, onLoad, step(k), partFail)
+    const pre = preloaded(k)
+    if (!pre) return fresh()
+    pre.then((buf) => {
+      if (!buf) return fresh()
+      loader.parse(buf.slice(0), `${opts.base}explore/`, onLoad, () => fresh())
+    })
+  }
+  loadPart('attic', (g) => {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } })
     scene.add(g.scene)
     partDone('attic')
-  }, step('attic'), partFail)
+  })
 
   // 古びた色のテクスチャを作る（元の絵の上に、黄ばみ・くすみ・小さな汚れ・細かい擦り傷・まだらを重ねる。乱数は固定）
   function agedTexture(src) {
@@ -727,7 +739,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     return t
   }
 
-  loader.load(`${opts.base}explore/radio.glb`, (g) => {
+  loadPart('radio', (g) => {
     // モデルの寸法：幅 1.905・高さ 1.127（取っ手まで）・奥行き 0.758。正面は +Z
     const box = new THREE.Box3().setFromObject(g.scene)
     const size = box.getSize(new THREE.Vector3())
@@ -748,7 +760,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     })
     radio.add(g.scene)
     partDone('radio')
-  }, step('radio'), partFail)
+  })
 
   const onResize = () => { renderer.setSize(W(), H()); if (!HOME) fit() }
   addEventListener('resize', onResize)
