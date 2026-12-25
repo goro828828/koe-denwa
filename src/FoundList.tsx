@@ -51,15 +51,15 @@ export function FoundList() {
     }
   }, [step])
 
-  // はじめは、いちばん新しく拾った物を、まんなかに
+  // はじめは、いちばん上（最初に拾った物、No.1）から。下へ送ると、新しく拾った物が出てくる
   const started = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !vh || started.current || !got.length) return
     started.current = true
-    el.scrollTop = (got.length - 1) * step
-    setPos(got.length - 1)
-  }, [vh, got.length, step])
+    el.scrollTop = 0
+    setPos(0)
+  }, [vh, got.length])
 
   const goTo = (i: number) => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
