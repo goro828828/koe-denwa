@@ -228,7 +228,7 @@ export function Explore({
     <section className={`scene explore${ask !== 'off' ? ' asking' : ''}`}>
       <div ref={hostRef} className={`explore-host${ready ? ' ready' : ''}`} />
       <div className="explore-vignette" />
-      <header className="explore-head">
+      <header className={`explore-head${bag ? " behind" : ""}`} aria-hidden={bag || undefined}>
         <button type="button" className="back-btn" onClick={() => (focus ? scene.current?.unfocus() : onBack())} aria-label="もどる" title="もどる">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
@@ -256,10 +256,10 @@ export function Explore({
       {bag && (
         <div className="explore-bag-panel" role="dialog" aria-label="拾った物">
           <div className="explore-bag-head">
-            <h2>拾った物</h2>
             <button type="button" className="btn explore" onClick={() => setBag(false)}>
               とじる
             </button>
+            <h2>拾った物</h2>
           </div>
           <div className="explore-bag-body">
             <FoundList />

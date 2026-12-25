@@ -2729,12 +2729,17 @@ html[data-turn='next'] * {
   backdrop-filter: blur(4px);
   animation: explore-line-in 0.5s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
+/* 左に「とじる」、まんなかに見出し（右は、見出しをまんなかに置くための空き） */
 .explore-bag-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+}
+.explore-bag-head .btn {
+  justify-self: start;
 }
 .explore-bag-head h2 {
+  grid-column: 2;
   margin: 0;
   font-size: 18px;
   color: var(--on);
@@ -2971,4 +2976,8 @@ html[data-turn='next'] * {
 .explore-found-card.thing .item-thing {
   width: min(56vw, 220px);
   height: min(42vw, 170px);
+}
+/* 拾った物を開いているあいだは、うしろの「もどる」と袋を隠す（パネルごしに、うっすら透けて見えないように） */
+.explore-head.behind {
+  visibility: hidden;
 }
