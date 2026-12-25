@@ -1179,11 +1179,34 @@ audio {
   flex: 1;
 }
 .title-logo {
+  position: relative;
   display: block;
+  width: fit-content;
   margin: 0 auto;
+  filter: drop-shadow(0 2px 8px #000a);
+}
+.title-logo-base {
+  display: block;
   width: auto;
   height: 40px;
-  filter: drop-shadow(0 2px 8px #000a);
+}
+/* 歯車の位置と大きさは、ロゴの絵（967×275）の中の割合。中心は、歯車の重心に合わせて切り出してある */
+.title-gear {
+  position: absolute;
+  top: 29.921%;
+  width: 11.582%;
+  height: auto;
+  animation: gear-turn 9s ease-in-out infinite;
+}
+.title-gear.c { left: 30.295%; }
+.title-gear.o { left: 80.066%; }
+/* ふだんは止まっていて、ときどき（9秒に一度）テープを巻くように一回転する */
+@keyframes gear-turn {
+  0%, 82% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-gear { animation: none; }
 }
 .home .title,
 .home .lead {

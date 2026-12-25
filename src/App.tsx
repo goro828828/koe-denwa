@@ -385,7 +385,12 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
       {weatherState === 'fail' && <p className="corner-note">天気が分かりませんでした。位置情報の許可を確かめてください。</p>}
       <div className="home-text">
         <h1 className="title">
-          <img className="title-logo" src="./logo/echo.png" alt="ECHO" width={967} height={275} />
+          {/* ロゴ：CとOの中の歯車（カセットのリールの歯）は別の絵にして、ときどき回す */}
+          <span className="title-logo">
+            <img className="title-logo-base" src="./logo/echo-base.png" alt="ECHO" width={967} height={275} />
+            <img className="title-gear c" src="./logo/gear-c.png" alt="" aria-hidden="true" width={112} height={112} />
+            <img className="title-gear o" src="./logo/gear-o.png" alt="" aria-hidden="true" width={112} height={112} />
+          </span>
         </h1>
         <p className="lead">
           {count === 0 ? (
