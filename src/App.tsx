@@ -10,7 +10,7 @@ import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
 import { afterTape, nextHint, nextTopic } from './finds'
-import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenGuideExplore, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
@@ -63,7 +63,7 @@ export function App() {
   }, [])
   // 1本目をしまって、はじめてホームに来たとき（前からの人は、次にホームを開いたとき）に一度だけ：
   // まわりを暗くして、「テープの束」→「取扱説明書」の順にスポットライトを当てる
-  const [guide, setGuide] = useState(false)
+  const [guide, setGuide] = useState<GuideKey[] | null>(null)
   // ホームの案内のカメラ：部屋（背景）とホームの中身を、同じように寄せる
   const [cam, setCamState] = useState<Cam | null>(null)
   // 引いて戻るときも、寄ったときと同じ点を中心に戻す（中心が先に戻ると、部屋だけずれて見える）
@@ -73,9 +73,15 @@ export function App() {
     setCamState(c)
   }, [])
   useEffect(() => {
-    if (screen.name === 'home' && tapes.length > 0 && !loadSeenGuide()) {
+    if (screen.name !== 'home' || tapes.length === 0) return
+    // はじめて：テープの束 → 探索する → 説明書。前に案内を見た人には、あとから足した「探索する」だけを一度
+    if (!loadSeenGuide()) {
       saveSeenGuide()
-      setGuide(true)
+      saveSeenGuideExplore()
+      setGuide(['tapes', 'explore', 'manual'])
+    } else if (!loadSeenGuideExplore()) {
+      saveSeenGuideExplore()
+      setGuide(['explore'])
     }
   }, [screen.name, tapes.length])
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
@@ -269,7 +275,7 @@ export function App() {
           onExplore={openExplore}
           guide={guide}
           onGuideEnd={() => {
-            setGuide(false)
+            setGuide(null)
             setCam(null)
           }}
           cam={cam}
@@ -322,7 +328,7 @@ interface HomeProps {
   onAmbient: () => void
   onManual: () => void
   onExplore: () => void
-  guide?: boolean
+  guide?: GuideKey[] | null
   onGuideEnd?: () => void
   cam: Cam | null
   lastCam: Cam | null
@@ -339,6 +345,7 @@ interface HomeProps {
 function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
+  const exploreRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
   const weatherLabel =
     weatherState === 'busy'
@@ -403,7 +410,7 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
         </button>
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
-          <button type="button" className="btn explore" onClick={onExplore}>
+          <button type="button" ref={exploreRef} className="btn explore" onClick={onExplore}>
             探索する
           </button>
           <button type="button" ref={shelfRef} className="btn explore" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
@@ -411,7 +418,7 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
           </button>
         </div>
       </div>
-      {guide && onGuideEnd && <Guide targets={[shelfRef, manualRef]} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
+      {guide && guide.length > 0 && onGuideEnd && <Guide targets={guide.map((k) => ({ tapes: shelfRef, explore: exploreRef, manual: manualRef })[k])} steps={guide.map((k) => GUIDE_STEPS[k])} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
     </section>
   )
 }
@@ -852,17 +859,22 @@ function camStyle(c: Cam, offL: number, offT: number, on: boolean): React.CSSPro
  * 言葉は、寄った画面の上に字幕で（タップで次へ。最後のタップで閉じて、引いて戻る）。
  * 1本目の余韻を切らないように、ホームが出てから少し待ってから寄りはじめる
  */
-const GUIDE_STEPS = [
-  { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], scale: 1.8, at: 0.4 },
-  { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
-]
+type GuideStep = { caption: string[]; scale: number; at: number }
+const GUIDE_STEPS: Record<'tapes' | 'explore' | 'manual', GuideStep> = {
+  tapes: { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], scale: 1.8, at: 0.4 },
+  explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '……気が向いたら、探してみて。'], scale: 1.8, at: 0.4 },
+  manual: { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
+}
+export type GuideKey = keyof typeof GUIDE_STEPS
 function Guide({
   targets,
+  steps,
   sectionRef,
   onCam,
   onEnd,
 }: {
   targets: React.RefObject<HTMLElement | null>[]
+  steps: GuideStep[]
   sectionRef: React.RefObject<HTMLElement | null>
   onCam: (c: Cam | null) => void
   onEnd: () => void
@@ -896,7 +908,7 @@ function Guide({
       base.current = { sec, rects: rects as DOMRect[] }
     }
     const r = base.current.rects[step]
-    const g = GUIDE_STEPS[step]
+    const g = steps[step]
     const W = window.innerWidth
     const H = window.innerHeight
     const X = r.left + r.width / 2
@@ -923,12 +935,12 @@ function Guide({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
   if (step < 0 || !spot) return null
-  const g = GUIDE_STEPS[step]
+  const g = steps[step]
   const next = () => {
     if (busy.current) return
     busy.current = true
     setCapOn(false)
-    if (step + 1 < GUIDE_STEPS.length) {
+    if (step + 1 < steps.length) {
       // いったん引いて、ホーム全体を映してから、次のボタンへ寄りなおす
       later(350, () => {
         setDim('none')
@@ -960,7 +972,7 @@ function Guide({
         <br />
         {g.caption[1]}
       </p>
-      <p className={`guide-tap${capOn ? ' on' : ''}`}>{step + 1 < GUIDE_STEPS.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
+      <p className={`guide-tap${capOn ? ' on' : ''}`}>{step + 1 < steps.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
     </div>,
     document.body,
   )

@@ -105,7 +105,10 @@ function seedDone() {
   localStorage.setItem(NS + 'tapes', JSON.stringify(tapes))
   localStorage.setItem(NS + 'seen-intro', 'true')
   if (!localStorage.getItem(NS + 'input')) localStorage.setItem(NS + 'input', JSON.stringify('voice'))
-  if (DONE_AT >= 2) localStorage.setItem(NS + 'seen-guide', 'true')
+  if (DONE_AT >= 2) {
+    localStorage.setItem(NS + 'seen-guide', 'true')
+    localStorage.setItem(NS + 'seen-guide-explore', 'true')
+  }
   sessionStorage.setItem(NS + 'start-done', '1')
 }
 /** 確認用：取り出したところから始めるか（一度だけ。再読み込みしたときはホームから） */
@@ -126,6 +129,9 @@ export const saveInputMode = (m: InputMode) => write('input', m)
 /** ホームの案内（テープの束と取扱説明書へのスポットライト）を見たか。1本目を聞き終えてホームに来たときに一度だけ */
 export const loadSeenGuide = () => read<boolean>('seen-guide', false)
 export const saveSeenGuide = () => write('seen-guide', true)
+/** ホームの案内に、あとから足した「探索する」を見たか */
+export const loadSeenGuideExplore = () => read<boolean>('seen-guide-explore', false)
+export const saveSeenGuideExplore = () => write('seen-guide-explore', true)
 /** 天気をテープとカードに入れるか（ふだんは入れる。ホーム右上のボタンで止められる。位置そのものは保存しない） */
 /** ホームのまわりの音（窓の外の音）を鳴らすか（ふだんは鳴らす。ホーム右上のボタンで消せる） */
 export const loadAmbientOn = () => read<boolean>('ambient-on', true)
