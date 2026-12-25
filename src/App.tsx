@@ -342,11 +342,52 @@ interface HomeProps {
   onWeather: () => void
 }
 
+/**
+ * ロゴの歯車：ホームの何もないところ（ボタンでないところ）にふれると、風車のように勢いよく回り、だんだんゆっくりになって止まる。
+ * 続けてふれると、勢いが足される（速さには上限）。案内が出ているあいだと、動きを減らす設定の端末では回さない。
+ */
+function useGearSpin(refs: React.RefObject<HTMLElement | null>[]) {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let angle = 0
+    let vel = 0 // 度／秒
+    let raf = 0
+    let last = 0
+    const frame = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000)
+      last = t
+      angle = (angle + vel * dt) % 360
+      vel *= Math.exp(-dt * 1.1) // 空気の抵抗のように、少しずつ弱まる
+      if (vel < 12) vel = 0
+      for (const r of refs) if (r.current) r.current.style.transform = `rotate(${angle}deg)`
+      raf = vel ? requestAnimationFrame(frame) : 0
+    }
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null
+      if (!el || el.closest('button, a, input, textarea, [role="dialog"]') || document.querySelector('.guide')) return
+      vel = Math.min(2600, vel + 1100)
+      if (!raf) {
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      }
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('pointerdown', onDown)
+      cancelAnimationFrame(raf)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}
+
 function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
   const manualRef = useRef<HTMLButtonElement>(null)
+  const gearC = useRef<HTMLSpanElement>(null)
+  const gearO = useRef<HTMLSpanElement>(null)
+  useGearSpin([gearC, gearO])
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -388,8 +429,12 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
           {/* ロゴ：CとOの中の歯車（カセットのリールの歯）は別の絵にして、ときどき回す */}
           <span className="title-logo">
             <img className="title-logo-base" src="./logo/echo-base.png" alt="ECHO" width={967} height={275} />
-            <img className="title-gear c" src="./logo/gear-c.png" alt="" aria-hidden="true" width={112} height={112} />
-            <img className="title-gear o" src="./logo/gear-o.png" alt="" aria-hidden="true" width={112} height={112} />
+            <span ref={gearC} className="title-gear c">
+              <img src="./logo/gear-c.png" alt="" aria-hidden="true" width={112} height={112} />
+            </span>
+            <span ref={gearO} className="title-gear o">
+              <img src="./logo/gear-o.png" alt="" aria-hidden="true" width={112} height={112} />
+            </span>
           </span>
         </h1>
         <p className="lead">

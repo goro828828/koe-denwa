@@ -1195,7 +1195,13 @@ audio {
   position: absolute;
   top: 29.921%;
   width: 11.582%;
-  height: auto;
+  aspect-ratio: 1;
+}
+/* ふれたときの回転は外の枠（JS）、ときどきの一回転は中の絵（CSS）。重ねても、同じ中心で回る */
+.title-gear img {
+  display: block;
+  width: 100%;
+  height: 100%;
   animation: gear-turn 9s ease-in-out infinite;
 }
 .title-gear.c { left: 30.295%; }
@@ -1206,7 +1212,7 @@ audio {
   100% { transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .title-gear { animation: none; }
+  .title-gear img { animation: none; }
 }
 .home .title,
 .home .lead {
