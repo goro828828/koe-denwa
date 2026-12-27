@@ -8,7 +8,7 @@ import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
 import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
-import { labelLine, SENSE_ORDER, type TapeCtx } from './story'
+import { planTape, SENSE_ORDER, type TapeCtx } from './story'
 import { afterTape, nextHint, nextTopic } from './finds'
 import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenGuideExplore, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
@@ -179,6 +179,7 @@ export function App() {
         returning: pickReturn(tapes, now),
         event: eventFor(tapes, now),
         lastAt: tapes[tapes.length - 1]?.at,
+        tapes,
         weather: weatherOn && weather ? weather : undefined,
         input,
         explored,
@@ -197,9 +198,11 @@ export function App() {
       for (const c of taken) {
         const id = newId()
         if (c.text) clips.push({ id, kind: c.kind, prompt: c.label, sec: 0, text: c.text })
-        else if (c.blob && (await saveVoice(id, c.blob))) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec })
+        else if (c.blob && (await saveVoice(id, c.blob))) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec, ...(c.ambient ? { ambient: true } : {}) })
       }
       const now = new Date().toISOString()
+      // 台本で実際に使った、聞き返したテープ・話した小物・匂わせた小物（同じ ctx なら、再生した台本と同じ）
+      const plan = planTape(ctx)
       const tape: Tape = {
         id: newId(),
         at: now,
@@ -208,12 +211,13 @@ export function App() {
         clips,
         event: ctx.event,
         weather: ctx.weather,
-        line: labelLine(ctx, clips.map((c) => c.kind)),
+        line: plan.card,
+        ...(plan.talk ? { talk: plan.talk } : {}),
       }
-      const next = [...tapes.map((t) => (t.id === ctx.returning?.id ? { ...t, returnedAt: now } : t)), tape]
+      const next = [...tapes.map((t) => (t.id === plan.returning?.id ? { ...t, returnedAt: now } : t)), tape]
       setTapes(next)
       saveTapes(next)
-      if (ctx.topic || ctx.hint) saveFinds(afterTape(loadFinds(), ctx.topic, ctx.hint))
+      if (plan.topic || plan.hint) saveFinds(afterTape(loadFinds(), plan.topic, plan.hint))
       setScreen({ name: 'done', tape })
     },
     [screen, tapes],

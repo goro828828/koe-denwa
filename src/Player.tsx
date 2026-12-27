@@ -12,6 +12,8 @@ export interface TakenClip {
   /** 文字で答えたとき */
   text?: string
   sec: number
+  /** まわりの音を声で録ったとき */
+  ambient?: boolean
 }
 
 type Voice = { blob: Blob; sec: number }
@@ -42,7 +44,7 @@ type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' 
 const readMs = (t: string) => 1300 + [...t].length * 105
 const FF_RATE = 2
 // マイクが使えないときは、文字で答えられるように切り替える
-const NO_MIC = ['……録音が、うまくできないみたい。', '……文字でも、ちゃんと届くから。下に、書いてみて。']
+const NO_MIC = ['あれ、録音がうまくできないみたい。', '文字でも大丈夫だから、下に書いてみて。']
 
 /**
  * armed：はじめてのとき（ムービーの「入れてみる」から来る）。カセットがラジカセに差し込まれて、カチッと鳴ってから、ひとりでに回りはじめる
@@ -121,7 +123,7 @@ export function Player({
   const [left, setLeft] = useState(MAX_SEC)
   // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
   const [tapeDone, setTapeDone] = useState(0)
-  const [tapeTotal] = useState(() => buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : 3), 0))
+  const [tapeTotal] = useState(() => buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : st.kind === 'pause' ? 0 : 3), 0))
   const [pastHint, setPastHint] = useState('')
   const fast = useRef(false)
   // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
@@ -224,7 +226,7 @@ export function Player({
     }
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
-      const tapeTotalRef = buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : 3), 0)
+      const tapeTotalRef = buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : st.kind === 'pause' ? 0 : 3), 0)
       let toldNoMic = false
       startHiss()
       await wait(1200)
@@ -235,7 +237,8 @@ export function Player({
             setFocus(step.focus)
             await wait(900)
           }
-          await say(step.lines)
+          // 答え方が文字のときは、文字向けの言い方にする（「録って」と頼まない）
+          await say(inputRef.current === 'text' && step.textLines ? step.textLines : step.lines)
           if (step.focus) {
             await wait(400)
             setFocus(null)
@@ -284,10 +287,10 @@ export function Player({
           setHiss(true)
           extra += 3
           setTapeDone(pos + extra)
-          if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.label, text: r.text, sec: 0 })
-          else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r })
+          if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.labelText ?? step.label, text: r.text, sec: 0 })
+          else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r, ...(step.ambient ? { ambient: true } : {}) })
           await wait(700)
-          await say(r ? step.ack : step.skipAck)
+          await say(!r ? step.skipAck : 'text' in r && step.ackText ? step.ackText : step.ack)
         } else if (step.kind === 'return') {
           clunk()
           setHiss(false)
@@ -298,7 +301,7 @@ export function Player({
           await wait(1500)
           clunk()
           setMode('past')
-          await playPast(step.tape)
+          const heard = await playPast(step.tape)
           segStart = seg.length
           pos = seg.length
           extra += 3
@@ -307,6 +310,10 @@ export function Player({
           setMode('playing')
           setHiss(true)
           await wait(600)
+          // 実際に流れたもの（声・文字・まわりの音・聞けなかった）に合わせて、ひとこと
+          if (step.after) await say(step.after[heard])
+        } else if (step.kind === 'pause') {
+          await wait(step.ms)
         }
       }
       await wait(500)
@@ -318,40 +325,50 @@ export function Player({
     })()
 
     // 前のテープの声を流す（自動で流れないときは、▶ を押してもらう）
-    async function playPast(tape: Tape) {
+    async function playPast(tape: Tape): Promise<'voice' | 'text' | 'sound' | 'fail'> {
       const clip = returnClip(tape)
+      if (!clip) return 'fail'
       if (clip.text) {
         // 文字で残したテープは、その言葉を、字幕のように読む
         setLines([{ id: n++, text: `（${fmtDate(tape.at)}に、自分が書いたこと）` }])
         await wait(1800)
         setLines([{ id: n++, text: clip.text }])
         await wait(readMs(clip.text) + 800)
-        return
+        return 'text'
       }
-      setLines([{ id: n++, text: `（${fmtDate(tape.at)}の、自分の声）` }])
+      const sound = !!clip.ambient || /10秒/.test(clip.prompt)
+      setLines([{ id: n++, text: `（${fmtDate(tape.at)}の、${sound ? 'まわりの音' : '自分の声'}）` }])
       const blob = await loadVoice(clip.id)
       if (!blob) {
         setPastHint('（このテープは、もう聞けないみたい）')
         await wait(2000)
         setPastHint('')
-        return
+        return 'fail'
       }
+      let ok = true
       const url = URL.createObjectURL(blob)
       const a = new Audio(url)
       pastAudio.current = a
       await new Promise<void>((resolve) => {
         a.onended = () => resolve()
-        a.onerror = () => resolve()
+        a.onerror = () => {
+          ok = false
+          resolve()
+        }
         a.play().catch(() => {
           setPastHint('▶ を押すと、流れます')
           waiter.current = () => {
             setPastHint('')
-            void a.play().catch(() => resolve())
+            void a.play().catch(() => {
+              ok = false
+              resolve()
+            })
           }
         })
       })
       URL.revokeObjectURL(url)
       pastAudio.current = null
+      return !ok ? 'fail' : sound ? 'sound' : 'voice'
     }
   }, [ctx, go])
 

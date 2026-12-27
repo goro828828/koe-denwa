@@ -25,6 +25,8 @@ export interface Clip {
   sec: number
   /** 声ではなく文字で答えたとき、その言葉（このときは IndexedDB に声はない） */
   text?: string
+  /** まわりの音を声で録ったもの（話していない） */
+  ambient?: boolean
 }
 
 export interface Tape {
@@ -45,6 +47,8 @@ export interface Tape {
   event?: TapeEvent
   /** このテープが、のちのテープで巻き戻された日時 */
   returnedAt?: string
+  /** 11本目から：このテープの形と話題（次のテープで、最近の話題を避けるため） */
+  talk?: string[]
 }
 
 function read<T>(key: string, fallback: T): T {
