@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { buildTape, type Step, type TapeCtx } from './story'
 import { fmtDate, loadVoice, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
-import { askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
+import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 
 export interface TakenClip {
@@ -143,6 +143,8 @@ export function Player({
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
   const [left, setLeft] = useState(MAX_SEC)
+  // 今の録音の長さの上限（まわりの音は短い）
+  const recMax = useRef(MAX_SEC)
   // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
   const [tapeDone, setTapeDone] = useState(0)
   const [tapeTotal] = useState(() => tapeLength(buildTape(ctx)))
@@ -171,7 +173,7 @@ export function Player({
   useEffect(() => {
     if (mode !== 'recording') return
     const t0 = performance.now()
-    const id = window.setInterval(() => setLeft(Math.max(0, MAX_SEC - (performance.now() - t0) / 1000)), 100)
+    const id = window.setInterval(() => setLeft(Math.max(0, recMax.current - (performance.now() - t0) / 1000)), 100)
     return () => window.clearInterval(id)
   }, [mode])
 
@@ -363,7 +365,7 @@ export function Player({
         await wait(readMs(clip.text) + 800)
         return 'text'
       }
-      const sound = !!clip.ambient || /10秒/.test(clip.prompt)
+      const sound = !!clip.ambient || /(10|5)秒）/.test(clip.prompt)
       setLines([{ id: n++, text: `（${fmtDate(tape.at)}の、${sound ? 'まわりの音' : '自分の声'}）` }])
       const blob = await loadVoice(clip.id)
       if (!blob) {
@@ -408,10 +410,12 @@ export function Player({
   const onRec = async () => {
     if (mode !== 'waiting') return
     try {
-      const r = await startRecording()
+      // まわりの音は5秒、答えは10秒まで
+      recMax.current = ambient ? AMBIENT_SEC : MAX_SEC
+      const r = await startRecording(recMax.current)
       clunk()
       rec.current = r
-      setLeft(MAX_SEC)
+      setLeft(recMax.current)
       setMode('recording')
       const v = await r.done
       rec.current = null
@@ -551,7 +555,7 @@ export function Player({
   }
 
   // 録音しているあいだも、テープは少しずつ進む
-  const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((MAX_SEC - left) / MAX_SEC) * STOP_SEC : 0)) / Math.max(1, tapeTotal))
+  const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((recMax.current - left) / recMax.current) * STOP_SEC : 0)) / Math.max(1, tapeTotal))
 
   // 残り時間：実際の秒数ではなく、テープ全体を3分とみなして、進み具合から出す（1/3 進むと、1分減る）。
   // 表示は、目標の秒数まで1秒ずつ数えて近づける（ぱっと飛ばず、カウンターが回っていく感じ）
@@ -580,7 +584,7 @@ export function Player({
         ? '書いたら「届ける」。書かずに進むなら ▶'
       : mode === 'waiting'
       ? ambient
-        ? '● 録音を押して、まわりの音を10秒入れる'
+        ? '● 録音を押して、まわりの音を5秒入れる'
         : '● 録音を押して、答える（10秒まで）　◀◀ 聞きなおす'
       : mode === 'recording'
         ? `${ambient ? 'まわりの音を録音中' : '録音中'}……あと ${Math.ceil(left)} 秒（■ 停止で止まる）`

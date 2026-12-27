@@ -1,8 +1,10 @@
 /**
- * 声を録る（最長10秒）。マイクは録音のあいだだけ使い、終わったらすぐ止める。
+ * 声を録る（答えは最長10秒、まわりの音は5秒）。マイクは録音のあいだだけ使い、終わったらすぐ止める。
  */
 import { micSession } from './sound'
 export const MAX_SEC = 10
+/** まわりの音を録る長さ（話さずに、じっと待つので短めに） */
+export const AMBIENT_SEC = 5
 
 export const canRecord = () =>
   typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
@@ -21,7 +23,7 @@ export interface Recording {
   done: Promise<{ blob: Blob; sec: number }>
 }
 
-export async function startRecording(): Promise<Recording> {
+export async function startRecording(maxSec = MAX_SEC): Promise<Recording> {
   micSession(true)
   let stream: MediaStream
   try {
@@ -39,11 +41,11 @@ export async function startRecording(): Promise<Recording> {
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop())
       micSession(false)
-      resolve({ blob: new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), sec: Math.min(MAX_SEC, (performance.now() - started) / 1000) })
+      resolve({ blob: new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), sec: Math.min(maxSec, (performance.now() - started) / 1000) })
     }
   })
   rec.start()
-  const timer = window.setTimeout(() => rec.state === 'recording' && rec.stop(), MAX_SEC * 1000)
+  const timer = window.setTimeout(() => rec.state === 'recording' && rec.stop(), maxSec * 1000)
   return {
     stop: () => {
       window.clearTimeout(timer)
