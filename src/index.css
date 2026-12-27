@@ -31,7 +31,8 @@ body,
 }
 body {
   font-family: var(--font);
-  background: var(--night);
+  /* 列（.app）と同じ色。パソコンの横長の画面で、列のふちが見えないように */
+  background: #0b0a10;
   color: var(--on);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -1629,6 +1630,12 @@ audio {
   position: relative;
   z-index: 1;
   height: 100dvh;
+  /* 寄ったときに、はみ出したぶんは画面のふちで切る（スマホの幅の列で切ると、パソコンでは四角く切れて見える） */
+  overflow: visible;
+}
+html:has(.player-frame),
+body:has(.player-frame) {
+  height: 100%;
   overflow: hidden;
   overflow: clip;
 }
@@ -1717,10 +1724,19 @@ div.cam-layer {
   z-index: 0;
   pointer-events: none;
 }
-.app:has(.home.zoomed) {
-  height: 100dvh;
+/* 寄っているあいだは、画面の外へはみ出したぶんを、画面のふちで切る。
+   （スマホの幅の列 .app で切ると、パソコンでは列のふちで四角く切れて見えるので、列では切らない） */
+html:has(.home.zoomed),
+body:has(.home.zoomed) {
+  height: 100%;
   overflow: hidden;
   overflow: clip;
+}
+.app:has(.home.zoomed) {
+  height: 100dvh;
+}
+.app:has(.home.zoomed) > .home {
+  overflow: visible;
 }
 .guide {
   position: fixed;
@@ -1799,7 +1815,8 @@ div.cam-layer {
 
 /* ---------- ラジカセの取扱説明書（90年代の家電の説明書のような、白っぽい紙の冊子。どのページも同じ大きさ） ---------- */
 .manual {
-  background: var(--night);
+  /* うしろは、ほかの画面と同じく、暗くした屋根裏（パソコンでも、列のまわりが四角く切れて見えないように） */
+  background: transparent;
   overflow: hidden;
 }
 /* マウスのとき：画面の左右で、めくれる向きの矢印 */
