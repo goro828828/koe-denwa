@@ -205,6 +205,7 @@ export function App() {
       at: now.toISOString(),
       script: toStored(plan.steps),
       card: plan.card,
+      cards: plan.cards,
       returningId: plan.returning?.id,
       topic: plan.topic,
       hint: plan.hint,
@@ -285,7 +286,8 @@ export function App() {
         clips,
         event: session.event,
         weather: session.weather,
-        line: session.card,
+        // 残す言葉：声で答えてくれた日・何も答えなかった日は、そのための言葉に（ないときは、台本の言葉）
+        line: (clips.some((k) => !k.text && !k.ambient) && session.cards?.voice) || (clips.length === 0 && session.cards?.quiet) || session.card,
         ...(session.talk ? { talk: session.talk } : {}),
         script: session.script,
       }

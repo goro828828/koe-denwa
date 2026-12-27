@@ -75,6 +75,8 @@ export interface Plan {
   hint?: Topic
   /** 11本目から：形と話題の印（テープに残して、次からは最近のものを避ける） */
   talk?: string[]
+  /** 残す言葉の言いかえ：声で答えてくれた日（voice）・何も答えなかった日（quiet）。テープを取り出したときに選ぶ */
+  cards?: { voice?: string; quiet?: string }
 }
 
 // ---------- 時間・曜日・季節・天気 ----------
@@ -117,7 +119,7 @@ function weatherTalk(w: string | undefined, b: Band, alt = 0): string[] | null {
     case 'くもり':
       return alt % 2 ? ['今日はくもりなんだね。', 'くもりの日って、なんか眠くなるよね。'] : ['今日はくもりなんだね。', 'くもりの日って、なんか時間がゆっくりな気がする。']
     case '雨':
-      return alt % 2 ? ['今日は雨なんだね。', '雨の日って、傘をどこに置いたか、すぐ忘れちゃうんだよね。'] : ['外は雨なんだね。', '雨の日って、家にいる理由ができるから、ちょっと好きだったな。']
+      return alt % 2 ? ['今日は雨なんだね。', '雨の日って、傘をどこに置いたか、すぐ忘れちゃうんだよね。'] : ['外は雨なんだね。', '雨の日って、昔はどう思ってたかな。', '今になってみると、案外悪くないなって思うんだよね。']
     case '雪':
       return alt % 2 ? ['雪、降ってるんだね。', '雪の日って、外に出るだけでちょっと大変だよね。'] : ['外、雪なんだね。', '雪の日って、ちょっとそわそわしたな。']
   }
@@ -262,7 +264,7 @@ function tape1(c: TapeCtx, b: Band): Built {
         'じゃあね。',
       ]),
     ],
-    card: 'あの頃の、なんでもない一日。',
+    card: 'なんでもない今日のこと、いつか懐かしく思うのかな。',
   }
 }
 
@@ -304,7 +306,7 @@ function tape2(c: TapeCtx, b: Band): Built {
       { kind: 'listen', clip: 'last', label: '言っておきたいこと', ack: ['うん、ありがとう。'], skipAck: ['うん、大丈夫。'] },
     ],
     bye: [say(['あ、もう終わりみたい。', 'なんか、普通に話しちゃってたね。', 'まあ、こういうのもいいか。', 'じゃあ、またね。'])],
-    card: `${prev}の続きの、今日。`,
+    card: `${prev}の続きみたいな今日も、なんかよかったね。`,
     returning: back,
     topicOk: true,
   }
@@ -326,7 +328,7 @@ function tape3(c: TapeCtx, b: Band): Built {
       { kind: 'listen', clip: 'last', label: '話しておきたいこと', ack: ['うん。話してくれてありがとう。'], ackText: ['うん。書いてくれてありがとう。'], skipAck: ['うん。聞いてくれてるだけでもいいよ。'] },
     ],
     bye: [say(['あ、もうこんな時間か。', 'なんか今日は、ずっと昔の話してたね。', '今度は何話そうかな。', 'まあ、またそのとき考えよう。', 'じゃあね。'])],
-    card: 'いつか懐かしくなる、いつもの生活。',
+    card: 'いつもの暮らしって、あとからいちばん思い出すんだよね。',
     topicOk: true,
   }
 }
@@ -338,7 +340,7 @@ function tape4(c: TapeCtx): Built {
     body: [
       say(['そういえば、最近休みの日って何してるの？']),
       { kind: 'listen', clip: 'day', label: '休みの日にしていること', ack: ['そっか。'], skipAck: skipFor(4, 1) },
-      say(['休みの日って、前の日はあれもこれもやろうと思ってるのに、いざ当日になると何もしなかったりするよね。', '昼くらいまで寝て、気づいたら夕方になってたりして。', 'あれはあれで、結構好きだったな。']),
+      say(['休みの日って、前の日はあれもこれもやろうと思ってるのに、いざ当日になると何もしなかったりするよね。', '昼くらいまで寝て、気づいたら夕方になってたりして。', 'あの頃どう思ってたかは、もう覚えてないけど。', '今思うと、あれはあれで悪くなかったな。']),
       pause(),
       say(['今いるところって、寒い？ それともあったかい？']),
       { kind: 'listen', clip: 'sense', label: '寒い？ あったかい？', ack: ['うんうん。'], skipAck: ['うん、大丈夫。'] },
@@ -352,7 +354,7 @@ function tape4(c: TapeCtx): Built {
       { kind: 'listen', clip: 'last', label: '話しておきたいこと', ack: ['ありがとう。'], skipAck: ['うん、大丈夫。'] },
     ],
     bye: [say(['じゃあ、またね。'])],
-    card: 'なんにも予定のない日。',
+    card: '予定のない日のこと、案外あとで覚えてたりするよ。',
     topicOk: true,
   }
 }
@@ -377,7 +379,7 @@ function tape5(c: TapeCtx): Built {
       pause(),
     ],
     bye: [say(['あ、もう終わりか。', '次に外を歩くとき、ちょっとだけ昔のこと思い出してみようかな。', 'じゃあね。'])],
-    card: 'いつもの帰り道。',
+    card: '今日の帰り道も、いつか思い出すのかな。',
     topicOk: true,
   }
 }
@@ -396,7 +398,7 @@ function tape6(): Built {
       pause(),
     ],
     bye: [say(['なんか最近、質問ばっかりしてるね。', 'ごめんごめん。', 'まあ、こっちも話したいことがあったら、そのうち話すからさ。', 'じゃあ、今日はこの辺で。'])],
-    card: '最近、気に入っているもの。',
+    card: '今気に入ってるもの、ちょっとだけ覚えておいてね。',
     topicOk: true,
   }
 }
@@ -415,7 +417,7 @@ function tape7(): Built {
       pause(),
     ],
     bye: [say(['ねえ。', 'たまには、何もない日の写真も撮っておこうかな。', '……なんて。', 'じゃあ、またね。'])],
-    card: '写真には写らないもの。',
+    card: '写真に写らないものも、ちゃんと覚えてたいな。',
     topicOk: true,
   }
 }
@@ -431,7 +433,7 @@ function tape8(c: TapeCtx, b: Band): Built {
       air: 'あ、今はどんな感じ？ 部屋、寒くない？',
       after: ['こうやって、寝る前に少し話すのも悪くないね。', '別に、何を話さなきゃいけないってわけでもないし。'],
       bye: ['今日はこれくらいにしようか。', 'なんか、自分ばっかり話しててもあれだし。', 'ゆっくりしよ。', 'じゃあ、おやすみ。'],
-      card: h >= 22 || h < 5 ? 'なんとなく夜更かし。' : 'なんとなく話したい夜。',
+      card: h >= 22 || h < 5 ? '夜更かしした今日のこと、たぶんいつか思い出すよ。' : '夜に少し話せて、なんかよかった。',
     },
     morning: {
       hi: ['あ、おはよう。', '朝から聞いてくれてるんだ。'],
@@ -440,7 +442,7 @@ function tape8(c: TapeCtx, b: Band): Built {
       air: 'あ、今はどんな感じ？ 部屋、寒くない？',
       after: ['こうやって、朝に少し話すのも悪くないね。', '別に、何を話さなきゃいけないってわけでもないし。'],
       bye: ['今日はこれくらいにしようか。', 'なんか、自分ばっかり話しててもあれだし。', 'じゃあ、またね。'],
-      card: 'なんとなく話したい朝。',
+      card: '朝から少し話せて、なんかうれしかった。',
     },
     noon: {
       hi: ['あ、こんにちは。', '昼間に聞いてくれるの、ちょっと新鮮だね。'],
@@ -449,7 +451,7 @@ function tape8(c: TapeCtx, b: Band): Built {
       air: 'あ、今はどんな感じ？ 暑くない？ 寒くない？',
       after: ['こうやって、ちょっとだけ話すのも悪くないね。', '別に、何を話さなきゃいけないってわけでもないし。'],
       bye: ['今日はこれくらいにしようか。', 'なんか、自分ばっかり話しててもあれだし。', 'じゃあ、またね。'],
-      card: 'なんとなく話したい昼。',
+      card: '昼間の、なんでもない時間だったね。',
     },
     evening: {
       hi: ['あ、こんばんは、かな。', 'まだちょっと早いか。'],
@@ -458,7 +460,7 @@ function tape8(c: TapeCtx, b: Band): Built {
       air: 'あ、今はどんな感じ？ 部屋、寒くない？',
       after: ['こうやって、夕方に少し話すのも悪くないね。', '別に、何を話さなきゃいけないってわけでもないし。'],
       bye: ['今日はこれくらいにしようか。', 'なんか、自分ばっかり話しててもあれだし。', 'じゃあ、またね。'],
-      card: 'なんとなく話したい夕方。',
+      card: '今日の夕方の空、どんな色だったのかな。',
     },
   }[dark(b) ? 'night' : (b as 'morning' | 'noon' | 'evening')]
   return {
@@ -497,7 +499,7 @@ function tape9(): Built {
       say(['何年かしたら、こういう音も懐かしくなるのかな。', '……まあ、分かんないけどね。']),
     ],
     bye: [say(['あ、そろそろ終わりだ。', 'じゃあ、また。'])],
-    card: '今日、聞こえていた音。',
+    card: '今日の音、いつか聞き返したくなると思う。',
     topicOk: true,
   }
 }
@@ -542,7 +544,7 @@ function tape10(c: TapeCtx): Built {
       { kind: 'listen', clip: 'last', label: '最後にひとこと', ack: ['うん、ありがとう。'], skipAck: ['うん。聞いてくれてるだけでもいいよ。'] },
     ],
     bye: [say(['また、なんでもない日に、再生して。', 'じゃあね。'])],
-    card: '変わったことと、変わらないこと。',
+    card: '変わらないものがあるのって、なんかいいね。',
     returning: back,
     topicOk: true,
   }
@@ -551,27 +553,27 @@ function tape10(c: TapeCtx): Built {
 // ---------- 11本目から ----------
 
 /** 世間話の話題。q は時間帯で言いかえられる。ack は、どんな答えにも合う返事。muse は答えに関係なく続く話 */
-type Chat = { id: string; q: (b: Band, season: string) => string[]; label: string; ack: string[]; ackText?: string[]; muse: (season: string) => string[]; card: string }
+type Chat = { id: string; q: (b: Band, season: string) => string[]; label: string; ack: string[]; ackText?: string[]; muse: (season: string) => string[]; card: string; leave: string }
 const CHATS: Chat[] = [
-  { id: 'drink', q: () => ['そういえば、最近よく飲んでるものってある？', 'お茶とか、コーヒーとか。'], label: '最近よく飲んでいるもの', ack: ['へえ、そっか。'], muse: () => ['飲み物って、気づいたら毎日同じの選んでたりするよね。', '昔よく飲んでたやつ、まだ売ってるのかな。'], card: '最近、よく飲んでいるもの。' },
-  { id: 'room', q: () => ['今、近くにあるもので、ずっと前から持ってるものってある？'], label: 'ずっと前から持っているもの', ack: ['そっか。'], muse: () => ['ずっとあるものって、いつからあったか分かんなくなるよね。', '気づいたら、部屋の一部みたいになってて。'], card: 'ずっと前から、そこにあるもの。' },
-  { id: 'oops', q: () => ['最近、何かちょっとした失敗とかした？', 'あ、言いたくなかったら全然いいよ。'], label: '最近のちょっとした失敗', ack: ['そっか。'], muse: () => ['自分もしょっちゅうやってたな。', '傘を置き忘れたり、同じもの二回買っちゃったり。', '今思うと、そういうのって結構覚えてるんだよね。'], card: 'ちょっとした失敗。' },
-  { id: 'bought', q: () => ['最近、何か買った？', '大きいものじゃなくて、ちょっとしたものでいいよ。'], label: '最近買ったもの', ack: ['うんうん。'], muse: () => ['買ったものって、いつ買ったのか、すぐ分かんなくなるよね。', 'でも、使ってるうちに、なんとなくその頃のこと思い出したりして。'], card: '最近、買ったもの。' },
-  { id: 'fridge', q: () => ['ちょっと変なこと聞くけど。', '今、冷蔵庫に何が入ってる？', '覚えてる範囲でいいよ。'], label: '冷蔵庫に入っているもの', ack: ['うんうん。'], muse: () => ['冷蔵庫の中って、その頃の暮らしがそのまま出るよね。', '人に見せるようなものでもないけどさ。'], card: '冷蔵庫の中身。' },
-  { id: 'spot', q: () => ['家にいるとき、いつもどのへんにいることが多い？'], label: 'いつもいる場所', ack: ['そっか。'], muse: () => ['自分の定位置みたいな場所って、なんとなくできるよね。', '別に決めたわけじゃないのに。'], card: 'いつもの場所。' },
-  { id: 'word', q: () => ['最近、よく言ってる言葉とかある？', '口ぐせみたいなやつ。'], label: '最近よく使う言葉', ack: ['そうなんだ。'], muse: () => ['口ぐせって、自分では気づかないんだよね。', '人に言われて、初めて知ったりして。'], card: '最近の口ぐせ。' },
-  { id: 'shoes', q: () => ['最近、どの靴をよく履いてる？'], label: 'よく履いている靴', ack: ['そっか。'], muse: () => ['靴って、気に入ってるやつほど、すぐくたびれちゃうんだよね。', 'それでも、なかなか捨てられなかったりして。'], card: 'よく履いている靴。' },
-  { id: 'wake', q: (b) => (b === 'morning' ? ['今朝、起きて最初に何した？'] : ['朝起きて、最初にすることってある？']), label: '起きて最初にすること', ack: ['うんうん。'], muse: () => ['起きてすぐのことって、毎日やってるのに、あんまり覚えてないよね。', '気づいたら、もう顔洗ってたりして。'], card: '朝、起きてすぐのこと。' },
-  { id: 'bed', q: () => ['寝る前って、いつも何してる？'], label: '寝る前にすること', ack: ['そっか。'], muse: () => ['寝る前の時間って、なんか好きだったな。', '特に何してるわけでもないんだけどね。'], card: '寝る前のこと。' },
-  { id: 'seen', q: () => ['最近、外で何か気になるもの見かけた？', 'なんでもないものでいいよ。'], label: '最近見かけたもの', ack: ['そっか。'], muse: () => ['こういうのって、その日は覚えてても、次の日にはもう忘れてるんだよね。'], card: '最近、見かけたもの。' },
-  { id: 'shop', q: () => ['よく寄るお店ってある？', 'コンビニとかでもいいよ。'], label: 'よく立ち寄るお店', ack: ['うんうん。'], muse: () => ['よく行くお店って、店員さんの顔まで覚えてたりするよね。', '話したことはないのに。'], card: 'よく寄るお店。' },
-  { id: 'oldfood', q: () => ['子どもの頃って、何が好きだった？', '食べ物の話ね。'], label: '昔好きだった食べ物', ack: ['そうなんだ。'], muse: () => ['昔好きだったものって、久しぶりに食べると、思ってたのとちょっと違ったりするよね。', 'それはそれで、ちょっと面白いんだけど。'], card: '昔、好きだった食べ物。' },
-  { id: 'free', q: () => ['最近、何も予定がない日ってあった？', 'その日、何してた？'], label: '予定のなかった日', ack: ['うんうん。'], muse: () => ['予定がない日のことって、あとから思い出そうとしても、意外と出てこないんだよね。'], card: '予定のない日。' },
-  { id: 'clothes', q: () => ['最近、どんな服着てることが多い？'], label: '最近よく着ている服', ack: ['そっか。'], muse: (s) => [`${s}の服って、出すときにちょっとうれしいよね。`, 'しまうときは、ちょっとさみしいんだけど。'], card: '最近、よく着ている服。' },
-  { id: 'homesound', q: () => ['家にいるとき、よく聞こえる音ってある？'], label: '家でよく聞こえる音', ack: ['うんうん。'], muse: () => ['冷蔵庫の音とか、外の車の音とか。', 'ずっと鳴ってるのに、普段は全然気にしてないよね。'], card: '家で聞こえる音。' },
-  { id: 'habit', q: () => ['昔から、ずっと続けてることってある？', '大したことじゃなくていいよ。'], label: 'ずっと続けていること', ack: ['うんうん。'], muse: () => ['自分でも気づかないうちに続いてることって、結構あるよね。', 'やめようと思ったこともないし。'], card: 'ずっと変わらないこと。' },
-  { id: 'window', q: () => ['部屋の窓から、何が見える？', '窓がなかったら、部屋の中の景色でもいいよ。'], label: '窓から見えるもの', ack: ['うん、ありがとう。'], muse: () => ['毎日見てる景色って、じっくり見たこと、あんまりないよね。', '見慣れすぎてて。'], card: '窓から見えるもの。' },
-  { id: 'curious', q: () => ['最近、なんとなく気になってることってある？', 'なんでもいいよ。'], label: '最近気になっていること', ack: ['そっか。'], muse: () => ['気になってたことって、そのうち忘れちゃうんだよね。', 'あとで、あれ何だったんだっけって思ったりして。'], card: '最近、気になっていること。' },
+  { id: 'drink', q: () => ['そういえば、最近よく飲んでるものってある？', 'お茶とか、コーヒーとか。'], label: '最近よく飲んでいるもの', ack: ['へえ、そっか。'], muse: () => ['飲み物って、気づいたら毎日同じの選んでたりするよね。', '昔よく飲んでたやつ、まだ売ってるのかな。'], card: '最近、よく飲んでいるもの。', leave: '今日飲んでたもの、いつか急に飲みたくなるかもね。' },
+  { id: 'room', q: () => ['今、近くにあるもので、ずっと前から持ってるものってある？'], label: 'ずっと前から持っているもの', ack: ['そっか。'], muse: () => ['ずっとあるものって、いつからあったか分かんなくなるよね。', '気づいたら、部屋の一部みたいになってて。'], card: 'ずっと前から、そこにあるもの。', leave: 'ずっとそばにあるものって、なくなってから気づくんだよね。' },
+  { id: 'oops', q: () => ['最近、何かちょっとした失敗とかした？', 'あ、言いたくなかったら全然いいよ。'], label: '最近のちょっとした失敗', ack: ['そっか。'], muse: () => ['自分もしょっちゅうやってたな。', '傘を置き忘れたり、同じもの二回買っちゃったり。', '今思うと、そういうのって結構覚えてるんだよね。'], card: 'ちょっとした失敗。', leave: 'ちょっとした失敗も、あとで思い出すと笑えるよ。' },
+  { id: 'bought', q: () => ['最近、何か買った？', '大きいものじゃなくて、ちょっとしたものでいいよ。'], label: '最近買ったもの', ack: ['うんうん。'], muse: () => ['買ったものって、いつ買ったのか、すぐ分かんなくなるよね。', 'でも、使ってるうちに、なんとなくその頃のこと思い出したりして。'], card: '最近、買ったもの。', leave: '今日買ったもの、いつのまにか思い出のものになるのかな。' },
+  { id: 'fridge', q: () => ['ちょっと変なこと聞くけど。', '今、冷蔵庫に何が入ってる？', '覚えてる範囲でいいよ。'], label: '冷蔵庫に入っているもの', ack: ['うんうん。'], muse: () => ['冷蔵庫の中って、その頃の暮らしがそのまま出るよね。', '人に見せるようなものでもないけどさ。'], card: '冷蔵庫の中身。', leave: '冷蔵庫の中身まで、ちょっと懐かしくなる日が来るよ。' },
+  { id: 'spot', q: () => ['家にいるとき、いつもどのへんにいることが多い？'], label: 'いつもいる場所', ack: ['そっか。'], muse: () => ['自分の定位置みたいな場所って、なんとなくできるよね。', '別に決めたわけじゃないのに。'], card: 'いつもの場所。', leave: 'いつもの場所って、あとで思い出すといちばん落ち着くんだ。' },
+  { id: 'word', q: () => ['最近、よく言ってる言葉とかある？', '口ぐせみたいなやつ。'], label: '最近よく使う言葉', ack: ['そうなんだ。'], muse: () => ['口ぐせって、自分では気づかないんだよね。', '人に言われて、初めて知ったりして。'], card: '最近の口ぐせ。', leave: '今の口ぐせ、いつか誰かに言われて気づくのかもね。' },
+  { id: 'shoes', q: () => ['最近、どの靴をよく履いてる？'], label: 'よく履いている靴', ack: ['そっか。'], muse: () => ['靴って、気に入ってるやつほど、すぐくたびれちゃうんだよね。', 'それでも、なかなか捨てられなかったりして。'], card: 'よく履いている靴。', leave: 'よく履いてる靴の音、なんとなく覚えておいてね。' },
+  { id: 'wake', q: (b) => (b === 'morning' ? ['今朝、起きて最初に何した？'] : ['朝起きて、最初にすることってある？']), label: '起きて最初にすること', ack: ['うんうん。'], muse: () => ['起きてすぐのことって、毎日やってるのに、あんまり覚えてないよね。', '気づいたら、もう顔洗ってたりして。'], card: '朝、起きてすぐのこと。', leave: '朝いちばんのことって、毎日なのに覚えてないんだよね。' },
+  { id: 'bed', q: () => ['寝る前って、いつも何してる？'], label: '寝る前にすること', ack: ['そっか。'], muse: () => ['寝る前の時間って、昔はどう過ごしてたかな。', '今になってみると、ああいう何もしない時間、けっこう大事だった気がするんだよね。'], card: '寝る前のこと。', leave: '寝る前の何もしない時間、けっこう大事だったんだと思う。' },
+  { id: 'seen', q: () => ['最近、外で何か気になるもの見かけた？', 'なんでもないものでいいよ。'], label: '最近見かけたもの', ack: ['そっか。'], muse: () => ['こういうのって、その日は覚えてても、次の日にはもう忘れてるんだよね。'], card: '最近、見かけたもの。', leave: '今日見かけたもの、明日には忘れてるかもしれないけどね。' },
+  { id: 'shop', q: () => ['よく寄るお店ってある？', 'コンビニとかでもいいよ。'], label: 'よく立ち寄るお店', ack: ['うんうん。'], muse: () => ['よく行くお店って、店員さんの顔まで覚えてたりするよね。', '話したことはないのに。'], card: 'よく寄るお店。', leave: 'よく寄るお店のこと、たぶんずっと覚えてるよ。' },
+  { id: 'oldfood', q: () => ['子どもの頃って、何が好きだった？', '食べ物の話ね。'], label: '昔好きだった食べ物', ack: ['そうなんだ。'], muse: () => ['昔好きだったものって、久しぶりに食べると、思ってたのとちょっと違ったりするよね。', 'それはそれで、ちょっと面白いんだけど。'], card: '昔、好きだった食べ物。', leave: '昔の味って、思い出の中のほうがおいしいのかもね。' },
+  { id: 'free', q: () => ['最近、何も予定がない日ってあった？', 'その日、何してた？'], label: '予定のなかった日', ack: ['うんうん。'], muse: () => ['予定がない日のことって、あとから思い出そうとしても、意外と出てこないんだよね。'], card: '予定のない日。', leave: '予定のない日も、ちゃんと今日だったね。' },
+  { id: 'clothes', q: () => ['最近、どんな服着てることが多い？'], label: '最近よく着ている服', ack: ['そっか。'], muse: (s) => [`${s}の服って、出すときにちょっとうれしいよね。`, 'しまうときは、ちょっとさみしいんだけど。'], card: '最近、よく着ている服。', leave: '今の服、いつか写真で見て懐かしくなるのかな。' },
+  { id: 'homesound', q: () => ['家にいるとき、よく聞こえる音ってある？'], label: '家でよく聞こえる音', ack: ['うんうん。'], muse: () => ['冷蔵庫の音とか、外の車の音とか。', 'ずっと鳴ってるのに、普段は全然気にしてないよね。'], card: '家で聞こえる音。', leave: '家で聞こえる音、いつかもう一回聞きたくなるよ。' },
+  { id: 'habit', q: () => ['昔から、ずっと続けてることってある？', '大したことじゃなくていいよ。'], label: 'ずっと続けていること', ack: ['うんうん。'], muse: () => ['自分でも気づかないうちに続いてることって、結構あるよね。', 'やめようと思ったこともないし。'], card: 'ずっと変わらないこと。', leave: 'ずっと続いてることって、なんかいいよね。' },
+  { id: 'window', q: () => ['部屋の窓から、何が見える？', '窓がなかったら、部屋の中の景色でもいいよ。'], label: '窓から見えるもの', ack: ['うん、ありがとう。'], muse: () => ['毎日見てる景色って、じっくり見たこと、あんまりないよね。', '見慣れすぎてて。'], card: '窓から見えるもの。', leave: '毎日見てる窓の外、今日はどんなだった？' },
+  { id: 'curious', q: () => ['最近、なんとなく気になってることってある？', 'なんでもいいよ。'], label: '最近気になっていること', ack: ['そっか。'], muse: () => ['気になってたことって、そのうち忘れちゃうんだよね。', 'あとで、あれ何だったんだっけって思ったりして。'], card: '最近、気になっていること。', leave: '気になってたこと、いつか思い出せたらいいね。' },
 ]
 const chatById = (id: string) => CHATS.find((t) => t.id === id)!
 
@@ -690,15 +692,6 @@ function greetFor(c: TapeCtx, b: Band, n: number): string[] {
   return cyc([...byBand[b], ...plain], n, 33)
 }
 
-/** あいさつのあとに、曜日か天気のひとことを入れることがある（毎回ぜんぶ読み上げない） */
-function contextLine(c: TapeCtx, b: Band, n: number): string[] | null {
-  const r = rng(c.index * 977 + 5)()
-  const d = c.now.getDay()
-  if (r < 0.32) return [`今日は${WEEKDAY[d]}か。`, WEEKDAY_TALK[d]]
-  if (r < 0.64) return weatherTalk(c.weather, b, n + 1)
-  return null
-}
-
 /** 何か言っておきたいこと（毎回は聞かない） */
 function lastSteps(n: number): Step[] {
   const q = cyc([['そうだ、何か言っておきたいことある？'], ['最後に何か言っとく？'], ['何か話しておきたいこと、ある？', '特になかったら、それでもいいよ。'], ['未来の自分に、何か言っておく？', 'なんでもいいよ。']], n, 41)
@@ -716,20 +709,136 @@ function byeFor(b: Band, n: number, milestone: boolean): string[] {
   return cyc(pool, n, 51)
 }
 
-type Fmt = 'chat' | 'muse' | 'sense' | 'return' | 'explore' | 'short' | 'season' | 'recap'
-/** 21本目からの形の山（世間話を少し多めに）。ひとまわりごとに順番を混ぜなおす */
-const FMT_POOL: Fmt[] = ['chat', 'chat', 'chat', 'muse', 'muse', 'sense', 'sense', 'season', 'short', 'return']
-/** 11〜20本目の形（作り手の構成例どおり。できないときは、ほかの形に） */
+// ---------- 天気・時間帯を、気持ちや思い出につなげる（毎回は言わない） ----------
+// 好き嫌いは、昔のほうはぼかす（「昔はどう思ってたかな」）。気持ちは、未来の自分の「今」から言う
+
+/** 天気のひとこと（気持ち） */
+function weatherMood(w: string | undefined, b: Band, n: number): string[] | null {
+  if (!w) return null
+  const night = dark(b)
+  const pool: Record<string, string[][]> = {
+    雨: night
+      ? [['夜の雨って、静かだよね。', '外の音がぜんぶ、雨に吸いこまれてるみたいで。'], ['雨の日って、昔はどう思ってたかな。', '今になってみると、案外悪くないなって思うんだよね。']]
+      : [['雨の日って、なんか家にいるだけでも落ち着くよね。', 'あの頃は、そんなこと考えてたか分かんないけど。'], ['雨の日って、昔はどう思ってたかな。', '今になってみると、案外悪くないなって思うんだよね。']],
+    晴れ: night
+      ? [['晴れてる夜って、空気が澄んでる気がするよね。', '窓、ちょっとだけ開けてみたくなる。']]
+      : [['晴れてる日って、昔はどう過ごしてたかな。', '今は、窓から光が入ってくるだけで、ちょっとうれしいんだよね。'], ['こういう日の光って、あとから思い出すと、やけにきれいだったりするんだよね。']],
+    くもり: [['くもりの日って、昔はどう思ってたっけ。', '今は、時間がゆっくりな感じがして、けっこう好きなんだ。'], ['くもりの日の、あの白っぽい明るさ。', '今になってみると、なんか落ち着くんだよね。']],
+    雪: [['雪の日って、昔はどんな気持ちで見てたっけ。', '今は、外の音が少なくなるあの感じが、けっこう好きなんだ。'], ['雪が降ってると、つい窓の外ばっかり見ちゃうよね。']],
+  }
+  return pool[w] ? cyc(pool[w], n, 13) : null
+}
+/** 時間帯のひとこと（気持ち） */
+function bandMood(b: Band, n: number): string[] {
+  const pool: Record<Band, string[][]> = {
+    morning: [['朝の空気って、なんか少しだけ新しい感じがするよね。', '毎日来るのに、不思議だね。'], ['朝って、昔は得意だったかな。', '……たぶん、そうでもなかった気がする。']],
+    noon: [['昼間の、なんでもない時間って。', '今になってみると、けっこう贅沢だったなって思うんだ。'], ['お昼すぎって、なんかちょっと眠くなるよね。']],
+    evening: [['夕方の空って、昔はどう思って見てたかな。', '今は、なんか結構好きなんだよね。'], ['夕方って、遠くの音がよく聞こえる気がするよね。', 'どこかの家の、ごはんの匂いとか。']],
+    night: [['何するわけでもなく、夜更かししてた日とか、あった気がするんだよね。', '今思うと、ああいう時間も悪くなかったな。'], ['夜って、部屋の明かりだけになると、なんか落ち着くよね。']],
+    midnight: [['こんな時間まで起きてると、世界に自分しかいないみたいな気がするよね。'], ['真夜中って、冷蔵庫の音とか、急に大きく聞こえるよね。']],
+  }
+  return cyc(pool[b], n, 14)
+}
+
+/** あいさつのあとに、曜日・天気・時間帯のひとことを入れることがある（毎回は言わない） */
+function contextLine(c: TapeCtx, b: Band, n: number): string[] | null {
+  const r = rng(c.index * 977 + 5)()
+  const d = c.now.getDay()
+  if (r < 0.2) return [`今日は${WEEKDAY[d]}か。`, WEEKDAY_TALK[d]]
+  if (r < 0.5 && c.weather) return weatherMood(c.weather, b, n)
+  if (r < 0.72) return bandMood(b, n)
+  return null
+}
+
+/**
+ * 何もしない時間：答えは求めない。まわりの音や窓の外に、少しだけ気持ちを向けてもらって、間をとる
+ */
+function quietBeat(c: TapeCtx, b: Band, n: number, moodUsed = false): Step[] {
+  const v = cyc([0, 1, 2], n, 15)
+  if (v === 0) return [say(['ちょっとだけ、周りの音を聞いてみて。']), pause(4500), say(['……なんか聞こえる？', '答えなくていいよ。'])]
+  if (v === 1) {
+    const m = moodUsed ? null : c.weather ? weatherMood(c.weather, b, n + 1) : bandMood(b, n + 1)
+    return [say(['今、窓の外ってどんな感じなんだろう。']), pause(3500), say(m ?? ['……まあ、見なくても、なんとなく分かる気がするけど。'])]
+  }
+  return [say(['……。']), pause(3000), say(['あ、ごめん。', 'なんか、ちょっとぼーっとしてた。', 'たまには、何もしない時間があってもいいよね。'])]
+}
+
+/** 前のテープで話したこと（以前のテープに、自然に触れる） */
+const EARLY_RECALL: Record<number, string> = {
+  1: '何してたかの話',
+  2: 'ごはんの話',
+  3: 'よく聴いてる曲の話',
+  4: '休みの日の話',
+  5: 'よく通る道の話',
+  6: '気に入ってるものの話',
+  7: '写真の話',
+  9: 'よく聞く音の話',
+  10: '変わったことの話',
+}
+function recallOf(t: Tape): string | null {
+  if (t.index <= 10) return EARLY_RECALL[t.index] ?? null
+  const id = (t.talk ?? []).find((x) => CHATS.some((h) => h.id === x))
+  return id ? `${chatById(id).label}の話` : null
+}
+
+/** 冗談まじりの雑談（答えは求めないことが多い） */
+const BANTERS: string[][] = [
+  ['ちょっと聞いてよ。', 'この前、エレベーターに乗って、ボタン押すの忘れてたんだよね。', '誰も乗ってこないなって思ってたら、ずっと同じ階だった。', '……そっちも、たぶんそのうちやるよ。気をつけて。'],
+  ['なんかさ、未来の自分って言うと、すごいこと知ってそうじゃない？', 'でも実際は、昨日の晩ごはんも思い出せなかったりするんだよね。', '……あんまり期待しないでね。'],
+  ['そういえば、ラジカセの説明書、ちゃんと読んだ？', '……読んでないでしょ。', '分かるよ。自分も読んでないから。'],
+  ['未来のこと、ひとつだけ教えてあげようか。', '充電器のコードって、なぜか毎回からまるんだよね。', '……それは、今もか。'],
+  ['ねえ、今ちょっと思ったんだけど。', '自分と話してるのに、なんで毎回ちょっと緊張するんだろうね。', '変なの。'],
+  ['この前、何か取りに部屋に入ったのに、何を取りに来たか忘れちゃってさ。', 'しばらく部屋の真ん中で立ってた。', '……これ、昔からだった気がする。'],
+]
+
+/** 昔の自分を思い出して、懐かしむ（昔の好き嫌いは、はっきりさせない） */
+const NOSTALGIAS: string[][] = [
+  ['ときどき、昔の自分って、どんな顔して毎日過ごしてたのかなって思うんだよね。', 'たぶん、普通に眠そうな顔してたんだろうけど。', 'そういうの、もうちゃんとは思い出せないんだ。', 'だから、こうやって話せてるの、ちょっと不思議。'],
+  ['あの頃の自分が、何が好きで何が苦手だったのか。', '実はもう、はっきりとは覚えてないんだよね。', '今になってみると、どっちでもよかったのかなって思うけど。', '……いや、やっぱりちょっと知りたいかも。'],
+  ['昔の自分って、何で悩んでたんだろうって考えることがあるんだ。', 'そのときは大ごとだったはずなのに、思い出せないんだよね。', 'それって、ちょっといいことなのかもね。'],
+  ['昔の自分の字って、どんなだったっけ。', 'ノートの端に書いてた落書きとか。', '見たら、たぶんちょっと笑っちゃうんだろうな。'],
+]
+
+/** 未来の自分の思い出話（少し長め。答えは求めない） */
+const MEMORIES: string[][] = [
+  ['ちょっと、昔の話してもいい？', 'あの頃って、たしか、なんでもない日の夕方に、ぼーっと窓の外を見てた気がするんだよね。', '何を見てたのかは、もう覚えてないんだけど。', 'あの時間が何だったのか、今もよく分かんない。', 'でも、今になってみると、ああいう時間がいちばん懐かしいんだ。'],
+  ['この前、古いメモ帳を開いたら、日付だけ書いてあるページがあってさ。', 'その日、何か書こうとして、やめたんだろうね。', '何があった日なのか、全然分かんないんだけど。', '分かんないのに、なんか大事な日だった気がしてくる。', '不思議だよね。'],
+  ['昔、何かの帰りに、ちょっとだけ遠回りしたことがあった気がするんだ。', '理由は覚えてない。', '天気がよかったのかもしれないし、ただ、まっすぐ帰りたくなかったのかもしれない。', 'でも、その道の感じだけは、なんとなく残ってるんだよね。'],
+  ['昔、夜中にふと目が覚めて、台所に水を飲みに行ったことがあった気がするんだ。', '家の中が、昼間と全然ちがう感じがしてさ。', '冷蔵庫の明かりだけ、やけにまぶしかった。', 'なんでそんなこと覚えてるんだろうね。'],
+  ['この前、ふと思ったんだけど。', '何年か前の今日って、晴れてたのかな、雨だったのかな。', 'そんなの、もう誰も覚えてないよね。', 'でも、その日もたぶん、普通の一日だったんだろうな。'],
+  ['あの頃、よく使ってたマグカップがあった気がするんだけど。', '色も形も、もう思い出せないんだよね。', '毎日手に取ってたはずなのに。', 'なくなったのがいつだったのかも、分かんない。', 'そういうものって、たぶん、いっぱいあるんだろうな。'],
+]
+
+/** 残す言葉（カード）：その日の話・天気・時間帯につながる、何気ないひとこと */
+const WEATHER_LEAVE: Record<string, string[]> = {
+  雨: ['あの頃の雨音、もう一度聞きたいな。', '雨の日のことって、なぜかあとで覚えてるんだよね。'],
+  晴れ: ['晴れてた今日の空、少しは覚えておけるかな。', '天気がいいだけの日って、けっこういい日なんだよ。'],
+  くもり: ['くもりの日の、ゆっくりした時間だったね。', 'なんでもないくもりの日も、ちゃんと今日だったね。'],
+  雪: ['雪の日の静けさ、また教えてほしいな。', '雪の日の窓の外、どんなだったんだろう。'],
+}
+const BAND_LEAVE: Record<Band, string[]> = {
+  morning: ['朝から少し話せて、なんかうれしかった。', '今日の朝のこと、いつか思い出すのかな。'],
+  noon: ['昼間の、なんでもない時間だったね。', 'お昼の何でもない時間、けっこう好きだよ。'],
+  evening: ['今日の夕方の空、どんな色だったのかな。', '夕方に少し話せて、なんかよかった。'],
+  night: ['夜に少し話せて、なんかよかった。', '今日の夜のこと、たぶんいつか思い出すよ。'],
+  midnight: ['夜更かしした今日のこと、たぶんいつか思い出すよ。', 'こんな時間に話したこと、ちょっと特別だね。'],
+}
+const PLAIN_LEAVE = ['何でもない今日のこと、いつか懐かしく思うのかな。', '特別なことはなくても、なんかいい日だったね。']
+
+type Fmt = 'chat' | 'muse' | 'sense' | 'return' | 'explore' | 'short' | 'season' | 'recap' | 'banter' | 'quiet' | 'nostalgia' | 'memory' | 'recall'
+/** 21本目からの形の山。ひとまわりごとに順番を混ぜなおす（質問の数・長さ・気持ちの起伏が、毎回ちがうように） */
+const FMT_POOL: Fmt[] = ['chat', 'chat', 'muse', 'memory', 'banter', 'quiet', 'nostalgia', 'recall', 'sense', 'season', 'short', 'return']
+/** 11〜20本目の形（作り手の構成例をもとに、思い出話・何もしない時間・冗談・前のテープの話も入れる） */
 const EARLY: Record<number, { fmt: Fmt; chat?: string; sense?: SenseKind }> = {
   11: { fmt: 'chat', chat: 'drink' },
   12: { fmt: 'muse' },
   13: { fmt: 'return' },
-  14: { fmt: 'chat', chat: 'room' },
+  14: { fmt: 'quiet' },
   15: { fmt: 'season' },
   16: { fmt: 'short' },
-  17: { fmt: 'chat', chat: 'oops' },
+  17: { fmt: 'banter' },
   18: { fmt: 'explore' },
-  19: { fmt: 'sense', sense: 'hear' },
+  19: { fmt: 'memory' },
   20: { fmt: 'recap' },
 }
 
@@ -748,6 +857,49 @@ function fresh<T>(pool: T[], n: number, salt: number, key: (t: T) => string, c: 
   return pool[start]
 }
 
+/** 続きの話の部品 */
+type Seg = 'sense' | 'quiet' | 'aside' | 'mood' | 'ask' | 'laugh' | 'face' | 'still' | 'memory'
+function segSteps(seg: Seg, c: TapeCtx, b: Band, n: number, talk: string[], moodUsed: boolean): Step[] {
+  switch (seg) {
+    case 'sense': {
+      const k = fresh<SenseKind>(['hear', 'see', 'smell', 'air'], n, 63, (x) => 'sense-' + x, c, 3)
+      talk.push('sense-' + k)
+      return senseSteps(k, c, n)
+    }
+    case 'quiet':
+      return quietBeat(c, b, n, moodUsed)
+    case 'aside': {
+      // 話のついでに、ふと思い出したこと（答えは求めない）
+      const m = fresh(MUSES, n + 5, 71, (t) => 'muse-' + MUSES.indexOf(t), c, 12)
+      talk.push('muse-' + MUSES.indexOf(m))
+      return [say(['あ、そういえば。']), say(m)]
+    }
+    case 'mood': {
+      // 天気・時間帯・季節を、気持ちにつなげて
+      // （天気や時間帯のことを、もう言った日は、季節のことだけ。同じ話を二度しない）
+      const s = seasonWord(c.now.getMonth() + 1)
+      if (moodUsed) return [say([`${s}のこういう日って、昔はどう過ごしてたかな。`, 'あんまり覚えてないけど、たぶん、なんでもなく過ぎてたんだろうね。', '今になってみると、そういう日がいちばん思い出せないんだ。'])]
+      const m = (c.weather ? weatherMood(c.weather, b, n + 2) : null) ?? bandMood(b, n + 2)
+      return [say(m), pause(1400), say(['こういう話、わざわざするようなことでもないんだけどね。', 'なんか、話しておきたくなって。'])]
+    }
+    case 'ask':
+      return [say(['そっちは最近、どう？', '特に何もなかったら、それでもいいよ。']), { kind: 'listen', clip: 'day', label: '最近のこと', ack: ['そっか。', '教えてくれてありがとう。'], skipAck: skipFor(n, 72) }]
+    case 'laugh':
+      return [say(['そっちは最近、何か笑ったこととかあった？', 'ちっちゃいことでいいよ。']), { kind: 'listen', clip: 'day', label: '最近笑ったこと', ack: ['そっか。', 'なんか、いいね。'], skipAck: ['まあ、そんなに笑う日ばっかりでもないよね。'] }]
+    case 'face':
+      return [say(['今日の自分って、どんな顔してると思う？', '鏡は見なくていいよ。なんとなくで。']), { kind: 'listen', clip: 'day', label: '今日の自分の顔', ack: ['そっか。', 'それ、ちょっと覚えておくね。'], skipAck: ['まあ、自分の顔って分かんないよね。'] }]
+    case 'memory': {
+      // 長く話す日：ふと、昔の思い出話になる
+      const m = fresh(MEMORIES, n + 3, 141, (t) => 'mem-' + MEMORIES.indexOf(t), c, 12)
+      talk.push('mem-' + MEMORIES.indexOf(m))
+      return [say(['なんか、今日はいろいろ話したくなっちゃうな。']), say(m), pause(2200), say(['……今日も、いつかそういう日になるのかもね。'])]
+    }
+    case 'still':
+      // 何もしない時間を、もう少しだけ
+      return [say(['もうちょっとだけ、このままでいようか。']), pause(6000), say(['……うん。', 'なんか、こういうのもいいね。'])]
+  }
+}
+
 function later(c: TapeCtx, b: Band): Plan {
   const n = c.index
   const r = rng(n * 131 + 7)
@@ -759,83 +911,137 @@ function later(c: TapeCtx, b: Band): Plan {
   // 聞き返すテープ：13本目と節目は日数を問わない。ほかは14日以上前のものがあるときだけ
   let back: Tape | undefined
   if (fmt === 'return' || fmt === 'recap') back = returnFor(c, n <= 20 || fmt === 'recap')
-  if (fmt === 'return' && !back) fmt = 'chat'
+  if (fmt === 'return' && !back) fmt = 'recall'
+  // 前のテープの話：3本以上前の、話題が分かるテープ
+  const recallable = (c.tapes ?? []).slice(0, -2).filter((t) => recallOf(t))
+  const recalled = recallable.length ? fresh(recallable, n, 131, (t) => 'r:' + t.id, c, 30) : undefined
+  if (fmt === 'recall' && !recalled) fmt = 'muse'
   // 拾った物：探索の形の回に話す。世間話・小話の回でも、まだ話していない物があれば、その話にする
   if (fmt === 'explore' && !c.topic) fmt = 'muse'
   if (c.topic && (fmt === 'chat' || fmt === 'muse') && !(early && early.chat)) fmt = 'explore'
   const chat = early?.chat ? chatById(early.chat) : fresh(CHATS, n, 61, (t) => t.id, c, 12)
   const senseKind = (salt: number) => fresh<SenseKind>(['hear', 'see', 'smell', 'air'], n, salt, (k) => 'sense-' + k, c, 3)
   const talk: string[] = [fmt]
-  // カードの一行も、最近のテープと同じにならないように
-  const cardOf = (pool: string[], salt: number) => {
-    const t = fresh(pool, n, salt, (x) => 'c:' + x, c, 20)
-    talk.push('c:' + t)
-    return t
-  }
   const season = seasonWord(c.now.getMonth() + 1)
+  // 長さ：短い日（30秒〜1分）・ふつうの日（1〜2分）・少し長く話す日（2〜3分）。時間を埋めるためではなく、話の続きがある日だけ長くなる
+  const tier: 'short' | 'normal' | 'long' = fmt === 'short' ? 'short' : fmt === 'recap' || fmt === 'return' ? 'long' : fmt === 'quiet' ? 'normal' : cyc(['normal', 'short', 'normal', 'long', 'normal', 'long', 'normal'] as const, n, 191)
+  // この回に続けられる話（tier に合わせて、0〜2つ選ぶ）
+  let opts: Seg[] = []
 
   const steps: Step[] = []
   const g = greetFor(c, b, n)
   steps.push(say(fmt === 'recap' ? [...g.slice(0, 1), `もう${n}本目か。`] : g))
   if (c.explored && fmt !== 'short') steps.push(say(exploredLines(c.explored)))
-  const ctxLine = fmt === 'season' || fmt === 'recap' ? null : contextLine(c, b, n)
+  const ctxLine = fmt === 'season' || fmt === 'recap' || fmt === 'quiet' ? null : fmt === 'short' ? (c.weather ? weatherMood(c.weather, b, n) : bandMood(b, n)) : contextLine(c, b, n)
   if (ctxLine) steps.push(say(ctxLine))
 
-  let card = ''
+  // その日の話にちなんだ、残す言葉の候補
+  let theme: string[] = []
   let usedTopic: Topic | undefined
   switch (fmt) {
     case 'chat': {
       talk.push(chat.id)
       steps.push(say(chat.q(b, season)), { kind: 'listen', clip: 'day', label: chat.label, ack: chat.ack, ackText: chat.ackText, skipAck: skipFor(n, 62) }, say(chat.muse(season)))
-      if (r() < 0.35) {
-        const k = senseKind(63)
-        talk.push('sense-' + k)
-        steps.push(pause(), ...senseSteps(k, c, n))
-      }
-      else if (r() < 0.5) steps.push(pause(), ...lastSteps(n))
-      card = cardOf([chat.card], 0)
+      opts = ['sense', 'quiet', 'aside', 'mood']
+      theme = [chat.leave]
       break
     }
     case 'muse': {
       const m = fresh(MUSES, n, 71, (t) => 'muse-' + MUSES.indexOf(t), c, 12)
       talk.push('muse-' + MUSES.indexOf(m))
       steps.push(say(m))
-      if (r() < 0.5) {
-        steps.push(pause(), say(['そういえば、最近はどう？', '特に何もなかったら、それでもいいよ。']), { kind: 'listen', clip: 'day', label: '最近のこと', ack: ['そっか。', '教えてくれてありがとう。'], skipAck: skipFor(n, 72) })
-      }
-      card = cardOf(['今日のこと。', 'いつかの自分の、昔話。', 'なんでもない話。', 'とりとめのない話。', '思い出しかけた話。', 'ちょっとした昔話。'], 73)
+      opts = ['ask', 'quiet', 'mood', 'sense']
+      theme = ['なんでもない話ができて、よかった。', 'くだらない話って、あとで思い出すんだよね。']
+      break
+    }
+    case 'memory': {
+      // 思い出を語るだけの回。最後に少し間をおいて、今日へ戻ってくる
+      const m = fresh(MEMORIES, n, 141, (t) => 'mem-' + MEMORIES.indexOf(t), c, 12)
+      talk.push('mem-' + MEMORIES.indexOf(m))
+      steps.push(say(m), pause(2600), say(cyc([['……今日も、いつかそういう日になるのかもね。'], ['なんか、しんみりしちゃった。', 'ごめんね。']], n, 142)))
+      opts = ['quiet', 'mood', 'ask']
+      theme = ['今日のことも、いつか少しだけ思い出すのかな。', '覚えてないのに、懐かしいことってあるよね。']
+      break
+    }
+    case 'banter': {
+      // 冗談まじりの雑談。ときどき、軽くひとつだけ聞く
+      const m = fresh(BANTERS, n, 151, (t) => 'ban-' + BANTERS.indexOf(t), c, 12)
+      talk.push('ban-' + BANTERS.indexOf(m))
+      steps.push(say(m))
+      opts = ['laugh', 'aside', 'mood']
+      theme = ['くだらない話ができる日って、けっこういい日なんだよ。', '今日はなんか、くだらない話ばっかりしちゃったね。']
+      break
+    }
+    case 'quiet': {
+      // 何もしない時間。質問はしない。まわりの音や窓の外に、気持ちを向けてもらうだけ
+      const m = c.weather ? weatherMood(c.weather, b, n) : bandMood(b, n)
+      steps.push(
+        say(cyc([['今日はね、あんまり話さなくてもいいかなって思って。'], ['今日は、ちょっとだけ一緒にぼーっとしよう。']], n, 161)),
+        pause(1200),
+        say(['ちょっとだけ、周りの音を聞いてみて。']),
+        pause(5000),
+        say(['……なんか聞こえる？', '答えなくていいよ。聞こえてるだけで。']),
+        pause(3000),
+        say(['今、窓の外ってどんな感じなんだろう。']),
+        pause(3500),
+        ...(m ? [say(m), pause(1600)] : []),
+        say(['たまには、何もしない時間があってもいいよね。']),
+      )
+      opts = ['still']
+      theme = ['何もしない時間も、ちゃんと今日だったね。', '今日聞こえてた音、なんだったんだろうね。']
+      break
+    }
+    case 'nostalgia': {
+      // 昔の自分を思い出して、懐かしむ（ときどき、今日の自分のことを少しだけ聞く）
+      const m = fresh(NOSTALGIAS, n, 171, (t) => 'nos-' + NOSTALGIAS.indexOf(t), c, 12)
+      talk.push('nos-' + NOSTALGIAS.indexOf(m))
+      steps.push(say(m))
+      opts = ['face', 'quiet', 'mood']
+      theme = ['あの頃の自分に、少しだけ会えた気がする。', '今日の自分のこと、いつか思い出したいな。']
+      break
+    }
+    case 'recall': {
+      // 前のテープで話したことに、ふと触れる（巻き戻しはしない）
+      const t = recalled!
+      talk.push('r:' + t.id)
+      const ago = agoLabel(t.at, c.now).replace(/^1日前$/, '昨日')
+      steps.push(say([`そういえば、${ago}、${recallOf(t)}したの覚えてる？`]))
+      if (r() < 0.5)
+        steps.push(say(['あのとき何て言ってたか、実はもうあんまり覚えてないんだけど。', '話したことだけは、なんか覚えてるんだよね。']), pause(1200), say(['あれから、何か変わった？', '変わってなくても、全然いいよ。']), { kind: 'listen', clip: 'day', label: 'あれから変わったこと', ack: ['そっか。'], skipAck: ['うん。変わらないのも、いいよね。'] })
+      else steps.push(say(['あれ、あとから妙に思い出すんだよね。', '大した話じゃなかったのに。', 'なんでだろうね。']))
+      opts = ['quiet', 'aside', 'mood']
+      theme = ['前に話したこと、ちゃんと覚えてるよ。', 'あのときの話の続き、また今度しよう。']
       break
     }
     case 'sense': {
       const k = early?.sense ?? senseKind(81)
       talk.push('sense-' + k)
       steps.push(...senseSteps(k, c, n))
-      if (r() < 0.3) steps.push(pause(), ...lastSteps(n))
-      card = cardOf(
-        {
-          hear: ['今日、聞こえていた音。', 'いつもの場所の、いつもの音。'],
-          see: ['今日、見えていたもの。', '見慣れた景色。'],
-          smell: ['今日の、部屋の匂い。', '写真に残らない匂い。'],
-          air: [`${season}の、今日の空気。`, 'その日の、暑さと寒さ。'],
-        }[k],
-        82,
-      )
+      opts = ['aside', 'quiet', 'mood']
+      theme = {
+        hear: ['今日の音、いつか聞き返したくなると思う。', 'いつもの音って、なくなってから気づくんだよね。'],
+        see: ['見慣れた景色って、あとで思い出すとけっこう大事なんだ。'],
+        smell: ['今日の部屋の匂い、写真に残せたらいいのにね。'],
+        air: [`${season}の空気、今日はどんなだったかな。`],
+      }[k]
       break
     }
     case 'season': {
       steps.push(...seasonSteps(c, b, n))
-      card = cardOf([`${season}の、なんでもない日。`, `${season}のはじまりか、終わりか。`, `${season}の、いつもの暮らし。`], 94)
+      opts = ['quiet', 'aside', 'mood']
+      theme = [`${season}の、なんでもない日だったね。`, `また${season}が来たら、今日のこと思い出すのかな。`]
       break
     }
     case 'short': {
-      const v = cyc([0, 1, 2], n, 91)
+      // 30秒〜1分くらい。ひとことだけの日も、少しだけ間をとる日もある
+      const v = cyc([0, 1, 2, 3], n, 91)
       if (v === 0) steps.push(say(['今日はちょっとだけね。', '特に話すこと思いつかなくてさ。', 'でも、なんとなく話したくなって。', 'まあ、たまにはこういう日もいいよね。']))
       else if (v === 1) steps.push(say(['今日はなんか、のんびりしたい気分なんだよね。', 'だから、今日は短めで。', 'また今度、ゆっくり話そう。']))
-      else {
+      else if (v === 2) {
         const quick = cyc([{ q: '今、何か飲んでる？', label: '今、飲んでいるもの' }, { q: '今日、何か食べた？', label: '今日食べたもの' }, { q: '今、どんな格好してる？', label: '今の格好' }], n, 92)
         steps.push(say(['今日は、ひとつだけ聞いてもいい？', quick.q]), { kind: 'listen', clip: 'day', label: quick.label, ack: ['そっか。', 'それだけ聞きたかったんだ。'], skipAck: ['うん、大丈夫。', 'なんとなく聞いてみただけだから。'] })
-      }
-      card = cardOf(['少しだけ、話した日。', 'ちょっとだけの日。', '短いテープ。'], 93)
+      } else steps.push(say(['今日は、声だけ聞きにきたんだ。', 'ちょっとだけ、そのままでいて。']), pause(3500), say(['……うん。', 'それだけ。']))
+      theme = ['ちょっとだけでも、話せてよかった。', '短くても、今日は今日だね。']
       break
     }
     case 'return': {
@@ -847,20 +1053,21 @@ function later(c: TapeCtx, b: Band): Plan {
         say(['そのとき、何してたか覚えてる？']),
         { kind: 'listen', clip: 'day', label: 'そのときのこと', ack: ['そっか。', '覚えてることもあれば、忘れてることもあるよね。'], skipAck: ['まあ、そんなに覚えてないよね。', 'それでいいと思う。'] },
       )
-      card = cardOf(['いつかのテープを、聞き返した日。', '前の自分の声と、今日。'], 102)
+      opts = ['quiet', 'mood']
+      theme = ['前の自分の声って、なんか照れるね。', 'あの日のことも、今日のことも、ちゃんと残ってるよ。']
       break
     }
     case 'explore': {
       usedTopic = c.topic
       const iq = itemQuestion(c.topic!.id)
       steps.push(say(c.topic!.lines), pause(), say(iq.q), { kind: 'listen', clip: 'day', label: iq.label, ack: ['そっか。'], skipAck: skipFor(n, 111) })
-      card = cardOf(['屋根裏で見つけたもの。', 'トランクの中の、いつか。'], 112)
+      opts = ['quiet', 'mood']
+      theme = ['屋根裏のもの、見つけてくれてありがとう。', '古いものって、なんか話したくなるよね。']
       break
     }
     case 'recap': {
       steps.push(say(['結構話したね。', '最初の頃、何話してたっけ。', 'もう、半分くらい忘れちゃったかも。']))
-      if (back)
-        steps.push(say(['ちょっと、前のテープ聞いてみようか。']), { kind: 'return', tape: back, after: AFTER_DEFAULT }, pause())
+      if (back) steps.push(say(['ちょっと、前のテープ聞いてみようか。']), { kind: 'return', tape: back, after: AFTER_DEFAULT }, pause())
       steps.push(
         say(['これまでの話で、なんとなく覚えてることとかある？', '別に、なくてもいいよ。']),
         { kind: 'listen', clip: 'day', label: 'なんとなく覚えている話', ack: ['そっか。'], skipAck: ['まあ、そんなもんだよね。'] },
@@ -868,20 +1075,44 @@ function later(c: TapeCtx, b: Band): Plan {
         pause(),
         ...lastSteps(n),
       )
-      card = cardOf(['これまでの話と、今日の話。', 'ずいぶん話した、今日。', '何本目かの、なんでもない日。'], 121)
+      opts = ['quiet', 'mood']
+      theme = ['ずいぶん話したね。どれも、なんでもない話だったけど。', 'これまでの話も、今日の話も、ちゃんと残ってるよ。']
       break
     }
   }
-  // まだ話していない拾った物：世間話・五感・季節の回なら、別れの前に少しだけ
+  // 続きの話：ふつうの日はひとつ、長い日はふたつと、最後に言っておきたいこと
+  const want = fmt === 'short' ? 0 : tier === 'short' ? 1 : tier === 'normal' ? 2 : 4
+  const order = perm(opts.length, n * 17 + 3).map((i) => opts[i])
+  // 長く話す日は、思い出話がひとつ入る（思い出話の回・前のテープを聞く回・何もしない回はのぞく）
+  if (tier === 'long' && fmt !== 'memory' && fmt !== 'return' && fmt !== 'recap' && fmt !== 'quiet') {
+    order.unshift('memory')
+    // 思い出話が二つ続かないように
+    const k = order.indexOf('aside')
+    if (k >= 0) order.splice(k, 1)
+  }
+  // 天気・時間帯の気持ちを、もう言ったか（同じ話を二度しない）
+  const moodUsed = fmt === 'short' || fmt === 'quiet' || !!(ctxLine && !ctxLine[0].startsWith('今日は') )
+  for (const seg of order.slice(0, want)) steps.push(pause(), ...segSteps(seg, c, b, n, talk, moodUsed))
+  if (tier === 'long' && fmt !== 'recap' && fmt !== 'return') steps.push(pause(), ...lastSteps(n))
+  // まだ話していない拾った物：五感・季節の回なら、別れの前に少しだけ
   if (c.topic && !usedTopic && (fmt === 'sense' || fmt === 'season')) {
     usedTopic = c.topic
     steps.push(pause(), say(c.topic.lines))
   }
-  // 小物の匂わせは、別れの言葉の前に
-  const hint = c.hint && fmt !== 'short' ? c.hint : undefined
+  // 小物の匂わせは、別れの言葉の前に（短い日・何もしない日は匂わせない）
+  const hint = c.hint && fmt !== 'short' && fmt !== 'quiet' ? c.hint : undefined
   if (hint) steps.push(pause(1000), say(hint.lines))
   steps.push(pause(1000), say(byeFor(b, n, fmt === 'recap' || n % 50 === 0)))
-  return { steps, card, returning: back, topic: usedTopic, hint, talk }
+
+  // 残す言葉：その日の話にちなんだもの／天気／時間帯／なんでもない日（最近のテープと同じにならないように）
+  const pick = r()
+  const pool = pick < 0.25 && c.weather && WEATHER_LEAVE[c.weather] ? WEATHER_LEAVE[c.weather] : pick < 0.45 ? BAND_LEAVE[b] : pick < 0.55 ? PLAIN_LEAVE : theme
+  const card = fresh(pool, n, 181, (x) => 'c:' + x, c, 20)
+  talk.push('c:' + card)
+  // 声で答えてくれた日・何も答えなかった日の言葉（答えを求める回だけ。テープを取り出したときに決める）
+  const asks = steps.some((s) => s.kind === 'listen' && !s.ambient)
+  const cards = asks ? { ...(r() < 0.35 ? { voice: cyc(['今日の君の声、聞けてよかった。', '声が聞けて、なんかほっとした。'], n, 182) } : {}), quiet: '何も話さなくても、なんか一緒にいた気がするね。' } : undefined
+  return { steps, card, cards, returning: back, topic: usedTopic, hint, talk }
 }
 
 // ---------- まとめ ----------

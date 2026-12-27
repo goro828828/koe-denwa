@@ -67,6 +67,8 @@ export interface Suspended {
   at: string
   script: StoredStep[]
   card: string
+  /** 残す言葉の言いかえ（声で答えてくれた日・何も答えなかった日） */
+  cards?: { voice?: string; quiet?: string }
   returningId?: string
   topic?: { kind: 'told' | 'hint'; id: string; lines: string[] }
   hint?: { kind: 'told' | 'hint'; id: string; lines: string[] }
