@@ -747,7 +747,8 @@ export function Player({
       <header className="player-head">
         <span className="head-left">
         <span>ECHO　{index}本目{replay ? '（聴きなおし）' : ''}</span>
-        {/* 答え方の切り替え（声／文字）。いつでも押せる（録音中だけは押せない） */}
+        {/* 答え方の切り替え（声／文字）。いつでも押せる（録音中だけは押せない）。聴きなおしでは答えないので出さない */}
+        {!replay && (
         <button
           type="button"
           className={`input-toggle ${input}`}
@@ -759,6 +760,7 @@ export function Player({
           <InputIcon kind={input} />
           <span className="input-toggle-label">{input === 'voice' ? '声' : '文字'}</span>
         </button>
+        )}
         </span>
         <span className="remain" aria-label={`テープの残り、${Math.floor(remain / 60)}分${remain % 60}秒`}>
           <small aria-hidden="true">残り</small>

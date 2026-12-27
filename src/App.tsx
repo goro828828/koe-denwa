@@ -386,8 +386,9 @@ export function App() {
           index={screen.tape.index}
           replay={screen.clips}
           onEject={() => setScreen({ name: 'tapes', open: screen.tape.id })}
-          input={input}
-          onInput={setInput}
+          // 聴きなおしは、そのときの答え方の言い回しで流す（今の設定は変えない）
+          input={screen.clips.some((c) => c.text) ? 'text' : 'voice'}
+          onInput={() => {}}
           onStopped={() => setTapeStopped(true)}
         />
       )}
@@ -589,7 +590,7 @@ function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn,
           </span>
         </h1>
         <p className="lead">
-          {count === 0 ? (
+          {count === 0 && !resume ? (
             <>
               机の上に、古いラジカセが一台。
               <br />
@@ -614,7 +615,7 @@ function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn,
       <div className="home-space" />
       <div className="home-actions">
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
-          {count === 0 ? '▶　再生する' : resume ? '▶　続きから聴く' : '▶　次のテープを聴く'}
+          {resume ? '▶　続きから聴く' : count === 0 ? '▶　再生する' : '▶　次のテープを聴く'}
         </button>
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
