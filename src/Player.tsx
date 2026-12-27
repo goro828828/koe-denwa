@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { buildTape, type TapeCtx } from './story'
+import { buildTape, type Step, type TapeCtx } from './story'
 import { fmtDate, loadVoice, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
 import { askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
@@ -42,6 +42,21 @@ type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' 
  * 早送りのあいだは2倍速（前の版のふつうの速さより、少し速いくらい）
  */
 const readMs = (t: string) => 1300 + [...t].length * 105
+/**
+ * テープの残り時間の目安（秒）。言葉は読む長さ、録音・前のテープは STOP_SEC、間はその長さで数える。
+ * 前のテープのあとの言葉は、いちばん長い言い方で見積もる（足りなくて、先に 0:00 にならないように）
+ */
+const STOP_SEC = 8
+const lineSec = (t: string) => readMs(t) / 1000
+const sumSec = (ls: string[]) => ls.reduce((n, t) => n + lineSec(t), 0)
+function tapeLength(steps: Step[]) {
+  return steps.reduce((n, st) => {
+    if (st.kind === 'say') return n + sumSec(st.lines)
+    if (st.kind === 'pause') return n + st.ms / 1000
+    if (st.kind === 'return') return n + STOP_SEC + (st.after ? Math.max(...Object.values(st.after).map(sumSec)) : 0)
+    return n + STOP_SEC + sumSec(st.ack)
+  }, 0)
+}
 const FF_RATE = 2
 // マイクが使えないときは、文字で答えられるように切り替える
 const NO_MIC = ['あれ、録音がうまくできないみたい。', '文字でも大丈夫だから、下に書いてみて。']
@@ -130,7 +145,7 @@ export function Player({
   const [left, setLeft] = useState(MAX_SEC)
   // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
   const [tapeDone, setTapeDone] = useState(0)
-  const [tapeTotal] = useState(() => buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : st.kind === 'pause' ? 0 : 3), 0))
+  const [tapeTotal] = useState(() => tapeLength(buildTape(ctx)))
   const [pastHint, setPastHint] = useState('')
   const fast = useRef(false)
   // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
@@ -196,7 +211,7 @@ export function Player({
       // 巻き戻したときは、もう聞いたこの先の言葉を、下にぼんやり残す
       for (let i = pos + 1; i <= Math.min(maxPos, pos + 2); i++) out.push({ id: i, text: seg[i], role: i === pos + 1 ? 'after' : 'after2' })
       setLines(out)
-      setTapeDone(pos + extra)
+      setTapeDone(sumSec(seg.slice(0, pos)) + extra)
     }
     // 巻き戻し：字幕がそのまま下へ流れて、ひとつ前の言葉に戻る。巻き戻し中にもう一度押すと、さらに戻る
     const windBack = async (to: number) => {
@@ -233,7 +248,7 @@ export function Player({
     }
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
-      const tapeTotalRef = buildTape(ctx).reduce((n, st) => n + (st.kind === 'say' ? st.lines.length : st.kind === 'pause' ? 0 : 3), 0)
+      const tapeTotalRef = tapeLength(buildTape(ctx))
       let toldNoMic = false
       startHiss()
       await wait(1200)
@@ -292,8 +307,8 @@ export function Player({
           setMode('playing')
           segStart = seg.length
           setHiss(true)
-          extra += 3
-          setTapeDone(pos + extra)
+          extra += STOP_SEC
+          setTapeDone(sumSec(seg.slice(0, pos)) + extra)
           if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.labelText ?? step.label, text: r.text, sec: 0 })
           else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r, ...(step.ambient ? { ambient: true } : {}) })
           await wait(700)
@@ -311,8 +326,8 @@ export function Player({
           const heard = await playPast(step.tape)
           segStart = seg.length
           pos = seg.length
-          extra += 3
-          setTapeDone(pos + extra)
+          extra += STOP_SEC
+          setTapeDone(sumSec(seg.slice(0, pos)) + extra)
           clunk()
           setMode('playing')
           setHiss(true)
@@ -321,6 +336,8 @@ export function Player({
           if (step.after) await say(step.after[heard])
         } else if (step.kind === 'pause') {
           await wait(step.ms)
+          extra += step.ms / 1000
+          setTapeDone(sumSec(seg.slice(0, pos)) + extra)
         }
       }
       // 最後の言葉 → テープが止まって「カチッ」→ 砂嵐が消える → ひと呼吸の静けさ → 窓の外の音が戻る
@@ -534,12 +551,17 @@ export function Player({
   }
 
   // 録音しているあいだも、テープは少しずつ進む
-  const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((MAX_SEC - left) / MAX_SEC) * 3 : 0)) / Math.max(1, tapeTotal))
+  const progress = Math.min(1, (tapeDone + (mode === 'recording' ? ((MAX_SEC - left) / MAX_SEC) * STOP_SEC : 0)) / Math.max(1, tapeTotal))
 
   // 残り時間：実際の秒数ではなく、テープ全体を3分とみなして、進み具合から出す（1/3 進むと、1分減る）。
   // 表示は、目標の秒数まで1秒ずつ数えて近づける（ぱっと飛ばず、カウンターが回っていく感じ）
-  const remainTarget = mode === 'ended' ? 0 : Math.round((1 - progress) * TAPE_SEC)
+  // テープが止まるまでは 0:00 にしない（止まった瞬間に 0:00）
+  const remainTarget = mode === 'ended' ? 0 : Math.max(1, Math.round((1 - progress) * TAPE_SEC))
   const [remain, setRemain] = useState(TAPE_SEC)
+  // 止まった瞬間に 0:00（カチッと同時に）
+  useEffect(() => {
+    if (mode === 'ended') setRemain(0)
+  }, [mode])
   useEffect(() => {
     if (remain === remainTarget) return
     const diff = remainTarget - remain

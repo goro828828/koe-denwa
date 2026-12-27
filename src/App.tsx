@@ -95,6 +95,8 @@ export function App() {
   const [ambientOn, setAmbientOn] = useState(loadAmbientOn)
   // テープが最後まで回って止まったら、取り出す前から、まわりの音がゆっくり戻ってくる（カードを書くあいだも、ホームへ戻っても、途切れない）
   const [tapeStopped, setTapeStopped] = useState(false)
+  // テープをしまってホームに戻ったところ（ホームの文を「テープをしまった。」に）。次のテープを入れるまで
+  const [justSaved, setJustSaved] = useState(false)
   const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore' || screen.name === 'done' || (screen.name === 'play' && tapeStopped)
   const fadeIn = screen.name === 'play' ? 3 : 1.4
   const sky = FORCE_SKY ?? (weatherOn ? weather : null)
@@ -177,6 +179,7 @@ export function App() {
     const hint = nextHint(finds, index)
     const now = new Date()
     setTapeStopped(false)
+    setJustSaved(false)
     setScreen({
       name: 'play',
       ctx: {
@@ -274,6 +277,7 @@ export function App() {
       {screen.name === 'home' && (
         <Home
           count={tapes.length}
+          justSaved={justSaved}
           onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
           weatherOn={weatherOn}
@@ -300,6 +304,7 @@ export function App() {
             const next = tapes.map((t) => (t.id === screen.tape.id ? { ...t, ...label } : t))
             setTapes(next)
             saveTapes(next)
+            setJustSaved(true)
             setScreen({ name: 'home' })
           }}
         />
@@ -344,6 +349,8 @@ interface HomeProps {
   onCam: (c: Cam | null) => void
   count: number
   onPlay: () => void
+  /** テープをしまって戻ってきたところ */
+  justSaved: boolean
   onTapes: () => void
   weatherOn: boolean
   weather: string | null
@@ -389,7 +396,7 @@ function useGearSpin(refs: React.RefObject<HTMLElement | null>[]) {
   }, [])
 }
 
-function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, justSaved, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
@@ -464,6 +471,13 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
               机の上に、古いラジカセが一台。
               <br />
               拾ったテープを、入れてみる。
+            </>
+          ) : justSaved ? (
+            // 屋根裏からは離れていないので、会話を終えて、何気ない日常に戻ってくる言葉に
+            <>
+              テープをしまった。
+              <br />
+              窓の外は、さっきと変わらない。
             </>
           ) : (
             <>
