@@ -11,7 +11,7 @@ import { preloaded } from './preload'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: () => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: (why: string) => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
 export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
 
@@ -678,15 +678,20 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     report()
     if (--left === 0 && !failed) opts.onReady?.()
   }
-  const partFail = () => {
+  const partFail = (why = 'model') => {
     if (failed) return
     failed = true
-    opts.onFail?.()
+    opts.onFail?.(why)
   }
   // 裏で読んでおいた模型があれば、それから組み立てる（なければ、いつもどおり読む）
   const loadPart = (k: 'attic' | 'radio', onLoad: (g: any) => void) => {
     const url = `${opts.base}explore/${k}.glb`
-    const fresh = () => loader.load(url, onLoad, step(k), partFail)
+    // 通信が途中で切れたときは、少し待って一度だけ読みなおす（それでもだめなら、読めなかったことにする）
+    let tries = 0
+    const fresh = () => loader.load(url, onLoad, step(k), () => {
+      if (++tries <= 1) setTimeout(fresh, 1200)
+      else partFail('model:' + k)
+    })
     const pre = preloaded(k)
     if (!pre) return fresh()
     pre.then((buf) => {
@@ -816,6 +821,8 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     controls.dispose()
     scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose() }) } })
     renderer.dispose()
+    // iPhone の Safari は、使い終わった 3D の描きこみ先をすぐには返さず、何度も開くと新しく作れなくなる。ここで手放す
+    renderer.forceContextLoss()
     renderer.domElement.remove()
   }
   return {

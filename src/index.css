@@ -2984,3 +2984,26 @@ html[data-turn='next'] * {
 .explore-head.behind {
   visibility: hidden;
 }
+/* 屋根裏を開けなかったとき：ひとこと＋「もう一度ひらく」。いちばん下に、確かめるための小さな印 */
+.explore-fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.explore-fail p {
+  margin: 0;
+}
+.explore-fail .btn {
+  pointer-events: auto;
+  width: auto;
+  padding: 12px 22px;
+}
+.explore-fail-why {
+  font-size: 11px;
+  opacity: 0.45;
+}
+/* 開けなかったときは、部屋がないので、吹き出しも出さない */
+.explore-host.failed .explore-bubble {
+  display: none;
+}

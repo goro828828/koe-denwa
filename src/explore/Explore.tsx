@@ -30,6 +30,24 @@ const LINE_STAY = 3200
  * 探索する（試作）：屋根裏の断面模型を、指でまわして見る3Dの空間。
  * three.js とモデルは、この画面を開いたときにだけ読みこむ。光と窓の外は、ホームと同じ時間帯。
  */
+/** 開けなかったわけ（確認のために、端末の中にだけ残す）。webgl：3Dの描きこみ先が作れない／model：模型が読めない／code：3Dの仕組みが読めない */
+const FAIL_KEY = 'mirai-tape:explore-fail'
+function noteFail(why: string) {
+  try {
+    localStorage.setItem(FAIL_KEY, JSON.stringify({ why, at: new Date().toISOString() }))
+  } catch {
+    /* 残せなくても困らない */
+  }
+}
+function failWhy(): string {
+  try {
+    const f = JSON.parse(localStorage.getItem(FAIL_KEY) ?? 'null')
+    return f ? `（${f.why}）` : ''
+  } catch {
+    return ''
+  }
+}
+
 export function Explore({
   time,
   sky,
@@ -54,6 +72,8 @@ export function Explore({
   const [progress, setProgress] = useState(0)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  // もう一度ためすたびに増やして、3Dを作りなおす
+  const [attempt, setAttempt] = useState(0)
   // ふれたときの言葉（ふだんの字幕と同じように、まん中に1行ずつ出て、前の行は小さく薄くなって上へ流れる）
   const [said, setSaid] = useState<{ key: number; lines: string[]; shown: number; out: boolean } | null>(null)
   const timers = useRef<number[]>([])
@@ -205,15 +225,18 @@ export function Explore({
             cb.current.onReady?.()
           },
           // 読めなかったときも、ロードは終わらせて、読めなかったことを伝える
-          onFail: () => {
+          onFail: (why) => {
             if (!alive) return
+            noteFail(why)
             setFailed(true)
             cb.current.onReady?.()
           },
         })
       })
-      .catch(() => {
+      .catch((e) => {
         if (!alive) return
+        const m = String(e?.message ?? e)
+        noteFail(/webgl/i.test(m) ? 'webgl' : /import|module|fetch/i.test(m) ? 'code' : 'start')
         setFailed(true)
         cb.current.onReady?.()
       })
@@ -222,11 +245,11 @@ export function Explore({
       scene.current?.dispose()
       scene.current = null
     }
-  }, [time])
+  }, [time, attempt])
 
   return (
     <section className={`scene explore${ask !== 'off' ? ' asking' : ''}`}>
-      <div ref={hostRef} className={`explore-host${ready ? ' ready' : ''}`} />
+      <div ref={hostRef} className={`explore-host${ready ? ' ready' : ''}${failed ? ' failed' : ''}`} />
       <div className="explore-vignette" />
       <header className={`explore-head${bag ? " behind" : ""}`} aria-hidden={bag || undefined}>
         <button type="button" className="back-btn" onClick={() => (focus ? scene.current?.unfocus() : onBack())} aria-label="もどる" title="もどる">
@@ -268,7 +291,24 @@ export function Explore({
           </div>
         </div>
       )}
-      {!ready && <p className="explore-load">{failed ? '屋根裏を、うまく開けませんでした。' : `屋根裏を見わたす準備をしています…　${Math.round(progress * 100)}%`}</p>}
+      {!ready && !failed && <p className="explore-load">{`屋根裏を見わたす準備をしています…　${Math.round(progress * 100)}%`}</p>}
+      {!ready && failed && (
+        <div className="explore-load explore-fail">
+          <p>屋根裏を、うまく開けませんでした。</p>
+          <button
+            type="button"
+            className="btn explore"
+            onClick={() => {
+              setFailed(false)
+              setProgress(0)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            もう一度ひらく
+          </button>
+          <p className="explore-fail-why">{failWhy()}</p>
+        </div>
+      )}
       {said && (
         <div key={said.key} className={`explore-say${said.out ? ' out' : ''}`} aria-live="polite">
           {said.lines.slice(0, said.shown).map((l, i) => {
