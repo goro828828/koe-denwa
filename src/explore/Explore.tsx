@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, playSfx, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
-import { findable, findAt, ITEMS, type Item } from '../finds'
+import { findable, findAt, ITEMS, newPlaces, type Item } from '../finds'
 import { loadFinds, saveFinds } from '../lib/store'
 import { ItemPic, picKind } from '../ItemIcon'
 import { FoundList } from '../FoundList'
@@ -141,6 +141,7 @@ export function Explore({
     if (thing === 'cup') {
       const item = findAt(f, 'cup')
       scene.current?.setEnabled('cup', false)
+      scene.current?.setMarked('cup', false)
       if (item) showFound(item)
       return
     }
@@ -160,6 +161,8 @@ export function Explore({
       }
       const item = findAt(f, thing)
       const rest = findable(f).some((it) => it.place === thing)
+      // 開けたら、印は消す
+      scene.current?.setMarked(thing, false)
       timers.current.forEach(clearTimeout)
       setSaid(null)
       timers.current.push(
@@ -212,6 +215,8 @@ export function Explore({
           },
           // ふれられる物：扇風機・ラジカセと、いま小物が入っている場所
           enabled: ['fan', 'radio', 'trunk', 'drawer', ...(findAt(loadFinds(), 'cup') ? (['cup'] as Thing[]) : [])],
+          // 新しく見つけられる物がある場所には、吹き出しに赤い「！」
+          marked: newPlaces(loadFinds()) as Thing[],
           onTouch: (t) => touchRef.current(t),
           base: import.meta.env.BASE_URL,
           onProgress: (p) => {

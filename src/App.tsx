@@ -9,7 +9,7 @@ import { Explore } from './explore/Explore'
 import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { fromStored, planTape, SENSE_ORDER, toStored, type Step } from './story'
-import { afterTape, nextHint, nextTopic, type Topic } from './finds'
+import { afterTape, newPlaces, nextHint, nextTopic, type Topic } from './finds'
 import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
@@ -348,6 +348,7 @@ export function App() {
         <Home
           count={tapes.length}
           resume={!!suspended}
+          exploreNew={newPlaces(loadFinds()).length > 0}
           justSaved={justSaved}
           onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
@@ -453,6 +454,8 @@ interface HomeProps {
   justSaved: boolean
   /** 途中で取り出したテープがある */
   resume: boolean
+  /** 屋根裏に、新しく見つけられる物がある */
+  exploreNew: boolean
   onTapes: () => void
   weatherOn: boolean
   weather: string | null
@@ -522,7 +525,7 @@ function IconTapes() {
   )
 }
 
-function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
@@ -621,7 +624,15 @@ function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn,
         </button>
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
-          <button type="button" ref={exploreRef} className={`btn explore${glows('explore') ? ' glow' : ''}`} onClick={tap('explore', onExplore)}>
+          <button
+            type="button"
+            ref={exploreRef}
+            className={`btn explore${glows('explore') ? ' glow' : ''}`}
+            onClick={tap('explore', onExplore)}
+            aria-label={exploreNew ? '探索する（新しいものがありそう）' : undefined}
+          >
+            {/* 屋根裏に、新しく見つけられる物があるとき（開けて見つけたら消える） */}
+            {exploreNew && <span className="new-mark" aria-hidden="true">!</span>}
             <IconLantern />
             探索する
           </button>

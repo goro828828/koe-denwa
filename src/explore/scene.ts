@@ -11,9 +11,9 @@ import { preloaded } from './preload'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
 export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer'
-export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: (why: string) => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
+export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: (why: string) => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 新しく見つけられる物がある場所（吹き出しに赤い「！」） */ marked?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
-export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
+export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** 吹き出しの赤い「！」をつける／消す */ setMarked: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
 
 /** host の中に3Dの空間を作る。もどすときは、返り値の関数を呼ぶ */
 export function mount(host: HTMLElement, opts: MountOpts): Mounted {
@@ -546,7 +546,11 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     el.type = 'button'
     el.className = 'explore-bubble'
     el.setAttribute('aria-label', b.label)
-    el.innerHTML = '<span class="explore-bubble-in" aria-hidden="true"><i>…</i></span>'
+    el.innerHTML = '<span class="explore-bubble-in" aria-hidden="true"><i>…</i><b class="explore-mark">!</b></span>'
+    if (opts.marked?.includes(thing as Thing)) {
+      el.classList.add('new')
+      el.setAttribute('aria-label', b.label + '（新しいものがありそう）')
+    }
     el.addEventListener('click', () => touch(thing))
     host.appendChild(el)
     return { thing, el, obj: b.obj, y: b.y }
@@ -829,6 +833,12 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     dispose,
     unfocus,
     setEnabled: (thing, on) => { if (on) enabled.add(thing); else enabled.delete(thing) },
+    setMarked: (thing, on) => {
+      const b = bubbles.find((x) => x.thing === thing)
+      if (!b) return
+      b.el.classList.toggle('new', on)
+      b.el.setAttribute('aria-label', BUBBLE[thing as keyof typeof BUBBLE].label + (on ? '（新しいものがありそう）' : ''))
+    },
     setOpen: (thing, open) => { if (thing in openTo) openTo[thing] = open ? 1 : 0 },
     shake: (thing) => { if (thing in shakeT0) shakeT0[thing] = clockNow() },
     setSky: (s) => { if (s === weather) return; weather = s; setTime(timeNow) },

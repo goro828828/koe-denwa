@@ -3109,3 +3109,51 @@ html[data-turn='next'] * {
   vertical-align: -3px;
   opacity: 0.85;
 }
+
+/* ── 新しいものの印：探索のボタンと、屋根裏の吹き出しに、小さな赤い「！」 ── */
+.btn.explore {
+  position: relative;
+}
+.new-mark,
+.explore-mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #d9483b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  font-style: normal;
+  line-height: 1;
+  box-shadow: 0 0 0 2px rgba(255, 246, 232, 0.85), 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: new-mark-in 0.5s ease-out both, new-mark-beat 2.6s ease-in-out 0.5s infinite;
+}
+.new-mark {
+  top: -6px;
+  right: -6px;
+}
+.explore-mark {
+  top: 0;
+  right: -2px;
+  display: none;
+}
+.explore-bubble.new .explore-mark {
+  display: flex;
+}
+@keyframes new-mark-in {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes new-mark-beat {
+  0%, 80%, 100% { transform: scale(1); }
+  88% { transform: scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-mark,
+  .explore-mark { animation: none; }
+}

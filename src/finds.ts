@@ -126,6 +126,18 @@ export function findAt(f: Finds, place: ItemPlace, now = new Date()): Item | und
 }
 
 /**
+ * 新しく見つけられる物がある場所（探索のボタンと、屋根裏の吹き出しに、赤い「！」の印をつける）。
+ * 鉛筆立て：匂わせたあと、鍵が入っているあいだ。トランク：鍵を見つけてから、その日の物がまだ入っているあいだ（1日に1つ、中身が変わる）。
+ * 開けて見つけると、findAt が何も返さなくなるので、印は自然に消える
+ */
+export function newPlaces(f: Finds, now = new Date()): ItemPlace[] {
+  const out: ItemPlace[] = []
+  if (findAt(f, 'cup', now)) out.push('cup')
+  if (f.found.key && findAt(f, 'trunk', now)) out.push('trunk')
+  return out
+}
+
+/**
  * テープに差しこむ話題。1本に、それぞれ1つまで：
  *  - told：見つけたのにまだ話していない小物（見つけた順）。屋根裏で実際に拾った物だけ
  *  - hint：まだ匂わせていない小物。テープの最後、さよならのあとに少しだけ
