@@ -16,7 +16,8 @@
   --ink: #2f2a25;
   --ink-sub: #6b6157;
   --lamp: #f3c96b;
-  --accent: #b0533a;
+  /* メインカラー：青黒いインク（ラベルの走り書きや、カードの手書きの字と同じ色） */
+  --accent: #3f5878;
   color-scheme: dark;
 }
 * {
@@ -86,7 +87,7 @@ select {
 }
 .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--paper);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -1537,7 +1538,7 @@ audio {
   border: 0;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--paper);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -2712,8 +2713,8 @@ html[data-turn='next'] * {
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #b0533a;
-  color: #fff;
+  background: var(--accent);
+  color: var(--paper);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
