@@ -495,6 +495,30 @@ function useGearSpin(refs: React.RefObject<HTMLElement | null>[]) {
   }, [])
 }
 
+/** ホームのボタンに添える、小さな線画（文字と同じ色。屋根裏の雰囲気を崩さないよう控えめに） */
+function IconLantern() {
+  // 探索：虫めがね
+  return (
+    <svg className="btn-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="M15 15l5 5" strokeWidth="2.2" />
+      <path d="M7.8 8.6a3.2 3.2 0 0 1 2.4-1.6" opacity="0.6" />
+    </svg>
+  )
+}
+function IconTapes() {
+  // テープの束：重ねたカセット
+  return (
+    <svg className="btn-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="9" width="18" height="11" rx="1.5" />
+      <circle cx="8.5" cy="14" r="1.6" />
+      <circle cx="15.5" cy="14" r="1.6" />
+      <path d="M10.1 14h3.8" />
+      <path d="M5 6.5h14M7 4h10" opacity="0.7" />
+    </svg>
+  )
+}
+
 function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
@@ -595,9 +619,11 @@ function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn,
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
           <button type="button" ref={exploreRef} className={`btn explore${glows('explore') ? ' glow' : ''}`} onClick={tap('explore', onExplore)}>
+            <IconLantern />
             探索する
           </button>
           <button type="button" ref={shelfRef} className={`btn explore${glows('tapes') ? ' glow' : ''}`} data-tour="tapes" onClick={tap('tapes', onTapes)} disabled={count === 0}>
+            <IconTapes />
             テープの束<span className="btn-count">{count === 0 ? 'まだなし' : `${count}本`}</span>
           </button>
         </div>

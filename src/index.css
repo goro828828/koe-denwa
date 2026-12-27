@@ -3082,3 +3082,10 @@ html[data-turn='next'] * {
   width: 100%;
   min-height: 50px;
 }
+/* ホームのボタンの小さな線画 */
+.btn-icon {
+  flex: none;
+  margin-right: 7px;
+  vertical-align: -3px;
+  opacity: 0.85;
+}
