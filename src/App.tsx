@@ -959,7 +959,7 @@ function camStyle(c: Cam, offL: number, offT: number, on: boolean): React.CSSPro
  */
 type GuideStep = { caption: string[]; scale: number; at: number }
 const GUIDE_STEPS: Record<'tapes' | 'explore' | 'manual', GuideStep> = {
-  tapes: { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], scale: 1.8, at: 0.4 },
+  tapes: { caption: ['聞き終えたテープは、ここに束ねてある。', '聞き返したくなったら、開いてみて。'], scale: 1.8, at: 0.4 },
   explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '……気が向いたら、探してみて。'], scale: 1.8, at: 0.4 },
   manual: { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
 }
