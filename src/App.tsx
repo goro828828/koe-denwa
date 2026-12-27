@@ -1153,6 +1153,12 @@ function Guide({
     const inner = Math.max(0, 1 - 70 / Math.min(rx, ry))
     // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
     const cap: React.CSSProperties = cy + ry + 130 < H ? { top: cy + ry - 10 } : { top: H * 0.3 }
+    // 横長の画面（パソコン）では、字幕を明るいところの真下に寄せる（画面のまんなかに離れて出ないように）
+    if (W > 600) {
+      const half = 240
+      const left = clamp(cx - half, 20, W - 20 - half * 2)
+      Object.assign(cap, { left, right: 'auto', width: half * 2 })
+    }
     setSpot({ x: cx, y: cy, rx, ry, inner, cap })
     // 動いているあいだは薄暗く。寄りきるころに、明るいところがひらいて、そのあと字幕
     later(step === 0 ? 300 : 0, () => setDim('half'))

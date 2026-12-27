@@ -126,7 +126,8 @@ select {
   align-items: center;
   justify-content: space-between;
   position: relative;
-  overflow: hidden;
+  /* 右上・左上のボタンを、パソコンでは列の外（画面の端）に置くので、列では切らない */
+  overflow: visible;
 }
 .stars {
   position: absolute;
@@ -1046,7 +1047,9 @@ audio {
 .corner {
   position: absolute;
   top: calc(14px + env(safe-area-inset-top));
-  right: 14px;
+  /* パソコンの横長の画面でも、スマホと同じく画面の端に（列の外へ、はみ出させて置く） */
+  --edge: calc(14px - max(0px, (100vw - 520px) / 2));
+  right: var(--edge);
   display: flex;
   gap: 10px;
   z-index: 2;
@@ -1056,7 +1059,7 @@ audio {
 }
 .corner.left {
   right: auto;
-  left: 14px;
+  left: var(--edge);
 }
 .corner-btn {
   width: 44px;
@@ -1096,7 +1099,7 @@ audio {
 .corner-note {
   position: absolute;
   top: calc(66px + env(safe-area-inset-top));
-  right: 14px;
+  right: calc(14px - max(0px, (100vw - 520px) / 2));
   max-width: 220px;
   margin: 0;
   font-size: 12px;
