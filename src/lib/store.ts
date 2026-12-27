@@ -12,6 +12,8 @@ const NS = TEST ? 'mirai-tape-test:' : 'mirai-tape:'
 export const DONE_AT = TEST ? Math.max(0, Math.min(20, Number(new URLSearchParams(location.search).get('done')) || 0)) : 0
 export const DB_NAME = TEST ? 'mirai-tape-test' : 'mirai-tape'
 
+import type { StoredStep } from '../story'
+
 export type Sense = 'see' | 'hear' | 'smell' | 'air'
 /** 1本のテープに録る声：今日のこと／まわり／最後のひとこと */
 export type ClipKind = 'day' | 'sense' | 'last'
@@ -27,6 +29,8 @@ export interface Clip {
   text?: string
   /** まわりの音を声で録ったもの（話していない） */
   ambient?: boolean
+  /** 台本の何番目の問いへの答えか（聴きなおすとき、同じところで流す） */
+  step?: number
 }
 
 export interface Tape {
@@ -49,6 +53,28 @@ export interface Tape {
   returnedAt?: string
   /** 11本目から：このテープの形と話題（次のテープで、最近の話題を避けるため） */
   talk?: string[]
+  /** そのときの台本（聴きなおすとき、同じ言葉で流す。前の版のテープにはない） */
+  script?: StoredStep[]
+}
+
+/** 途中で取り出したテープ（次は「続きから聴く」） */
+export interface Suspended {
+  index: number
+  sense: Sense
+  event?: TapeEvent
+  weather?: string
+  /** 入れた日時 */
+  at: string
+  script: StoredStep[]
+  card: string
+  returningId?: string
+  topic?: { kind: 'told' | 'hint'; id: string; lines: string[] }
+  hint?: { kind: 'told' | 'hint'; id: string; lines: string[] }
+  talk?: string[]
+  /** 次に、台本の何番目から流すか */
+  step: number
+  /** それまでに残した答え（声は、もう IndexedDB にある） */
+  clips: Clip[]
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -193,8 +219,12 @@ export async function loadVoice(id: string): Promise<Blob | null> {
   }
 }
 
+export const loadSuspended = () => read<Suspended | null>('suspended', null)
+export const saveSuspended = (s: Suspended | null) => write('suspended', s)
+
 export function clearAll() {
   saveTapes([])
+  saveSuspended(null)
   saveFinds({ found: {}, told: [], hinted: [] })
   indexedDB.deleteDatabase(DB_NAME)
 }

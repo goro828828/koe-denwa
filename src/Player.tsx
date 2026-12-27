@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { buildTape, type Step, type TapeCtx } from './story'
-import { fmtDate, loadVoice, returnClip, type ClipKind, type InputMode, type Tape } from './lib/store'
+import type { Step } from './story'
+import { fmtDate, loadVoice, returnClip, type Clip, type ClipKind, type InputMode, type Tape } from './lib/store'
 import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 
@@ -14,9 +14,16 @@ export interface TakenClip {
   sec: number
   /** まわりの音を声で録ったとき */
   ambient?: boolean
+  /** 台本の何番目の問いへの答えか（聴きなおすとき、同じところで流す） */
+  step: number
+  /** 途中で取り出したときに、もう保存した声（IndexedDB の id） */
+  savedId?: string
 }
 
 type Voice = { blob: Blob; sec: number }
+type Heard = 'voice' | 'text' | 'sound' | 'fail'
+/** まわりの音を録ったものか（前の版では、問いの見出しで見分ける） */
+const isSound = (c: Clip) => !!c.ambient || /(10|5)秒）/.test(c.prompt)
 type Written = { text: string }
 /** 答えの結果：声／文字／答えずに進める（null）／マイクが使えない */
 type ListenResult = Voice | Written | null | 'nomic'
@@ -35,7 +42,7 @@ type Side = 'left' | 'right'
 /** 色が一周して満ちるまでの時間（早送りは固定になる・巻き戻しは効きはじめる） */
 const HOLD_MS = 1000
 
-type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'ended'
+type Mode = 'ready' | 'playing' | 'waiting' | 'recording' | 'cue' | 'rewinding' | 'past' | 'paused' | 'ended'
 
 /**
  * 1行を読む間（文字数に合わせる）。ゆっくり読めるように、ひと呼吸ぶん長めに。
@@ -65,15 +72,31 @@ const NO_MIC = ['あれ、録音がうまくできないみたい。', '文字�
  * armed：はじめてのとき（ムービーの「入れてみる」から来る）。カセットがラジカセに差し込まれて、カチッと鳴ってから、ひとりでに回りはじめる
  */
 export function Player({
-  ctx,
+  steps,
+  index,
+  start = 0,
+  initialClips = [],
+  replay,
   onEject,
+  onSuspend,
   armed = false,
   input,
   onInput,
   onStopped,
 }: {
-  ctx: TapeCtx
+  /** このテープの台本（同じテープなら、いつも同じ） */
+  steps: Step[]
+  /** 何本目のテープか */
+  index: number
+  /** 途中で取り出したテープの続き：台本の何番目から流すか */
+  start?: number
+  /** 途中で取り出すまでに、残した答え */
+  initialClips?: TakenClip[]
+  /** 聴きなおし：そのときに残した声や文字（問いのところで、答えのかわりに流す。何も保存しない） */
+  replay?: Clip[]
   onEject: (clips: TakenClip[]) => void
+  /** 途中で取り出す（答えと、どこまで流したかを残して、ホームへ） */
+  onSuspend?: (clips: TakenClip[], step: number) => void
   armed?: boolean
   /** 答え方（声／文字）。テープの途中でも、上の切り替えで変えられる */
   input: InputMode
@@ -126,7 +149,21 @@ export function Player({
   }, [focus])
   const [switchNote, setSwitchNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
-  const [mode, setMode] = useState<Mode>(armed ? 'ready' : 'playing')
+  const [mode, setModeRaw] = useState<Mode>(armed ? 'ready' : 'playing')
+  // 一時停止：止めているあいだにテープの中で変わった状態は、再開したときに反映する
+  const pausedRef = useRef(false)
+  const resumeTo = useRef<Mode>('playing')
+  const hissWant = useRef(true)
+  const setMode = useCallback((m: Mode) => {
+    if (pausedRef.current && m !== 'paused') resumeTo.current = m
+    else setModeRaw(m)
+  }, [])
+  const hiss = useCallback((on: boolean) => {
+    hissWant.current = on
+    if (!pausedRef.current) setHiss(on)
+  }, [])
+  // 画面を離れたら（途中で取り出したとき）、テープの中の処理を止める
+  const dead = useRef(false)
   const [go, setGo] = useState(!armed)
   useEffect(() => {
     if (!armed) return
@@ -147,7 +184,7 @@ export function Player({
   const recMax = useRef(MAX_SEC)
   // テープの進み具合（done / total）。言葉1行＝1、録音・前のテープ＝3 として数える
   const [tapeDone, setTapeDone] = useState(0)
-  const [tapeTotal] = useState(() => tapeLength(buildTape(ctx)))
+  const [tapeTotal] = useState(() => tapeLength(steps))
   const [pastHint, setPastHint] = useState('')
   const fast = useRef(false)
   // 再生中に ◀◀ が押された（ひとつ前の言葉に巻き戻す）
@@ -160,7 +197,9 @@ export function Player({
   const holdTimer = useRef<number | undefined>(undefined)
   const modeRef = useRef<Mode>(armed ? 'ready' : 'playing')
   const started = useRef(false)
-  const clipsRef = useRef<TakenClip[]>([])
+  const clipsRef = useRef<TakenClip[]>(initialClips)
+  // 途中で取り出したとき、次にどこから流すか（台本の何番目）
+  const resumeAt = useRef(start)
   // ボタンが押されるのを待つ（録音・答えずに進める・巻き戻す）
   const waiter = useRef<((v: ListenResult | 'rewind') => void) | null>(null)
   const rec = useRef<Recording | null>(null)
@@ -186,6 +225,8 @@ export function Player({
       new Promise<boolean>((resolve) => {
         let rest = ms
         const tick = () => {
+          if (dead.current) return
+          if (pausedRef.current) return void window.setTimeout(tick, 50)
           if (rewindable && rewindReq.current) return resolve(true)
           rest -= fast.current ? 50 * FF_RATE : 50
           if (rest <= 0) resolve(false)
@@ -250,12 +291,17 @@ export function Player({
     }
     const pressed = () => new Promise<ListenResult | 'rewind'>((resolve) => (waiter.current = resolve))
     ;(async () => {
-      const tapeTotalRef = tapeLength(buildTape(ctx))
+      const tapeTotalRef = tapeLength(steps)
       let toldNoMic = false
+      // 続きから：それまでの分だけ、テープが進んでいる
+      extra = tapeLength(steps.slice(0, start))
+      setTapeDone(extra)
       startHiss()
       await wait(1200)
-      for (const step of buildTape(ctx)) {
+      for (let si = start; si < steps.length; si++) {
+        const step = steps[si]
         if (step.kind === 'say') {
+          resumeAt.current = si
           // カメラが、そのボタンへ寄る（言い終わったら、引く）
           if (step.focus) {
             setFocus(step.focus)
@@ -271,6 +317,29 @@ export function Player({
           }
         }
         else if (step.kind === 'listen') {
+          // 聴きなおし：問いのところで、そのときに残した答え（声・文字）を流す。何も録らない
+          if (replay) {
+            const clip = replay.find((c) => c.step === si)
+            let heard: Heard | null = null
+            if (clip) {
+              clunk()
+              hiss(false)
+              setMode('past')
+              heard = await playClip(clip, clip.text ? '（そのとき、自分が書いたこと）' : `（そのときの、${isSound(clip) ? 'まわりの音' : '自分の声'}）`)
+              segStart = seg.length
+              pos = seg.length
+              clunk()
+              setMode('playing')
+              hiss(true)
+              await wait(600)
+            }
+            extra += STOP_SEC
+            setTapeDone(sumSec(seg.slice(0, pos)) + extra)
+            await say(!clip ? step.skipAck : heard === 'text' && step.ackText ? step.ackText : step.ack)
+            continue
+          }
+          // 途中で取り出したら、問いかけのところから
+          resumeAt.current = si > 0 && steps[si - 1].kind === 'say' ? si - 1 : si
           // 声で答えるつもりでも、マイクが使えないなら、文字に切り替える
           if (!canRecord() && inputRef.current === 'voice') {
             onInputRef.current('text')
@@ -279,47 +348,55 @@ export function Player({
             toldNoMic = true
           }
           clunk()
-          setHiss(false)
+          hiss(false)
           setAmbient(!!step.ambient)
           let r: ListenResult | 'rewind'
           for (;;) {
             setAnswer('')
             setMode('waiting')
+            // 答えるあいだは、答えてほしい問いかけだけを、はっきり出したままにする（消さない）
+            showQuestion(inputRef.current === 'text' && step.labelText ? step.labelText : step.label)
             r = await pressed()
             if (r === 'nomic') {
               // 録音しようとしたら、マイクが使えなかった：文字に切り替えて、もう一度待つ
               onInputRef.current('text')
               inputRef.current = 'text'
               setMode('playing')
-              setHiss(true)
+              hiss(true)
               if (!toldNoMic) await say(NO_MIC)
               toldNoMic = true
               clunk()
-              setHiss(false)
+              hiss(false)
               continue
             }
             if (r !== 'rewind') break
             // 問いかけを、もう一度聞く（最後の2行を流しなおして、また録音を待つ）
-            setHiss(true)
+            hiss(true)
             await windBack(seg.length - 2)
             await playFrom()
             clunk()
-            setHiss(false)
+            hiss(false)
           }
           setMode('playing')
           segStart = seg.length
-          setHiss(true)
+          hiss(true)
           extra += STOP_SEC
           setTapeDone(sumSec(seg.slice(0, pos)) + extra)
-          if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.labelText ?? step.label, text: r.text, sec: 0 })
-          else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r, ...(step.ambient ? { ambient: true } : {}) })
+          if (r && 'text' in r) clipsRef.current.push({ kind: step.clip, label: step.labelText ?? step.label, text: r.text, sec: 0, step: si })
+          else if (r) clipsRef.current.push({ kind: step.clip, label: step.label, ...r, ...(step.ambient ? { ambient: true } : {}), step: si })
+          // 答えたあとに取り出したら、次の話から
+          resumeAt.current = si + 1
           await wait(700)
           await say(!r ? step.skipAck : 'text' in r && step.ackText ? step.ackText : step.ack)
         } else if (step.kind === 'return') {
+          resumeAt.current = si > 0 && steps[si - 1].kind === 'say' ? si - 1 : si
           clunk()
-          setHiss(false)
-          setMode('cue')
-          await pressed()
+          hiss(false)
+          // ふつうは ◀◀ を押してもらう。聴きなおしのときは、ひとりでに巻き戻る
+          if (!replay) {
+            setMode('cue')
+            await pressed()
+          }
           setMode('rewinding')
           rewind(1.4)
           await wait(1500)
@@ -330,13 +407,15 @@ export function Player({
           pos = seg.length
           extra += STOP_SEC
           setTapeDone(sumSec(seg.slice(0, pos)) + extra)
+          resumeAt.current = si + 1
           clunk()
           setMode('playing')
-          setHiss(true)
+          hiss(true)
           await wait(600)
           // 実際に流れたもの（声・文字・まわりの音・聞けなかった）に合わせて、ひとこと
           if (step.after) await say(step.after[heard])
         } else if (step.kind === 'pause') {
+          resumeAt.current = si
           await wait(step.ms)
           extra += step.ms / 1000
           setTapeDone(sumSec(seg.slice(0, pos)) + extra)
@@ -350,23 +429,40 @@ export function Player({
       setLines([])
       setTapeDone(tapeTotalRef)
       setMode('ended')
-      window.setTimeout(() => onStoppedRef.current?.(), 1400)
+      window.setTimeout(() => !dead.current && onStoppedRef.current?.(), 1400)
     })()
 
-    // 前のテープの声を流す（自動で流れないときは、▶ を押してもらう）
-    async function playPast(tape: Tape): Promise<'voice' | 'text' | 'sound' | 'fail'> {
+    /** 答えを待つあいだに出す問いかけ：この話の中で、最後に「？」で終わる言葉（なければ、問いの見出し） */
+    function showQuestion(fallback: string) {
+      let qi = -1
+      for (let i = seg.length - 1; i >= segStart; i--) {
+        if (/[？?]/.test(seg[i])) {
+          qi = i
+          break
+        }
+      }
+      setLines(qi >= 0 ? [{ id: qi, text: seg[qi], role: 'now' }] : [{ id: n++, text: `「${fallback}」`, role: 'now' }])
+    }
+
+    // 前のテープの答えを流す
+    async function playPast(tape: Tape): Promise<Heard> {
       const clip = returnClip(tape)
       if (!clip) return 'fail'
+      return playClip(clip, clip.text ? `（${fmtDate(tape.at)}に、自分が書いたこと）` : `（${fmtDate(tape.at)}の、${isSound(clip) ? 'まわりの音' : '自分の声'}）`)
+    }
+
+    // 残した声や文字を流す（自動で流れないときは、▶ を押してもらう）
+    async function playClip(clip: Clip, head: string): Promise<Heard> {
       if (clip.text) {
-        // 文字で残したテープは、その言葉を、字幕のように読む
-        setLines([{ id: n++, text: `（${fmtDate(tape.at)}に、自分が書いたこと）` }])
+        // 文字で残したものは、その言葉を、字幕のように読む
+        setLines([{ id: n++, text: head }])
         await wait(1800)
         setLines([{ id: n++, text: clip.text }])
         await wait(readMs(clip.text) + 800)
         return 'text'
       }
-      const sound = !!clip.ambient || /(10|5)秒）/.test(clip.prompt)
-      setLines([{ id: n++, text: `（${fmtDate(tape.at)}の、${sound ? 'まわりの音' : '自分の声'}）` }])
+      const sound = isSound(clip)
+      setLines([{ id: n++, text: head }])
       const blob = await loadVoice(clip.id)
       if (!blob) {
         setPastHint('（このテープは、もう聞けないみたい）')
@@ -399,7 +495,8 @@ export function Player({
       pastAudio.current = null
       return !ok ? 'fail' : sound ? 'sound' : 'voice'
     }
-  }, [ctx, go])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [go])
 
   // ---- ボタン ----
   const press = (v: ListenResult | 'rewind') => {
@@ -455,9 +552,44 @@ export function Player({
     const t = window.setTimeout(() => setSwitchNote(''), 4000)
     return () => window.clearTimeout(t)
   }, [switchNote])
+  // ■：録音中は録音を止める。それ以外（回っている・答えを待っている）は、一時停止
+  const canPause = (m: Mode) => m === 'playing' || m === 'past' || m === 'waiting' || m === 'cue' || m === 'rewinding'
   const onStop = () => {
     if (mode === 'recording') rec.current?.stop()
+    else if (canPause(mode)) {
+      clunk()
+      resumeTo.current = mode
+      pausedRef.current = true
+      setModeRaw('paused')
+      setHiss(false)
+      pastAudio.current?.pause()
+    }
   }
+  // ▶：一時停止したところから、続きを流す
+  const onResume = () => {
+    if (mode !== 'paused') return
+    clunk()
+    pausedRef.current = false
+    setModeRaw(resumeTo.current)
+    setHiss(hissWant.current)
+    void pastAudio.current?.play().catch(() => {})
+  }
+  // ⏏：途中で取り出す（ふつうのテープは、答えとどこまで流したかを残す。聴きなおしは、そのままもどる）
+  const onEjectMid = () => {
+    clunk()
+    if (replay || !onSuspend) onEject(clipsRef.current)
+    else onSuspend(clipsRef.current, resumeAt.current)
+  }
+  // 画面を離れたら、音と録音を止める
+  useEffect(
+    () => () => {
+      dead.current = true
+      stopHiss()
+      pastAudio.current?.pause()
+      rec.current?.stop()
+    },
+    [],
+  )
   const onPlay = () => {
     if (mode === 'waiting') {
       clunk()
@@ -580,6 +712,10 @@ export function Player({
     ? switchNote
     : mode === 'ready'
       ? ''
+      : mode === 'paused'
+        ? replay
+          ? '一時停止中。▶ で続きから'
+          : '一時停止中。▶ で続きから。取り出しても、あとで続きから聴ける'
       : writing
         ? '書いたら「届ける」。書かずに進むなら ▶'
       : mode === 'waiting'
@@ -599,7 +735,7 @@ export function Player({
                   ? '早送り中……そのまま押していると、固定'
                   : charge === 'left'
                     ? 'そのまま押していて……'
-                    : '画面の左を長押しで巻き戻し、右を押すと早送り'
+                    : '左を長押しで巻き戻し・右で早送り・■ で一時停止'
               : ''
 
   const nowText = lines.find((l) => l.role === 'now')?.text ?? lines[lines.length - 1]?.text ?? ''
@@ -610,7 +746,7 @@ export function Player({
     <section ref={sectionRef} className={`scene player real${cam ? ' zoomed' : ''}`} style={cam ? { transform: cam.t } : undefined}>
       <header className="player-head">
         <span className="head-left">
-        <span>ECHO　{ctx.index}本目</span>
+        <span>ECHO　{index}本目{replay ? '（聴きなおし）' : ''}</span>
         {/* 答え方の切り替え（声／文字）。いつでも押せる（録音中だけは押せない） */}
         <button
           type="button"
@@ -700,7 +836,18 @@ export function Player({
         <div className="keys">
           <button type="button" className="key wide" onClick={() => (clunk(), onEject(clipsRef.current))}>
             <span className="key-icon">⏏︎</span>
-            <span className="key-label">テープを取り出す</span>
+            <span className="key-label">{replay ? 'テープの束にもどる' : 'テープを取り出す'}</span>
+          </button>
+        </div>
+      ) : mode === 'paused' ? (
+        <div className="keys" role="group" aria-label="ラジカセのボタン">
+          <button type="button" className="key wide" onClick={onEjectMid}>
+            <span className="key-icon">⏏︎</span>
+            <span className="key-label">{replay ? 'やめて、もどる' : '取り出して、あとで'}</span>
+          </button>
+          <button type="button" className="key wide ready" onClick={onResume}>
+            <span className="key-icon">▶</span>
+            <span className="key-label">続きを再生</span>
           </button>
         </div>
       ) : (
@@ -736,7 +883,7 @@ export function Player({
             <span className="key-icon">●</span>
             <span className="key-label">録音</span>
           </button>
-          <button type="button" className={`key${mode === 'recording' ? ' ready' : ''}`} onClick={onStop} disabled={mode !== 'recording'}>
+          <button type="button" className={`key${mode === 'recording' ? ' ready' : ''}`} onClick={onStop} disabled={mode !== 'recording' && !canPause(mode)} aria-label={mode === 'recording' ? '停止（録音を止める）' : '停止（一時停止）'}>
             <span className="key-icon">■</span>
             <span className="key-label">停止</span>
           </button>

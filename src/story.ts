@@ -911,6 +911,16 @@ export function planTape(c: TapeCtx): Plan {
   return { steps, card: built.card, returning: built.returning, topic, hint }
 }
 
+/** 台本を残す形（前のテープは、id と日時だけ） */
+export type StoredStep = Exclude<Step, { kind: 'return' }> | { kind: 'return'; tapeId: string; tapeAt: string; after?: ReturnAfter }
+export const toStored = (steps: Step[]): StoredStep[] =>
+  steps.map((s) => (s.kind === 'return' ? { kind: 'return', tapeId: s.tape.id, tapeAt: s.tape.at, after: s.after } : s))
+/** 残した台本を、流せる形に戻す（前のテープが消えていたら、聞けなかったときの言葉になる） */
+export const fromStored = (steps: StoredStep[], tapes: Tape[]): Step[] =>
+  steps.map((s) =>
+    s.kind === 'return' ? { kind: 'return', tape: tapes.find((t) => t.id === s.tapeId) ?? { id: s.tapeId, at: s.tapeAt, index: 0, sense: 'hear', clips: [] }, after: s.after } : s,
+  )
+
 /** 再生する台本（同じ ctx なら、いつも同じ） */
 export const buildTape = (c: TapeCtx): Step[] => planTape(c).steps
 

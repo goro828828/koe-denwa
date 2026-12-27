@@ -8,13 +8,15 @@ import { FORCE_SKY, FORCE_TIME, Room, timeOfDay } from './Room'
 import { Explore } from './explore/Explore'
 import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
-import { planTape, SENSE_ORDER, type TapeCtx } from './story'
-import { afterTape, nextHint, nextTopic } from './finds'
-import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { fromStored, planTape, SENSE_ORDER, toStored, type Step } from './story'
+import { afterTape, nextHint, nextTopic, type Topic } from './finds'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
-type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; ctx: TapeCtx; first?: boolean } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' } | { name: 'explore' }
+/** 今流しているテープ（台本と、聞き終えたときに残すもの） */
+type Session = Omit<Suspended, 'step' | 'clips'>
+type Screen = { name: 'consent' } | { name: 'intro'; first: boolean } | { name: 'home' } | { name: 'play'; session: Session; steps: Step[]; start: number; clips: TakenClip[]; first?: boolean } | { name: 'replay'; tape: Tape; steps: Step[]; clips: Clip[] } | { name: 'done'; tape: Tape } | { name: 'tapes'; open?: string } | { name: 'manual' } | { name: 'explore' }
 
 const WAKE_PARAMS = new URLSearchParams(location.search)
 const WAKE_TEST = TEST && WAKE_PARAMS.has('wake')
@@ -97,8 +99,11 @@ export function App() {
   const [tapeStopped, setTapeStopped] = useState(false)
   // テープをしまってホームに戻ったところ（ホームの文を「テープをしまった。」に）。次のテープを入れるまで
   const [justSaved, setJustSaved] = useState(false)
-  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore' || screen.name === 'done' || (screen.name === 'play' && tapeStopped)
-  const fadeIn = screen.name === 'play' ? 3 : 1.4
+  const playing = screen.name === 'play' || screen.name === 'replay'
+  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore' || screen.name === 'done' || (playing && tapeStopped)
+  const fadeIn = playing ? 3 : 1.4
+  // 途中で取り出したテープ（ホームのボタンが「続きから聴く」になる）
+  const [suspended, setSuspended] = useState(loadSuspended)
   const sky = FORCE_SKY ?? (weatherOn ? weather : null)
   useEffect(() => {
     if (!inAttic || !ambientOn) {
@@ -173,63 +178,126 @@ export function App() {
   }
 
   const startTape = (first = false, explored?: string[]) => {
+    // 途中で取り出したテープがあれば、その続きから
+    if (suspended) return resumeTape(suspended)
     const index = tapes.length + 1
     const finds = loadFinds()
-    const topic = nextTopic(finds)
-    const hint = nextHint(finds, index)
     const now = new Date()
+    const plan = planTape({
+      index,
+      now,
+      sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length],
+      returning: pickReturn(tapes, now),
+      event: eventFor(tapes, now),
+      lastAt: tapes[tapes.length - 1]?.at,
+      tapes,
+      weather: weatherOn && weather ? weather : undefined,
+      input,
+      explored,
+      topic: nextTopic(finds),
+      hint: nextHint(finds, index),
+    })
+    const session: Session = {
+      index,
+      sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length],
+      event: eventFor(tapes, now),
+      weather: weatherOn && weather ? weather : undefined,
+      at: now.toISOString(),
+      script: toStored(plan.steps),
+      card: plan.card,
+      returningId: plan.returning?.id,
+      topic: plan.topic,
+      hint: plan.hint,
+      talk: plan.talk,
+    }
+    setTapeStopped(false)
+    setJustSaved(false)
+    setScreen({ name: 'play', session, steps: plan.steps, start: 0, clips: [], first })
+  }
+  // 続きから聴く：取り出したときの台本と答えのまま、問いかけのところから
+  const resumeTape = (sp: Suspended) => {
+    const { step, clips, ...session } = sp
     setTapeStopped(false)
     setJustSaved(false)
     setScreen({
       name: 'play',
-      ctx: {
-        index,
-        now,
-        sense: SENSE_ORDER[(index - 1) % SENSE_ORDER.length],
-        returning: pickReturn(tapes, now),
-        event: eventFor(tapes, now),
-        lastAt: tapes[tapes.length - 1]?.at,
-        tapes,
-        weather: weatherOn && weather ? weather : undefined,
-        input,
-        explored,
-        topic,
-        hint,
-      },
-      first,
+      session,
+      steps: fromStored(sp.script, tapes),
+      start: step,
+      clips: clips.map((c) => ({ kind: c.kind, label: c.prompt, sec: c.sec, text: c.text, ambient: c.ambient, step: c.step ?? 0, savedId: c.text ? undefined : c.id })),
     })
+  }
+  // 取り出した答えを、テープに残す形にする（声は IndexedDB へ）
+  const keepClips = async (taken: TakenClip[]) => {
+    const clips: Clip[] = []
+    for (const c of taken) {
+      const base = { kind: c.kind, prompt: c.label, step: c.step }
+      if (c.savedId) clips.push({ id: c.savedId, ...base, sec: c.sec, ...(c.ambient ? { ambient: true } : {}) })
+      else if (c.text) clips.push({ id: newId(), ...base, sec: 0, text: c.text })
+      else if (c.blob) {
+        const id = newId()
+        if (await saveVoice(id, c.blob)) clips.push({ id, ...base, sec: c.sec, ...(c.ambient ? { ambient: true } : {}) })
+      }
+    }
+    return clips
+  }
+  // 途中で取り出す：答えと、どこまで流したかを残して、ホームへ
+  const onSuspend = async (taken: TakenClip[], step: number) => {
+    if (screen.name !== 'play') return
+    const sp: Suspended = { ...screen.session, step, clips: await keepClips(taken) }
+    saveSuspended(sp)
+    setSuspended(sp)
+    setTapeStopped(false)
+    setScreen({ name: 'home' })
+  }
+  // もう一度、聴く：そのときの台本と答えで流す（何も上書きしない）
+  const replayTape = (t: Tape) => {
+    let steps: Step[]
+    let clips = t.clips
+    if (t.script) steps = fromStored(t.script, tapes)
+    else {
+      // 前の版のテープ：そのときの日時・天気・それまでのテープから、台本を組みなおす（答えは、問いの種類の順に当てる）
+      const before = tapes.slice(0, Math.max(0, tapes.findIndex((x) => x.id === t.id)))
+      steps = planTape({ index: t.index, now: new Date(t.at), sense: t.sense, tapes: before, lastAt: before.at(-1)?.at, weather: t.weather, event: t.event, input: t.clips.some((c) => c.text) ? 'text' : 'voice' }).steps
+      const used = new Set<number>()
+      clips = t.clips.map((c) => {
+        if (c.step !== undefined) return c
+        const si = steps.findIndex((st, i) => st.kind === 'listen' && st.clip === c.kind && !used.has(i))
+        if (si >= 0) used.add(si)
+        return { ...c, step: si }
+      })
+    }
+    setTapeStopped(false)
+    setScreen({ name: 'replay', tape: t, steps, clips })
   }
 
   const onEnd = useCallback(
     async (taken: TakenClip[]) => {
       if (screen.name !== 'play') return
-      const { ctx } = screen
-      const clips: Clip[] = []
-      for (const c of taken) {
-        const id = newId()
-        if (c.text) clips.push({ id, kind: c.kind, prompt: c.label, sec: 0, text: c.text })
-        else if (c.blob && (await saveVoice(id, c.blob))) clips.push({ id, kind: c.kind, prompt: c.label, sec: c.sec, ...(c.ambient ? { ambient: true } : {}) })
-      }
+      const { session } = screen
+      const clips = await keepClips(taken)
       const now = new Date().toISOString()
-      // 台本で実際に使った、聞き返したテープ・話した小物・匂わせた小物（同じ ctx なら、再生した台本と同じ）
-      const plan = planTape(ctx)
       const tape: Tape = {
         id: newId(),
         at: now,
-        index: ctx.index,
-        sense: ctx.sense,
+        index: session.index,
+        sense: session.sense,
         clips,
-        event: ctx.event,
-        weather: ctx.weather,
-        line: plan.card,
-        ...(plan.talk ? { talk: plan.talk } : {}),
+        event: session.event,
+        weather: session.weather,
+        line: session.card,
+        ...(session.talk ? { talk: session.talk } : {}),
+        script: session.script,
       }
-      const next = [...tapes.map((t) => (t.id === plan.returning?.id ? { ...t, returnedAt: now } : t)), tape]
+      const next = [...tapes.map((t) => (t.id === session.returningId ? { ...t, returnedAt: now } : t)), tape]
       setTapes(next)
       saveTapes(next)
-      if (plan.topic || plan.hint) saveFinds(afterTape(loadFinds(), plan.topic, plan.hint))
+      saveSuspended(null)
+      setSuspended(null)
+      if (session.topic || session.hint) saveFinds(afterTape(loadFinds(), session.topic as Topic | undefined, session.hint as Topic | undefined))
       setScreen({ name: 'done', tape })
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [screen, tapes],
   )
 
@@ -259,7 +327,7 @@ export function App() {
       )}
       {screen.name !== 'intro' && screen.name !== 'consent' && (
         <div className="cam-layer" style={screen.name === 'home' && lastCam ? camStyle(lastCam, 0, 0, !!cam) : undefined}>
-          <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : screen.name === 'play' ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />
+          <Room weather={weatherOn ? weather : null} dim={screen.name === 'home' ? 0 : playing ? 0.62 : 0.78} push={screen.name === 'play' && screen.first ? 1 : 0} />
         </div>
       )}
       {screen.name === 'intro' && (
@@ -277,6 +345,7 @@ export function App() {
       {screen.name === 'home' && (
         <Home
           count={tapes.length}
+          resume={!!suspended}
           justSaved={justSaved}
           onPlay={() => startTape()}
           onTapes={() => setScreen({ name: 'tapes' })}
@@ -295,7 +364,33 @@ export function App() {
           onCam={setCam}
         />
       )}
-      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} onStopped={() => setTapeStopped(true)} />}
+      {screen.name === 'play' && (
+        <Player
+          key={`play-${screen.session.at}-${screen.start}`}
+          steps={screen.steps}
+          index={screen.session.index}
+          start={screen.start}
+          initialClips={screen.clips}
+          onEject={onEnd}
+          onSuspend={(c, st) => void onSuspend(c, st)}
+          armed={screen.first}
+          input={input}
+          onInput={setInput}
+          onStopped={() => setTapeStopped(true)}
+        />
+      )}
+      {screen.name === 'replay' && (
+        <Player
+          key={`replay-${screen.tape.id}`}
+          steps={screen.steps}
+          index={screen.tape.index}
+          replay={screen.clips}
+          onEject={() => setScreen({ name: 'tapes', open: screen.tape.id })}
+          input={input}
+          onInput={setInput}
+          onStopped={() => setTapeStopped(true)}
+        />
+      )}
       {screen.name === 'done' && (
         <Done
           tape={screen.tape}
@@ -326,9 +421,11 @@ export function App() {
           initial={screen.open}
           onBack={() => setScreen({ name: 'home' })}
           onIntro={() => setScreen({ name: 'intro', first: false })}
+          onReplay={replayTape}
           onClear={() => {
             clearAll()
             setTapes([])
+            setSuspended(null)
           }}
         />
       )}
@@ -351,6 +448,8 @@ interface HomeProps {
   onPlay: () => void
   /** テープをしまって戻ってきたところ */
   justSaved: boolean
+  /** 途中で取り出したテープがある */
+  resume: boolean
   onTapes: () => void
   weatherOn: boolean
   weather: string | null
@@ -396,7 +495,7 @@ function useGearSpin(refs: React.RefObject<HTMLElement | null>[]) {
   }, [])
 }
 
-function Home({ count, justSaved, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, justSaved, resume, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
@@ -491,7 +590,7 @@ function Home({ count, justSaved, onPlay, onTapes, onExplore, weatherOn, weather
       <div className="home-space" />
       <div className="home-actions">
         <button type="button" className="btn primary" data-tour="play" onClick={onPlay}>
-          ▶　再生する
+          {count === 0 ? '▶　再生する' : resume ? '▶　続きから聴く' : '▶　次のテープを聴く'}
         </button>
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
@@ -637,13 +736,17 @@ function HandDate({ iso }: { iso: string }) {
 }
 
 /** テープ1本：ラベルと、その日に録った声 */
-function TapeView({ tape }: { tape: Tape }) {
+function TapeView({ tape, onReplay }: { tape: Tape; onReplay: () => void }) {
   return (
     <div className="tape">
       <Label tape={tape} />
+      {/* そのときの未来の自分の言葉と、自分が残した声や文字を、もう一度流す（記録は変えない） */}
+      <button type="button" className="btn primary replay-btn" onClick={onReplay}>
+        ▶　もう一度、聴く
+      </button>
       {tape.returnedAt && <p className="tape-sub">{fmtDate(tape.returnedAt)} に、巻き戻して聞いた</p>}
       {tape.clips.length === 0 ? (
-        <p className="tape-empty">この日は、何も録音しなかった。……テープの音だけが、入っている。</p>
+        <p className="tape-empty">この日は、聴くだけの日だった。</p>
       ) : (
         <ul className="clips">
           {tape.clips.map((c) => (
@@ -657,10 +760,10 @@ function TapeView({ tape }: { tape: Tape }) {
 
 /**
  * 開いたテープを、左右にめくる（手に持ったカセットを1本ずつ見ていくように）。
- * 左へはらうと、ひとつ前の日（束の下のほう）へ。右へはらうと、あとの日へ。
+ * 左へはらうと、ひとつ前のテープ（束の下のほう）へ。右へはらうと、ひとつ後のテープへ。
  * 縦のスクロールはそのまま。声の再生バーの上では、めくらない
  */
-function TapeFlip({ tapes, id, onPick }: { tapes: Tape[]; id: string; onPick: (id: string) => void }) {
+function TapeFlip({ tapes, id, onPick, onReplay }: { tapes: Tape[]; id: string; onPick: (id: string) => void; onReplay: (t: Tape) => void }) {
   const i = tapes.findIndex((t) => t.id === id)
   const tape = tapes[i]
   const older = tapes[i + 1]
@@ -743,11 +846,11 @@ function TapeFlip({ tapes, id, onPick }: { tapes: Tape[]; id: string; onPick: (i
         onPointerUp={up}
         onPointerCancel={up}
       >
-        <TapeView key={tape.id} tape={tape} />
+        <TapeView key={tape.id} tape={tape} onReplay={() => onReplay(tape)} />
       </div>
       {tapes.length > 1 && (
         <nav className="flip-nav" aria-label="ほかのテープ">
-          <button type="button" className="flip-btn" onClick={() => go(-1)} disabled={!newer} aria-label="あとの日のテープ" title="あとの日のテープ">
+          <button type="button" className="flip-btn" onClick={() => go(-1)} disabled={!newer} aria-label="ひとつ後のテープ" title="ひとつ後のテープ">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>
@@ -755,7 +858,7 @@ function TapeFlip({ tapes, id, onPick }: { tapes: Tape[]; id: string; onPick: (i
           <span className="flip-pos">
             {i + 1} / {tapes.length}
           </span>
-          <button type="button" className="flip-btn" onClick={() => go(1)} disabled={!older} aria-label="前の日のテープ" title="前の日のテープ">
+          <button type="button" className="flip-btn" onClick={() => go(1)} disabled={!older} aria-label="ひとつ前のテープ" title="ひとつ前のテープ">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 5l7 7-7 7" />
             </svg>
@@ -852,7 +955,7 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
 }
 
 /** テープの束：カセットの背（日付とひとこと）が並ぶ棚 */
-function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onIntro: () => void; onClear: () => void }) {
+function Tapes({ tapes, initial, onBack, onIntro, onReplay, onClear }: { tapes: Tape[]; initial?: string; onBack: () => void; onIntro: () => void; onReplay: (t: Tape) => void; onClear: () => void }) {
   const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
   const current = sorted.find((t) => t.id === open)
@@ -879,7 +982,7 @@ function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; in
         )}
       </header>
       {current ? (
-        <TapeFlip tapes={sorted} id={current.id} onPick={setOpen} />
+        <TapeFlip tapes={sorted} id={current.id} onPick={setOpen} onReplay={onReplay} />
       ) : (
         <>
           <ul className="shelf">
@@ -926,7 +1029,7 @@ function Tapes({ tapes, initial, onBack, onIntro, onClear }: { tapes: Tape[]; in
 function clipCount(t: Tape) {
   const v = t.clips.filter((c) => !c.text).length
   const w = t.clips.length - v
-  if (!v && !w) return '声なし'
+  if (!v && !w) return '聴くだけ'
   return [v && `声 ${v}`, w && `文字 ${w}`].filter(Boolean).join('・')
 }
 

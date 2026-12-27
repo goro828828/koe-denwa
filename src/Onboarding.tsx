@@ -106,7 +106,7 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
             もどる
           </button>
         ) : (
-          <p className="fine">画面をタップすると次へ</p>
+          <p className="fine movie-tap">画面をタップすると次へ</p>
         )}
       </div>
     </section>
