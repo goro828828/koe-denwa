@@ -16,7 +16,7 @@
   --ink: #2f2a25;
   --ink-sub: #6b6157;
   --lamp: #f3c96b;
-  /* メインカラー：ホーム画面のアイコンと同じ茶色（屋根裏の暗い木の色） */
+  /* メインカラー：ホーム画面のアイコンと同じ茶色（屋根裏の暗い木の色）。いちばん大事なボタンは、アイボリーの地に、この茶色の字 */
   --accent: #4a2e1f;
   color-scheme: dark;
 }
@@ -86,10 +86,8 @@ select {
   cursor: pointer;
 }
 .btn.primary {
-  background: var(--accent);
-  color: var(--paper);
-  /* 暗い部屋の上でも、ボタンのふちが見えるように */
-  box-shadow: inset 0 0 0 1.5px rgba(247, 239, 217, 0.28);
+  background: var(--paper);
+  color: var(--accent);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -1539,8 +1537,8 @@ audio {
   padding: 8px 16px;
   border: 0;
   border-radius: 6px;
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--paper);
+  color: var(--accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -2715,8 +2713,8 @@ html[data-turn='next'] * {
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--paper);
+  color: var(--accent);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
