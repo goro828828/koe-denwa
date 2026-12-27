@@ -55,6 +55,7 @@ export function Player({
   armed = false,
   input,
   onInput,
+  onStopped,
 }: {
   ctx: TapeCtx
   onEject: (clips: TakenClip[]) => void
@@ -62,7 +63,13 @@ export function Player({
   /** 答え方（声／文字）。テープの途中でも、上の切り替えで変えられる */
   input: InputMode
   onInput: (m: InputMode) => void
+  /** テープが最後まで回って止まり、砂嵐が消えたあと（ひと呼吸おいて）。屋根裏のまわりの音を戻す */
+  onStopped?: () => void
 }) {
+  const onStoppedRef = useRef(onStopped)
+  useEffect(() => {
+    onStoppedRef.current = onStopped
+  }, [onStopped])
   const inputRef = useRef(input)
   useEffect(() => {
     inputRef.current = input
@@ -316,12 +323,15 @@ export function Player({
           await wait(step.ms)
         }
       }
+      // 最後の言葉 → テープが止まって「カチッ」→ 砂嵐が消える → ひと呼吸の静けさ → 窓の外の音が戻る
+      // （取り出すのは、いつでもいい。待たなくても押せる）
       await wait(500)
-      stopHiss()
       clunk()
+      stopHiss()
       setLines([])
       setTapeDone(tapeTotalRef)
       setMode('ended')
+      window.setTimeout(() => onStoppedRef.current?.(), 1400)
     })()
 
     // 前のテープの声を流す（自動で流れないときは、▶ を押してもらう）

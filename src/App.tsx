@@ -10,7 +10,7 @@ import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { planTape, SENSE_ORDER, type TapeCtx } from './story'
 import { afterTape, nextHint, nextTopic } from './finds'
-import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadSeenGuide, loadSeenGuideExplore, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
@@ -61,29 +61,31 @@ export function App() {
     saveInputMode(m)
     setInputState(m)
   }, [])
-  // 1本目をしまって、はじめてホームに来たとき（前からの人は、次にホームを開いたとき）に一度だけ：
-  // まわりを暗くして、「テープの束」→「取扱説明書」の順にスポットライトを当てる
-  const [guide, setGuide] = useState<GuideKey[] | null>(null)
-  // ホームの案内のカメラ：部屋（背景）とホームの中身を、同じように寄せる
+  // ホームの案内：1本目をしまってホームに戻っても、画面はそのまま（暗くしない）。
+  // 「テープの束」「探索する」「説明書」をやさしく光らせておき、ふれたときに、そのボタンの説明を出す（スキップもできる）
+  const [guide, setGuide] = useState<GuideKey[]>(() => {
+    const left = loadGuideLeft()
+    if (left) return left as GuideKey[]
+    if (!loadSeenGuide()) return ['tapes', 'explore', 'manual']
+    if (!loadSeenGuideExplore()) return ['explore']
+    return []
+  })
+  const guideDone = useCallback((keys: GuideKey[] | 'all') => {
+    setGuide((g) => {
+      const next = keys === 'all' ? [] : g.filter((k) => !keys.includes(k))
+      saveSeenGuide()
+      saveSeenGuideExplore()
+      saveGuideLeft(next)
+      return next
+    })
+  }, [])
+  // ホームの案内のカメラ（今は使っていない。部屋の寄りの仕組みだけ残す）
   const [cam, setCamState] = useState<Cam | null>(null)
-  // 引いて戻るときも、寄ったときと同じ点を中心に戻す（中心が先に戻ると、部屋だけずれて見える）
   const [lastCam, setLastCam] = useState<Cam | null>(null)
   const setCam = useCallback((c: Cam | null) => {
     if (c) setLastCam(c)
     setCamState(c)
   }, [])
-  useEffect(() => {
-    if (screen.name !== 'home' || tapes.length === 0) return
-    // はじめて：テープの束 → 探索する → 説明書。前に案内を見た人には、あとから足した「探索する」だけを一度
-    if (!loadSeenGuide()) {
-      saveSeenGuide()
-      saveSeenGuideExplore()
-      setGuide(['tapes', 'explore', 'manual'])
-    } else if (!loadSeenGuideExplore()) {
-      saveSeenGuideExplore()
-      setGuide(['explore'])
-    }
-  }, [screen.name, tapes.length])
   // 天気：ホーム右上のボタンで許可したら、次からは開くたびに自動で調べる（位置は保存しない）
   const [weatherOn, setWeatherOn] = useState(loadWeatherOn)
   const [weather, setWeather] = useState<string | null>(null)
@@ -91,7 +93,10 @@ export function App() {
   const [windy, setWindy] = useState(false)
   // まわりの音（窓の外の音）：屋根裏にいるあいだ（ホーム・テープの束・説明書・探索）だけ。テープを回すときは止める
   const [ambientOn, setAmbientOn] = useState(loadAmbientOn)
-  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore'
+  // テープが最後まで回って止まったら、取り出す前から、まわりの音がゆっくり戻ってくる（カードを書くあいだも、ホームへ戻っても、途切れない）
+  const [tapeStopped, setTapeStopped] = useState(false)
+  const inAttic = screen.name === 'home' || screen.name === 'tapes' || screen.name === 'manual' || screen.name === 'explore' || screen.name === 'done' || (screen.name === 'play' && tapeStopped)
+  const fadeIn = screen.name === 'play' ? 3 : 1.4
   const sky = FORCE_SKY ?? (weatherOn ? weather : null)
   useEffect(() => {
     if (!inAttic || !ambientOn) {
@@ -100,7 +105,8 @@ export function App() {
     }
     const now = new Date()
     const time = FORCE_TIME ?? timeOfDay(now.getHours())
-    startAmbient(ambientPlan(sky, time, now.getMonth() + 1, windy))
+    startAmbient(ambientPlan(sky, time, now.getMonth() + 1, windy), fadeIn)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inAttic, ambientOn, sky, windy])
   // 取扱説明書を読んでいるあいだは、まわりの音を少し小さく
   useEffect(() => setAmbientLevel(screen.name === 'manual' ? 0.3 : 1), [screen.name])
@@ -170,6 +176,7 @@ export function App() {
     const topic = nextTopic(finds)
     const hint = nextHint(finds, index)
     const now = new Date()
+    setTapeStopped(false)
     setScreen({
       name: 'play',
       ctx: {
@@ -277,17 +284,14 @@ export function App() {
           onAmbient={toggleAmbient}
           onManual={() => setScreen({ name: 'manual' })}
           onExplore={openExplore}
-          guide={guide}
-          onGuideEnd={() => {
-            setGuide(null)
-            setCam(null)
-          }}
+          glow={tapes.length > 0 ? guide : []}
+          onGlowDone={guideDone}
           cam={cam}
           lastCam={lastCam}
           onCam={setCam}
         />
       )}
-      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} />}
+      {screen.name === 'play' && <Player ctx={screen.ctx} onEject={onEnd} armed={screen.first} input={input} onInput={setInput} onStopped={() => setTapeStopped(true)} />}
       {screen.name === 'done' && (
         <Done
           tape={screen.tape}
@@ -332,8 +336,9 @@ interface HomeProps {
   onAmbient: () => void
   onManual: () => void
   onExplore: () => void
-  guide?: GuideKey[] | null
-  onGuideEnd?: () => void
+  /** やさしく光らせて、ふれたときに説明するボタン */
+  glow: GuideKey[]
+  onGlowDone: (keys: GuideKey[] | 'all') => void
   cam: Cam | null
   lastCam: Cam | null
   onCam: (c: Cam | null) => void
@@ -384,7 +389,7 @@ function useGearSpin(refs: React.RefObject<HTMLElement | null>[]) {
   }, [])
 }
 
-function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, guide, onGuideEnd, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
+function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, ambientOn, onAmbient }: HomeProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
@@ -392,6 +397,18 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
   const gearC = useRef<HTMLSpanElement>(null)
   const gearO = useRef<HTMLSpanElement>(null)
   useGearSpin([gearC, gearO])
+  // 案内：ホームに来てすぐは光らせない（会話の余韻のまま、少し間をおいてから、ふわっと）
+  const [glowOn, setGlowOn] = useState(false)
+  useEffect(() => {
+    if (!glow.length) return
+    const t = window.setTimeout(() => setGlowOn(true), 2600)
+    return () => window.clearTimeout(t)
+  }, [glow.length])
+  const [tip, setTip] = useState<{ key: GuideKey; go: () => void } | null>(null)
+  const refs = { tapes: shelfRef, explore: exploreRef, manual: manualRef }
+  const glows = (k: GuideKey) => glowOn && glow.includes(k)
+  // 光っているボタンにふれたら、まず説明。「ひらく」で、そのまま進む
+  const tap = (k: GuideKey, go: () => void) => () => (glows(k) ? setTip({ key: k, go }) : go())
   const weatherLabel =
     weatherState === 'busy'
       ? '天気を調べています'
@@ -403,7 +420,7 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
   return (
     <section ref={sectionRef} className={`scene home cam-layer${cam ? ' zoomed' : ''}`} style={lastCam ? camStyle(lastCam, lastCam.secL, lastCam.secT, !!cam) : undefined}>
       <div className="corner left">
-        <button type="button" ref={manualRef} className="corner-btn" onClick={onManual} aria-label="ラジカセの取扱説明書" title="取扱説明書">
+        <button type="button" ref={manualRef} className={`corner-btn${glows('manual') ? ' glow' : ''}`} onClick={tap('manual', onManual)} aria-label="ラジカセの取扱説明書" title="取扱説明書">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 4h10l4 4v12H5z" />
             <path d="M15 4v4h4M8 12h8M8 15.5h8M8 9h4" />
@@ -464,15 +481,35 @@ function Home({ count, onPlay, onTapes, onExplore, weatherOn, weather, weatherSt
         </button>
         {/* 探索とテープの束は、同じ強さのボタンで左右に並べる */}
         <div className="home-row">
-          <button type="button" ref={exploreRef} className="btn explore" onClick={onExplore}>
+          <button type="button" ref={exploreRef} className={`btn explore${glows('explore') ? ' glow' : ''}`} onClick={tap('explore', onExplore)}>
             探索する
           </button>
-          <button type="button" ref={shelfRef} className="btn explore" data-tour="tapes" onClick={onTapes} disabled={count === 0}>
+          <button type="button" ref={shelfRef} className={`btn explore${glows('tapes') ? ' glow' : ''}`} data-tour="tapes" onClick={tap('tapes', onTapes)} disabled={count === 0}>
             テープの束<span className="btn-count">{count === 0 ? 'まだなし' : `${count}本`}</span>
           </button>
         </div>
       </div>
-      {guide && guide.length > 0 && onGuideEnd && <Guide targets={guide.map((k) => ({ tapes: shelfRef, explore: exploreRef, manual: manualRef })[k])} steps={guide.map((k) => GUIDE_STEPS[k])} sectionRef={sectionRef} onCam={onCam} onEnd={onGuideEnd} />}
+      {tip && (
+        <GuideTip
+          target={refs[tip.key]}
+          caption={GUIDE_STEPS[tip.key].caption}
+          more={glow.length > 1}
+          onGo={() => {
+            const go = tip.go
+            setTip(null)
+            onGlowDone([tip.key])
+            go()
+          }}
+          onLater={() => {
+            setTip(null)
+            onGlowDone([tip.key])
+          }}
+          onSkipAll={() => {
+            setTip(null)
+            onGlowDone('all')
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -778,9 +815,9 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
       <Label tape={tape} weather={weather} note={note.trim()} />
       <div className="label-form">
         <p className="field-title">
-          今日の天気
+          今日の天気（任意）
           <span className="field-note" aria-live="polite">
-            {finding === 'busy' ? '　調べています…' : finding === 'auto' && weather ? '　自動で書きました（違っていたら選びなおせます）' : ''}
+            {finding === 'busy' ? '　調べています…' : ''}
           </span>
         </p>
         <div className="chips" role="group" aria-label="今日の天気">
@@ -791,11 +828,10 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
           ))}
           {finding === 'fail' && (
             <button type="button" className="text-btn light small" onClick={() => void lookup()}>
-              もう一度調べる
+              調べなおす
             </button>
           )}
         </div>
-        {finding === 'fail' && <p className="fine">天気が分かりませんでした（位置情報が使えないときは、自分で選んでください）。</p>}
         <label className="field-title" htmlFor="note">
           カードに、ひとこと（書かなくてもいい）
         </label>
@@ -909,124 +945,66 @@ function camStyle(c: Cam, offL: number, offT: number, on: boolean): React.CSSPro
 }
 
 /**
- * ホームの案内：会話中の説明と同じように、カメラがボタンへ寄っていき、まわりが暗くなって、そこだけ明るく。
- * 言葉は、寄った画面の上に字幕で（タップで次へ。最後のタップで閉じて、引いて戻る）。
- * 1本目の余韻を切らないように、ホームが出てから少し待ってから寄りはじめる
+ * ホームの案内：画面は暗くしない。案内するボタンを、やさしく光らせておく。
+ * ふれたときに、そのボタンの上（または下）に小さな説明を出す。「ひらく」でそのまま進み、「あとで」で閉じる（どちらも、もう光らない）。
+ * 「案内をぜんぶ閉じる」で、ほかのボタンも光らなくなる
  */
-type GuideStep = { caption: string[]; scale: number; at: number }
+type GuideStep = { caption: string[] }
 const GUIDE_STEPS: Record<'tapes' | 'explore' | 'manual', GuideStep> = {
-  tapes: { caption: ['聞き終えたテープは、', 'ここに束ねてある。'], scale: 1.8, at: 0.4 },
-  explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '……気が向いたら、探してみて。'], scale: 1.8, at: 0.4 },
-  manual: { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
+  tapes: { caption: ['聞き終えたテープは、', 'ここに束ねてある。'] },
+  explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '気が向いたら、探してみて。'] },
+  manual: { caption: ['ラジカセの使い方は、この説明書に。', '知りたくなったら、開いてみて。'] },
 }
 export type GuideKey = keyof typeof GUIDE_STEPS
-function Guide({
-  targets,
-  steps,
-  sectionRef,
-  onCam,
-  onEnd,
+function GuideTip({
+  target,
+  caption,
+  more,
+  onGo,
+  onLater,
+  onSkipAll,
 }: {
-  targets: React.RefObject<HTMLElement | null>[]
-  steps: GuideStep[]
-  sectionRef: React.RefObject<HTMLElement | null>
-  onCam: (c: Cam | null) => void
-  onEnd: () => void
+  target: React.RefObject<HTMLElement | null>
+  caption: string[]
+  more: boolean
+  onGo: () => void
+  onLater: () => void
+  onSkipAll: () => void
 }) {
-  // 流れ：カメラが寄りはじめると、部屋が少しずつ暗くなる → 寄りきると、ボタンのところだけ明るくひらく → 字幕が浮かぶ。
-  // 次へ：字幕が消える → 暗さがほどけながら、カメラが引いてホーム全体を映す → 少し間をおいて、次のボタンへ寄りなおす → ひらく → 字幕。
-  // 閉じる：字幕が消える → 明るいところが閉じながら、カメラが引いて、暗さがほどけていく
-  const [step, setStep] = useState(-1)
-  const [capOn, setCapOn] = useState(false)
-  // 暗さ：none（なし）／half（カメラが動いているあいだ。薄暗いだけ）／full（ボタンのところだけ明るい）
-  const [dim, setDim] = useState<'none' | 'half' | 'full'>('none')
-  const busy = useRef(true)
-  const timers = useRef<number[]>([])
-  const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
-  useEffect(() => {
-    later(1400, () => setStep(0))
-    return () => timers.current.forEach((t) => window.clearTimeout(t))
-  }, [])
-  // 寄る前の位置（はじめに一度だけ測る）
-  const base = useRef<{ sec: DOMRect; rects: DOMRect[] } | null>(null)
-  const [spot, setSpot] = useState<{ x: number; y: number; rx: number; ry: number; inner: number; cap: React.CSSProperties } | null>(null)
+  const [pos, setPos] = useState<React.CSSProperties | null>(null)
+  const [on, setOn] = useState(false)
   useLayoutEffect(() => {
-    if (step < 0) return
-    if (!base.current) {
-      const sec = sectionRef.current?.getBoundingClientRect()
-      const rects = targets.map((r) => r.current?.getBoundingClientRect())
-      if (!sec || rects.some((r) => !r)) {
-        onEnd()
-        return
-      }
-      base.current = { sec, rects: rects as DOMRect[] }
-    }
-    const r = base.current.rects[step]
-    const g = steps[step]
-    const W = window.innerWidth
+    const r = target.current?.getBoundingClientRect()
+    if (!r) return
     const H = window.innerHeight
-    const X = r.left + r.width / 2
-    const Y = r.top + r.height / 2
-    // 寄っても、部屋の外（画面の端の向こう）が見えないように、寄せる先を画面の中におさめる
-    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
-    const cx = clamp(W / 2, W - g.scale * (W - X), g.scale * X)
-    const cy = clamp(H * g.at, H - g.scale * (H - Y), g.scale * Y)
-    onCam({ X, Y, s: g.scale, cx, cy, secL: base.current.sec.left, secT: base.current.sec.top })
-    // 明るいところ：ボタンより少し大きめの楕円。縁から外へ、約70pxかけて暗くなる
-    const rx = (r.width * g.scale) / 2 + 80
-    const ry = (r.height * g.scale) / 2 + 62
-    const inner = Math.max(0, 1 - 70 / Math.min(rx, ry))
-    // 字幕は、明るいところの下に。下に余白がなければ（画面の下のほうのボタン）、画面の中ほど（暗いところ）に出す
-    const cap: React.CSSProperties = cy + ry + 130 < H ? { top: cy + ry - 10 } : { top: H * 0.3 }
-    setSpot({ x: cx, y: cy, rx, ry, inner, cap })
-    // 動いているあいだは薄暗く。寄りきるころに、明るいところがひらいて、そのあと字幕
-    later(step === 0 ? 300 : 0, () => setDim('half'))
-    later(1350, () => setDim('full'))
-    later(2100, () => {
-      setCapOn(true)
-      busy.current = false
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step])
-  if (step < 0 || !spot) return null
-  const g = steps[step]
-  const next = () => {
-    if (busy.current) return
-    busy.current = true
-    setCapOn(false)
-    if (step + 1 < steps.length) {
-      // いったん引いて、ホーム全体を映してから、次のボタンへ寄りなおす
-      later(350, () => {
-        setDim('none')
-        onCam(null)
-      })
-      later(350 + 1600 + 500, () => setStep(step + 1))
-      return
-    }
-    // おわり：明るいところが閉じながら、カメラが引いて、暗さがほどける。引ききってから片づける
-    later(350, () => {
-      setDim('none')
-      onCam(null)
-    })
-    later(2000, onEnd)
-  }
+    // ボタンが画面の下半分なら上に、上半分なら下に出す
+    setPos(r.top + r.height / 2 > H / 2 ? { bottom: H - r.top + 14 } : { top: r.bottom + 14 })
+    const t = window.requestAnimationFrame(() => setOn(true))
+    return () => window.cancelAnimationFrame(t)
+  }, [target])
+  if (!pos) return null
   return createPortal(
-    <div className="guide" onClick={next} role="dialog" aria-label="ホームの案内">
-      {/* 薄暗さ（カメラが動いているあいだ） */}
-      <div className={`guide-shade ${dim}`} />
-      {/* ボタンのところだけ明るい暗さ（寄りきったら、薄暗さと入れかわって、ふわっとひらく）。縁は大きくぼかす */}
-      <div
-        className={`guide-hole ${dim}`}
-        style={{
-          background: `radial-gradient(ellipse ${spot.rx}px ${spot.ry}px at ${spot.x}px ${spot.y}px, transparent 0, transparent ${Math.round(spot.inner * 100)}%, rgba(5, 5, 8, 0.88) 100%)`,
-        }}
-      />
-      <p key={step} className={`guide-caption${capOn ? ' on' : ''}`} style={spot.cap}>
-        {g.caption[0]}
-        <br />
-        {g.caption[1]}
-      </p>
-      <p className={`guide-tap${capOn ? ' on' : ''}`}>{step + 1 < steps.length ? '画面をタップすると次へ' : '画面をタップすると閉じる'}</p>
+    <div className="guide-tip-wrap" onClick={onLater}>
+      <div className={`guide-tip${on ? ' on' : ''}`} style={pos} role="dialog" aria-label="案内" onClick={(e) => e.stopPropagation()}>
+        <p className="guide-tip-text">
+          {caption[0]}
+          <br />
+          {caption[1]}
+        </p>
+        <div className="guide-tip-btns">
+          <button type="button" className="btn" onClick={onLater}>
+            あとで
+          </button>
+          <button type="button" className="btn primary" onClick={onGo}>
+            ひらく
+          </button>
+        </div>
+        {more && (
+          <button type="button" className="guide-tip-skip" onClick={onSkipAll}>
+            案内をぜんぶ閉じる
+          </button>
+        )}
+      </div>
     </div>,
     document.body,
   )

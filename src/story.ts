@@ -249,7 +249,19 @@ function tape1(c: TapeCtx, b: Band): Built {
       say(['せっかくだし、何か聞いておこうかな。', '未来の自分に言っておきたいことって、ある？', '急に聞かれても困るか。', 'まあ、なんでもいいよ。']),
       { kind: 'listen', clip: 'last', label: '未来の自分に言っておきたいこと', ack: ['うん、ありがとう。', 'また今度、聞き返してみるね。'], skipAck: ['うん。聞いてくれてるだけでもいいよ。'] },
     ],
-    bye: [say(['あ、もうそろそろ終わりみたい。', '思ったより早いね。', 'ケースのカードに、ひとこと書いておいたから、あとで見てみて。', '今日は話せてよかった。', 'また、なんでもない日に、再生して。', 'じゃあね。'])],
+    // 屋根裏の案内は、別れの言葉の前に（いちばん最後に「また、なんでもない日に、再生して。」が残るように）。
+    // もう探索してからテープを入れたときは、案内しない
+    bye: [
+      say([
+        'あ、もうそろそろ終わりみたい。',
+        '思ったより早いね。',
+        ...(c.explored ? [] : ['あ、そうそう。', 'その部屋、古いものがいろいろ置いてあるんだ。', '暇だったら、ちょっと見てみて。']),
+        'ケースのカードに、ひとこと書いておいたから、あとで見てみて。',
+        '今日は話せてよかった。',
+        'また、なんでもない日に、再生して。',
+        'じゃあね。',
+      ]),
+    ],
     card: 'あの頃の、なんでもない一日。',
   }
 }
@@ -865,9 +877,10 @@ function later(c: TapeCtx, b: Band): Plan {
     usedTopic = c.topic
     steps.push(pause(), say(c.topic.lines))
   }
-  steps.push(pause(1000), say(byeFor(b, n, fmt === 'recap' || n % 50 === 0)))
+  // 小物の匂わせは、別れの言葉の前に
   const hint = c.hint && fmt !== 'short' ? c.hint : undefined
-  if (hint) steps.push(say(hint.lines))
+  if (hint) steps.push(pause(1000), say(hint.lines))
+  steps.push(pause(1000), say(byeFor(b, n, fmt === 'recap' || n % 50 === 0)))
   return { steps, card, returning: back, topic: usedTopic, hint, talk }
 }
 
@@ -887,17 +900,14 @@ export function planTape(c: TapeCtx): Plan {
   // 拾った物の話：別れの前に（1本目は、まだ何も拾っていない）
   const topic = built.topicOk && c.topic ? c.topic : undefined
   if (topic) steps.push(say(topic.lines), pause(1000))
-  steps.push(...built.bye)
-  // テープが終わる直前の、ひとこと
-  //  - 1本目：屋根裏に古い物があること（もう探索してからテープを入れたときは言わない）
-  //  - 2本目から：まだ見つけていない小物（2本目は鉛筆立ての鍵）
+  // まだ見つけていない小物の匂わせ（2本目は鉛筆立ての鍵）は、別れの言葉の前に
+  //（1本目の屋根裏の案内は、tape1 の別れの言葉の中）
   let hint: Topic | undefined
-  if (c.index === 1) {
-    if (!c.explored) steps.push(say(['あ、そうそう。', 'その部屋、古いものがいろいろ置いてあるんだ。', '暇だったら、ちょっと見てみて。', 'じゃ、またね。']))
-  } else if (c.hint) {
+  if (c.index > 1 && c.hint) {
     hint = c.hint
-    steps.push(say(c.hint.lines))
+    steps.push(say(c.hint.lines), pause(800))
   }
+  steps.push(...built.bye)
   return { steps, card: built.card, returning: built.returning, topic, hint }
 }
 

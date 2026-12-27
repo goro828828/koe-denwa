@@ -3008,3 +3008,86 @@ html[data-turn='next'] * {
 .explore-host.failed .explore-bubble {
   display: none;
 }
+
+/* ホームの案内：画面は暗くしない。案内するボタンを、ランプの色でやさしく光らせる（ふれると説明が出る） */
+.glow {
+  animation: guide-glow 3.2s ease-in-out infinite;
+}
+@keyframes guide-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 6px 1px rgba(243, 201, 107, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 20px 5px rgba(243, 201, 107, 0.55);
+  }
+}
+.guide-tip-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  -webkit-tap-highlight-color: transparent;
+}
+.guide-tip {
+  position: absolute;
+  left: 50%;
+  width: min(320px, calc(100vw - 40px));
+  box-sizing: border-box;
+  padding: 18px 18px 12px;
+  border-radius: 18px;
+  background: rgba(20, 19, 28, 0.92);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  color: var(--on);
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.guide-tip.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.guide-tip-text {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.8;
+  letter-spacing: 0.03em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.guide-tip-btns {
+  display: flex;
+  gap: 10px;
+}
+.guide-tip-btns .btn {
+  flex: 1;
+  min-height: 46px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.guide-tip-btns .btn:not(.primary) {
+  background: transparent;
+  color: var(--on);
+  box-shadow: inset 0 0 0 1.5px rgba(244, 236, 223, 0.45);
+}
+.guide-tip-skip {
+  margin-top: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--on-sub);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow {
+    animation: none;
+    box-shadow: 0 0 14px 3px rgba(243, 201, 107, 0.45);
+  }
+  .guide-tip {
+    transition: none;
+  }
+}

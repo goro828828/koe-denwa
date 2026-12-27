@@ -195,8 +195,8 @@ export function setAmbientLevel(k: number) {
   }
 }
 
-/** 鳴らしはじめる（同じ内容なら、そのまま） */
-export function startAmbient(plan: AmbientPlan) {
+/** 鳴らしはじめる（同じ内容なら、そのまま）。fade：立ち上がりの長さ（大きいほど、ゆっくり戻る） */
+export function startAmbient(plan: AmbientPlan, fade = 1.4) {
   const key = JSON.stringify(plan)
   if (master && key === current) return
   stopAmbient()
@@ -205,7 +205,7 @@ export function startAmbient(plan: AmbientPlan) {
   current = key
   const m = c.createGain()
   m.gain.value = 0
-  m.gain.setTargetAtTime(0.9 * level, c.currentTime + 0.3, 1.4)
+  m.gain.setTargetAtTime(0.9 * level, c.currentTime + 0.3, fade)
   m.connect(c.destination)
   master = m
   if (plan.snow) layer(c, m, 'breeze', 0.35, 700)
