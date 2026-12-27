@@ -546,7 +546,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     el.type = 'button'
     el.className = 'explore-bubble'
     el.setAttribute('aria-label', b.label)
-    el.innerHTML = '<span class="explore-bubble-in" aria-hidden="true"><i>…</i><b class="explore-mark">!</b></span>'
+    el.innerHTML = '<span class="explore-bubble-in" aria-hidden="true"><i>…</i><b class="explore-mark"></b></span>'
     if (opts.marked?.includes(thing as Thing)) {
       el.classList.add('new')
       el.setAttribute('aria-label', b.label + '（新しいものがありそう）')

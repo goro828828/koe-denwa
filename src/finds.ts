@@ -137,6 +137,12 @@ export function newPlaces(f: Finds, now = new Date()): ItemPlace[] {
   return out
 }
 
+/** 新しいものの中身の目印（鉛筆立て・トランクのどれに、いつの分が入っているか）。変わったときだけ、灯りを明滅させる */
+export function newSig(f: Finds, now = new Date()): string {
+  const p = newPlaces(f, now)
+  return p.map((x) => (x === 'trunk' ? `trunk@${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}` : x)).join(',')
+}
+
 /**
  * テープに差しこむ話題。1本に、それぞれ1つまで：
  *  - told：見つけたのにまだ話していない小物（見つけた順）。屋根裏で実際に拾った物だけ
