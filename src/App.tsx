@@ -533,13 +533,16 @@ function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore
   const gearC = useRef<HTMLSpanElement>(null)
   const gearO = useRef<HTMLSpanElement>(null)
   useGearSpin([gearC, gearO])
-  // 案内：ホームに来てすぐは光らせない（会話の余韻のまま、少し間をおいてから、ふわっと）
-  const [glowOn, setGlowOn] = useState(false)
+  // 案内：1本目をしまってホームに戻ったら、会話の余韻のまま少し間をおいてから、ひとりでに案内をはじめる
+  // （テープの束 → 探索する → 説明書の順。屋根裏に気づいてもらえるよう、ふれるのを待たない）。
+  // 案内を見ないうちにホームを離れたときは、次にホームを開いたときに、残りを案内する
+  const [glowOn] = useState(false)
+  const [tour, setTour] = useState<GuideKey[] | null>(null)
   useEffect(() => {
     if (!glow.length) return
-    const t = window.setTimeout(() => setGlowOn(true), 2600)
+    const t = window.setTimeout(() => setTour((['tapes', 'explore', 'manual'] as GuideKey[]).filter((k) => glow.includes(k))), 2600)
     return () => window.clearTimeout(t)
-  }, [glow.length])
+  }, [glow.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const [tip, setTip] = useState<GuideKey | null>(null)
   const refs = { tapes: shelfRef, explore: exploreRef, manual: manualRef }
   const glows = (k: GuideKey) => glowOn && glow.includes(k) && tip !== k
@@ -642,6 +645,19 @@ function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore
           </button>
         </div>
       </div>
+      {tour && tour.length > 0 && (
+        <Guide
+          targets={tour.map((k) => refs[k])}
+          steps={tour.map((k) => GUIDE_STEPS[k])}
+          sectionRef={sectionRef}
+          onCam={onCam}
+          onEnd={() => {
+            onGlowDone(tour)
+            setTour(null)
+            onCam(null)
+          }}
+        />
+      )}
       {tip && (
         <Guide
           targets={[refs[tip]]}
