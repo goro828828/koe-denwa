@@ -29,6 +29,8 @@ export interface Item {
   told: string[]
   /** テープの最後（さよならのあと）に匂わせる言葉と、何本目のテープから匂わせてよいか（ないときは、匂わせなくても見つかる） */
   hint?: { from: number; lines: string[] }
+  /** 匂わせる前から見つかる（鉛筆立ての鍵：はじめての探索で、トランクを開けられるように。見つける前なら、テープでも匂わせる） */
+  free?: boolean
   /** これを見つけたあとでないと、見つからない */
   needs?: ItemId
   /** 絵（public/ からのパス。写真は photos/、物は items/）。あれば、印のかわりに、この絵を見せる */
@@ -49,6 +51,7 @@ export const ITEMS: Item[] = [
     img: 'items/key.webp',
     found: ['鉛筆立ての底に、小さな鍵が入っていた。', '……どこの鍵だろう。'],
     told: ['あ、その鍵見つけたんだ。', '確かトランクの鍵だったと思うよ。'],
+    free: true,
     hint: { from: 2, lines: ['あ、そうだ。', hl('机の上に、鉛筆立てあるでしょ。'), hl('たしか底のほうに、小さい鍵が入ってたと思うんだよね。'), 'まあ、気が向いたらでいいよ。'] },
   },
   {
@@ -112,7 +115,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 
 /** いま屋根裏で見つけられる小物（まだ見つけていない・匂わせが要るものは匂わせたあと・先に見つける物があるものは、そのあと） */
 export function findable(f: Finds): Item[] {
-  return ITEMS.filter((it) => !f.found[it.id] && (!it.hint || f.hinted.includes(it.id)) && (!it.needs || f.found[it.needs]))
+  return ITEMS.filter((it) => !f.found[it.id] && (!it.hint || it.free || f.hinted.includes(it.id)) && (!it.needs || f.found[it.needs]))
 }
 
 /**

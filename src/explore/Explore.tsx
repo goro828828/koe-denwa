@@ -13,6 +13,30 @@ const LINES: Record<Thing, string[]> = {
   cup: [],
   trunk: [],
   drawer: [],
+  lamp: [],
+  earphones: ['コードが絡まったままのイヤホン。', '……ほどくのは、またこんど。'],
+  mug: ['縁が少し欠けたマグカップ。', '底に、コーヒーのあとが残っている。'],
+  clock: ['止まったままの目覚まし時計。', '……針は、いつの時間を指しているんだろう。'],
+  eraser: ['角の丸くなった消しゴム。', '……半分くらい、使ってある。'],
+}
+/** ランタン：つけたとき・消したとき */
+const LAMP_LINES = { on: ['……あかりが、ついた。'], off: ['あかりを、消した。'] }
+/** 一度に、ふれられる物は4つまで（部屋に入るたびに選びなおす） */
+const MAX_THINGS = 4
+/** 鍵を見つけたあとに、入るたびに入れかわる物（ラジカセはいつも。トランクは、その日の物が入っていれば必ず） */
+const ROTATE: Thing[] = ['fan', 'lamp', 'earphones', 'mug', 'clock', 'eraser', 'drawer', 'trunk']
+/**
+ * 部屋に入ったときに、ふれられる物を選ぶ。
+ * 鉛筆立ての鍵をまだ見つけていないあいだ（はじめての探索）：扇風機・ランタン・ラジカセ・鉛筆立て（鍵）。鍵をとると、トランクが開けられるようになる。
+ * 鍵を見つけたあと：ラジカセと、新しい物が入っている場所を先に入れて、残りを上の物からランダムに。4つまで
+ */
+function pickThings(): Thing[] {
+  const f = loadFinds()
+  if (!f.found.key) return ['fan', 'lamp', 'radio', 'cup']
+  const out: Thing[] = ['radio', ...(newPlaces(f) as Thing[])]
+  const rest = ROTATE.filter((t) => !out.includes(t)).sort(() => Math.random() - 0.5)
+  while (out.length < MAX_THINGS && rest.length) out.push(rest.shift()!)
+  return out.slice(0, MAX_THINGS)
 }
 /** ラジカセにふれて、カチャ・サーーのあとに出す問い（の出るまでの間、ミリ秒） */
 const ASK_AFTER = 1400
@@ -143,6 +167,20 @@ export function Explore({
       scene.current?.setEnabled('cup', false)
       scene.current?.setMarked('cup', false)
       if (item) showFound(item)
+      // 鍵をとったら、トランク（カバン）が開けられるようになる
+      if (item?.id === 'key') {
+        scene.current?.setEnabled('trunk', true)
+        scene.current?.setMarked('trunk', true)
+      }
+      return
+    }
+    if (thing === 'lamp') {
+      lampOn.current = !lampOn.current
+      say(lampOn.current ? LAMP_LINES.on : LAMP_LINES.off)
+      return
+    }
+    if (thing === 'earphones' || thing === 'mug' || thing === 'clock' || thing === 'eraser') {
+      say(LINES[thing])
       return
     }
     if (thing === 'trunk' || thing === 'drawer') {
@@ -187,6 +225,8 @@ export function Explore({
       say(LINES.fan)
     }
   }
+  // ランタンがついているか（部屋に入り直すと、消えている）
+  const lampOn = useRef(false)
   // カメラが物に寄っているか（寄っているときの「もどる」は、カメラを引くだけ）
   const [focus, setFocus] = useState<Thing | null>(null)
   const scene = useRef<Mounted | null>(null)
@@ -213,8 +253,8 @@ export function Explore({
             setFocus(t)
             if (t !== opened.current) closeOpened()
           },
-          // ふれられる物：扇風機・ラジカセと、いま小物が入っている場所
-          enabled: ['fan', 'radio', 'trunk', 'drawer', ...(findAt(loadFinds(), 'cup') ? (['cup'] as Thing[]) : [])],
+          // ふれられる物：部屋に入るたびに選びなおす（4つまで。pickThings）
+          enabled: pickThings(),
           // 新しく見つけられる物がある場所には、吹き出しに赤い「！」
           marked: newPlaces(loadFinds()) as Thing[],
           onTouch: (t) => touchRef.current(t),
