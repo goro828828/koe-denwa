@@ -1226,6 +1226,16 @@ audio {
 .home .lead {
   color: #efe4d4;
 }
+/* パソコンの横長の画面では、ロゴと2行が小さく見えるので少し大きく（スマホはそのまま） */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .home .title-logo-base {
+    height: 52px;
+  }
+  .home .lead {
+    font-size: 17px;
+    max-width: 380px;
+  }
+}
 .home .fine {
   text-shadow: 0 1px 6px #000;
 }
