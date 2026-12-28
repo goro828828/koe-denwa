@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Room } from './Room'
 import { wakeAudio } from './lib/sound'
-import { askMic } from './lib/recorder'
+import { canRecord } from './lib/recorder'
 import type { InputMode } from './lib/store'
 
 /**
@@ -116,23 +116,17 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
 /**
  * はじめる前に（はじめて開いたとき、ムービーより前に一度だけ）。
  * 暗い画面に文字だけで、声を録ること・保存は端末の中だけなことを伝えて、答え方（声／文字）を選んでもらう。
- * 「わかった」を押したら、その場でマイクの許可を聞く（使えなければ文字にする）。「マイクを使わない」なら文字で。
- * 声で伝えてほしいアプリだけれど、「マイクを使う？」と迫らないように、ボタンは「わかった」にしている。
+ * ボタンは「わかった」だけ（ここではマイクを使うかどうかを選ばせない）。押すと、声で答える形のまま先へ進む。
+ * マイクの許可は、テープの中ではじめて録音を押したときに聞く（許可されなかったら、そこで文字に切り替えて伝える）。
+ * マイクのない端末だけは、はじめから文字にする
  */
 export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
-  const [state, setState] = useState<'ask' | 'busy' | 'nomic'>('ask')
   const lines: { text: string; lead?: boolean }[] = [
     { text: 'はじめる前に。', lead: true },
     { text: 'このアプリでは、テープに向かって\n話した声を、録音して残します。' },
     { text: '録音した声や書いた言葉は、\nこの端末の中にだけ保存されます。\nどこにも送られず、\nほかの誰にも届きません。' },
     { text: '声を出しにくいときは、\n文字で答えることもできます。\nテープの途中でも、\nいつでも切り替えられます。' },
   ]
-  const useMic = async () => {
-    wakeAudio()
-    setState('busy')
-    if (await askMic()) onDone('voice')
-    else setState('nomic')
-  }
   return (
     <section className="consent" aria-labelledby="consent-title">
       <div className="consent-lines">
@@ -146,29 +140,11 @@ export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
             ))}
           </p>
         ))}
-        {state === 'nomic' && (
-          <p role="status" style={{ animationDelay: '0s' }}>
-            マイクが使えなかったので、文字で答えられるようにしました。
-            <br />
-            あとから、テープの途中で声に切り替えることもできます。
-          </p>
-        )}
       </div>
       <div className="consent-foot" style={{ animationDelay: `${0.4 + lines.length * 1.1}s` }}>
-        {state === 'nomic' ? (
-          <button type="button" className="btn primary" onClick={() => (wakeAudio(), onDone('text'))}>
-            はじめる
-          </button>
-        ) : (
-          <>
-            <button type="button" className="btn primary" onClick={() => void useMic()} disabled={state === 'busy'}>
-              {state === 'busy' ? '……' : 'わかった'}
-            </button>
-            <button type="button" className="text-btn light" onClick={() => (wakeAudio(), onDone('text'))} disabled={state === 'busy'}>
-              マイクを使わない
-            </button>
-          </>
-        )}
+        <button type="button" className="btn primary" onClick={() => (wakeAudio(), onDone(canRecord() ? 'voice' : 'text'))}>
+          わかった
+        </button>
       </div>
     </section>
   )
