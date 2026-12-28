@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { preloaded } from './preload'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer' | 'lamp' | 'earphones' | 'mug' | 'clock' | 'eraser'
+export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer' | 'lamp'
 export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: (why: string) => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 新しく見つけられる物がある場所（吹き出しに赤い「！」） */ marked?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
 export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** 吹き出しの赤い「！」をつける／消す */ setMarked: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
@@ -388,10 +388,6 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     drawer: { obj: () => drawer, y: 0.0, w: 0.24, h: 0.2, fill: 0.62 },
     radio: { obj: () => radio, y: 0.07, w: 0.24, h: 0.15, fill: 0.62 },
     lamp: { obj: () => lampObj, y: 0.3, w: 0.16, h: 0.5, fill: 0.55 },
-    earphones: { obj: () => earphones, y: 0.01, w: 0.07, h: 0.04, fill: 0.3 },
-    mug: { obj: () => mug, y: 0.025, w: 0.07, h: 0.06, fill: 0.32 },
-    clock: { obj: () => alarm, y: 0.03, w: 0.07, h: 0.07, fill: 0.32 },
-    eraser: { obj: () => eraser, y: 0.005, w: 0.05, h: 0.03, fill: 0.26 },
   }
   // 物が、画面の縦横どちらにも fill の割合で収まる距離
   function focusDist(f) {
@@ -406,7 +402,6 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     }
     if (thing === 'radio') pressT0 = clockNow()
     if (thing === 'lamp') setLamp(!lampOn)
-    if (thing === 'clock' || thing === 'mug' || thing === 'eraser' || thing === 'earphones') nudgeT0[thing] = clockNow()
     opts.onTouch?.(thing)
   }
   function moveTo(pos, target, after) {
@@ -461,64 +456,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   pencil.add(cupHit)
   touchables.push({ thing: 'cup', obj: cupHit })
 
-  // ── 机のまわりの小物（ふれると、ひとこと。中には何も入っていない）──
-  // 色は、古くなって少しくすんだもの。どれも机（天板 y=-0.337）か椅子の座面の上に置く
-  const DESK = -0.337
   const hitOf = (g, r, h, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), new THREE.MeshBasicMaterial({ visible: false })); m.position.y = y; g.add(m); return m }
-  const shade = (g) => g.traverse((o) => { if (o.isMesh && o.material.visible !== false) o.castShadow = o.receiveShadow = true })
-  // マグカップ：縁の欠けた、くすんだ緑の陶器。中にコーヒーのあと
-  const mug = new THREE.Group()
-  {
-    const glaze = new THREE.MeshStandardMaterial({ color: 0x6f8a78, roughness: 0.4 })
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.016, 0.04, 24, 1, true), glaze); body.material.side = THREE.DoubleSide; body.position.y = 0.02; mug.add(body)
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.016, 24), glaze); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.002; mug.add(bottom)
-    const stain = new THREE.Mesh(new THREE.CircleGeometry(0.0155, 24), new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.9 })); stain.rotation.x = -Math.PI / 2; stain.position.y = 0.006; mug.add(stain)
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.0028, 8, 16, Math.PI * 1.2), glaze); handle.position.set(0.019, 0.021, 0); handle.rotation.z = -Math.PI * 0.6; mug.add(handle)
-    mug.position.set(0.195, DESK, -0.565); mug.rotation.y = 0.6; mug.scale.setScalar(0.85)
-    shade(mug); scene.add(mug)
-  }
-  touchables.push({ thing: 'mug', obj: hitOf(mug, 0.03, 0.06, 0.025) })
-  // 目覚まし時計：丸い金色のふたつのベル。針は止まったまま
-  const alarm = new THREE.Group()
-  {
-    const metal = new THREE.MeshStandardMaterial({ map: paintTexture('#b08a4a', { rust: 0.8, yellow: 0.3 }), roughness: 0.45, metalness: 0.6 })
-    const face = new THREE.MeshStandardMaterial({ map: paintTexture('#e8dfc8', { rust: 0, yellow: 1 }), roughness: 0.8 })
-    const ink = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.7 })
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 28), metal); body.rotation.x = Math.PI / 2; body.position.y = 0.03; alarm.add(body)
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.021, 28), face); dial.position.set(0, 0.03, 0.0072); alarm.add(dial)
-    const hand = (len, ang) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0015, len, 0.0008), ink); m.geometry.translate(0, len / 2, 0); m.position.set(0, 0.03, 0.0078); m.rotation.z = ang; alarm.add(m) }
-    hand(0.012, -2.1); hand(0.017, 0.15)
-    for (const sx of [-1, 1]) {
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal); bell.position.set(sx * 0.014, 0.05, -0.002); bell.rotation.z = -sx * 0.5; alarm.add(bell)
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.012, 6), metal); leg.position.set(sx * 0.014, 0.008, 0); leg.rotation.z = sx * 0.4; alarm.add(leg)
-    }
-    alarm.position.set(-0.195, DESK, -0.665); alarm.rotation.y = 0.35
-    shade(alarm); scene.add(alarm)
-  }
-  touchables.push({ thing: 'clock', obj: hitOf(alarm, 0.032, 0.07, 0.032) })
-  // 使いかけの消しゴム：角の丸くなった白い消しゴムに、半分はがれた紙のケース
-  const eraser = new THREE.Group()
-  {
-    const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.009, 0.013), new THREE.MeshStandardMaterial({ color: 0xe6e0d4, roughness: 0.95 })); rubber.position.set(-0.004, 0.0045, 0); eraser.add(rubber)
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.0098, 0.0138), new THREE.MeshStandardMaterial({ color: 0x3f5e8c, roughness: 0.8 })); sleeve.position.set(0.006, 0.0049, 0); eraser.add(sleeve)
-    for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.0012, 0.0016), rubber.material); c.position.set(-0.03 + Math.random() * 0.02, 0.0006, -0.004 + Math.random() * 0.01); c.rotation.y = Math.random() * 3; eraser.add(c) }
-    eraser.position.set(-0.085, DESK, -0.528); eraser.rotation.y = 0.4
-    shade(eraser); scene.add(eraser)
-  }
-  touchables.push({ thing: 'eraser', obj: hitOf(eraser, 0.028, 0.03, 0.008) })
-  // イヤホン：椅子の座面に、コードが絡まったまま置いてある
-  const earphones = new THREE.Group()
-  {
-    const cordMat = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.6 })
-    const pts = []
-    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 4.2; const r = 0.016 + Math.sin(i * 0.7) * 0.006; pts.push(new THREE.Vector3(Math.cos(a) * r + i * 0.0004, 0.002 + Math.abs(Math.sin(a * 1.3)) * 0.003, Math.sin(a) * r * 0.8)) }
-    earphones.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.0011, 5, false), cordMat))
-    for (const [x, z] of [[0.024, 0.012], [0.03, -0.006]]) { const bud = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 12, 8), cordMat); bud.position.set(x, 0.004, z); bud.scale.set(1, 0.8, 1.2); earphones.add(bud) }
-    earphones.position.set(0.01, 0.161, 0.01)
-    chair.add(earphones)
-    shade(earphones)
-  }
-  touchables.push({ thing: 'earphones', obj: hitOf(earphones, 0.04, 0.03, 0.008) })
   // ── ランタン（部屋の模型の、机の右のスタンド）：ふれると、あかりがつく／消える。入り直すと、消えている ──
   const lampObj = new THREE.Group()
   lampObj.position.set(0.44, FLOOR, -0.57)
@@ -531,8 +469,6 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   scene.add(lampGlow)
   let lampOn = false, lampLevel = 0
   function setLamp(on) { lampOn = on }
-  // 小物にふれたとき、少しだけ揺れる（時計は、ベルが鳴りかけたように小刻みに）
-  const nudgeT0 = { clock: -1, mug: -1, eraser: -1, earphones: -1 }
   // ── トランク：部屋の左手前の床。濃い茶色の革に、真鍮の角金具と留め金、ふたにラベル。ふたは奥へ開く ──
   // （部屋のモデルからは切り取ってある：x -0.595〜-0.366・z 0.565〜0.86）
   function leatherTexture(base) {
@@ -620,7 +556,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   const enabled = new Set(opts.enabled ?? ['fan', 'radio'])
 
   // ── 吹き出し：ふれられる物の上に、小さな「…」の吹き出しが浮かぶ。吹き出しにふれても、物にふれたのと同じ ──
-  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' }, trunk: { obj: trunk, y: 0.3, label: 'トランクにふれる' }, drawer: { obj: drawer, y: 0.1, label: '机の引き出しにふれる' }, lamp: { obj: lampObj, y: 0.62, label: 'ランタンにふれる' }, earphones: { obj: earphones, y: 0.05, label: 'イヤホンにふれる' }, mug: { obj: mug, y: 0.08, label: 'マグカップにふれる' }, clock: { obj: alarm, y: 0.09, label: '目覚まし時計にふれる' }, eraser: { obj: eraser, y: 0.05, label: '消しゴムにふれる' } }
+  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' }, trunk: { obj: trunk, y: 0.3, label: 'トランクにふれる' }, drawer: { obj: drawer, y: 0.1, label: '机の引き出しにふれる' }, lamp: { obj: lampObj, y: 0.62, label: 'ランタンにふれる' } }
   const bubbles = Object.entries(BUBBLE).map(([thing, b]) => {
     const el = document.createElement('button')
     el.type = 'button'
@@ -879,10 +815,6 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     const flick = 1 + Math.sin(t * 7.3) * 0.025 + Math.sin(t * 13.1) * 0.015
     lamp.intensity = lampBase + lampLevel * 1.4 * flick
     lampGlow.material.opacity = lampLevel * 0.85 * flick
-    for (const [k, o] of [['clock', alarm], ['mug', mug], ['eraser', eraser], ['earphones', earphones]] as const) {
-      const nt = nudgeT0[k] < 0 ? 1 : (t - nudgeT0[k]) / (k === 'clock' ? 0.7 : 0.35)
-      o.rotation.z = nt < 1 ? Math.sin(nt * Math.PI * (k === 'clock' ? 10 : 2)) * (1 - nt) * (k === 'clock' ? 0.06 : 0.04) : 0
-    }
     for (let i = 0; i < DUST; i++) {
       dustPos[i * 3] += Math.sin(t * 0.3 + dustSeed[i]) * 0.00008
       dustPos[i * 3 + 1] += Math.sin(t * 0.21 + dustSeed[i] * 1.7) * 0.00006 - 0.00002

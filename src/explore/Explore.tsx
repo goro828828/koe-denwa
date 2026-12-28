@@ -14,21 +14,17 @@ const LINES: Record<Thing, string[]> = {
   trunk: [],
   drawer: [],
   lamp: [],
-  earphones: ['コードが絡まったままのイヤホン。', '……ほどくのは、またこんど。'],
-  mug: ['縁が少し欠けたマグカップ。', '底に、コーヒーのあとが残っている。'],
-  clock: ['止まったままの目覚まし時計。', '……針は、いつの時間を指しているんだろう。'],
-  eraser: ['角の丸くなった消しゴム。', '……半分くらい、使ってある。'],
 }
 /** ランタン：つけたとき・消したとき */
 const LAMP_LINES = { on: ['……あかりが、ついた。'], off: ['あかりを、消した。'] }
 /** 一度に、ふれられる物は4つまで（部屋に入るたびに選びなおす） */
 const MAX_THINGS = 4
 /** 鍵を見つけたあとに、入るたびに入れかわる物（ラジカセはいつも。トランクは、その日の物が入っていれば必ず） */
-const ROTATE: Thing[] = ['fan', 'lamp', 'earphones', 'mug', 'clock', 'eraser', 'drawer', 'trunk']
+const ROTATE: Thing[] = ['fan', 'lamp', 'drawer', 'trunk']
 /**
  * 部屋に入ったときに、ふれられる物を選ぶ。
  * 鉛筆立ての鍵をまだ見つけていないあいだ（はじめての探索）：扇風機・ランタン・ラジカセ・鉛筆立て（鍵）。鍵をとると、トランクが開けられるようになる。
- * 鍵を見つけたあと：ラジカセと、新しい物が入っている場所を先に入れて、残りを上の物からランダムに。4つまで
+ * 鍵を見つけたあと：ラジカセと、新しい物が入っている場所（トランク・引き出し）を先に入れて、残りを上の物からランダムに。4つまで
  */
 function pickThings(): Thing[] {
   const f = loadFinds()
@@ -177,10 +173,6 @@ export function Explore({
     if (thing === 'lamp') {
       lampOn.current = !lampOn.current
       say(lampOn.current ? LAMP_LINES.on : LAMP_LINES.off)
-      return
-    }
-    if (thing === 'earphones' || thing === 'mug' || thing === 'clock' || thing === 'eraser') {
-      say(LINES[thing])
       return
     }
     if (thing === 'trunk' || thing === 'drawer') {

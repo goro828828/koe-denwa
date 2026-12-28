@@ -7,7 +7,7 @@
  * テープには、1本に1つだけ差しこむ（未来の自分の小話のかわりに）。言葉は決まった台本。
  *
  * 入っている場所：鉛筆立て（鍵）・トランク（鍵がないと開かない。鍵のほかは、ぜんぶここからランダムに出てくる（チケット・8枚の写真・手紙・切手・ビー玉・五円玉）。手紙だけは、テープで匂わせたあと）。
- * 机の引き出しは開くだけで、何も入っていない。トランクからは、1日に1つまで（毎日すこしずつ見つかる）
+ * 机の引き出しには、使いかけの消しゴムが入っている（見つけたあとは、開くだけ）。トランクからは、1日に1つまで（毎日すこしずつ見つかる）
  * 見つけた物は、探索の画面の右上の袋から、あとから見返せる
  */
 import type { Finds } from './lib/store'
@@ -15,7 +15,7 @@ import { hl } from './hint'
 
 /** 写真（トランクから出てくる、だれかの何気ない日の写真。絵は public/photos/） */
 export type PhotoId = 'photo-dinner' | 'photo-birth' | 'photo-birthday' | 'photo-entrance' | 'photo-park' | 'photo-classroom' | 'photo-festival' | 'photo-way-home'
-export type ItemId = 'key' | 'ticket' | PhotoId | 'letter' | 'stamp' | 'marble' | 'coin'
+export type ItemId = 'key' | 'ticket' | PhotoId | 'letter' | 'stamp' | 'marble' | 'coin' | 'eraser'
 /** 小物が入っている場所（探索でふれる物） */
 export type ItemPlace = 'cup' | 'trunk' | 'drawer'
 
@@ -101,6 +101,14 @@ export const ITEMS: Item[] = [
     told: ['あ、ビー玉だ。', '懐かしい。こういうの、なんとなく捨てられないんだよね。'],
   },
   {
+    id: 'eraser',
+    name: '使いかけの消しゴム',
+    place: 'drawer',
+    img: 'items/eraser.webp',
+    found: ['引き出しの奥に、使いかけの消しゴムが入っていた。', '……紙のケースが、すり切れている。'],
+    told: ['あ、その消しゴム。', 'ケースがぼろぼろになるまで、ずっと使ってたんだよね。'],
+  },
+  {
     id: 'coin',
     name: '古い五円玉',
     place: 'trunk',
@@ -120,7 +128,7 @@ export function findable(f: Finds): Item[] {
 
 /**
  * その場所で、いま見つかる小物（なければ undefined）。
- * トランク・引き出しは1日に1つまで。トランクは、見つけられる物の中からランダムに（引き出しには、もう何も入っていない）
+ * トランク・引き出しは1日に1つまで。トランクは、見つけられる物の中からランダムに（引き出しは、消しゴムだけ）
  */
 export function findAt(f: Finds, place: ItemPlace, now = new Date()): Item | undefined {
   const items = findable(f).filter((it) => it.place === place)
@@ -138,6 +146,7 @@ export function newPlaces(f: Finds, now = new Date()): ItemPlace[] {
   const out: ItemPlace[] = []
   if (findAt(f, 'cup', now)) out.push('cup')
   if (f.found.key && findAt(f, 'trunk', now)) out.push('trunk')
+  if (findAt(f, 'drawer', now)) out.push('drawer')
   return out
 }
 
