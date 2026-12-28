@@ -164,9 +164,6 @@ export const saveSeenGuide = () => write('seen-guide', true)
 /** ホームの案内に、あとから足した「探索する」を見たか */
 export const loadSeenGuideExplore = () => read<boolean>('seen-guide-explore', false)
 export const saveSeenGuideExplore = () => write('seen-guide-explore', true)
-/** 探索の灯り（新しいものの印）を、どの中身のときに明滅させたか。同じ中身のあいだは、もう明滅させない */
-export const loadMarkLit = () => read<string>('mark-lit', '')
-export const saveMarkLit = (sig: string) => write('mark-lit', sig)
 /** ホームの案内：まだ説明していないボタン（やさしく光らせて、ふれたときに説明する） */
 export const loadGuideLeft = () => read<string[] | null>('guide-left', null)
 export const saveGuideLeft = (keys: string[]) => write('guide-left', keys)

@@ -10,7 +10,7 @@ import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { fromStored, planTape, SENSE_ORDER, toStored, type Step } from './story'
 import { afterTape, newSig, nextHint, nextTopic, type Topic } from './finds'
-import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, loadMarkLit, saveMarkLit, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
@@ -526,11 +526,6 @@ function IconTapes() {
 }
 
 function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore, weatherOn, weather, weatherState, onWeather, onManual, glow, onGlowDone, cam, lastCam, onCam, ambientOn, onAmbient }: HomeProps) {
-  // 探索の灯り：中身が変わって最初に見せるときだけ、ゆっくり2回明滅させる（そのあとは灯ったまま）
-  const [markBlink] = useState(() => !!exploreNew && loadMarkLit() !== exploreNew)
-  useEffect(() => {
-    if (exploreNew) saveMarkLit(exploreNew)
-  }, [exploreNew])
   const sectionRef = useRef<HTMLElement>(null)
   const shelfRef = useRef<HTMLButtonElement>(null)
   const exploreRef = useRef<HTMLButtonElement>(null)
@@ -636,8 +631,8 @@ function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore
             onClick={tap('explore', onExplore)}
             aria-label={exploreNew ? '探索する（新しいものがありそう）' : undefined}
           >
-            {/* 屋根裏に、新しく見つけられる物があるとき、小さな灯り（開けて見つけたら消える）。中身が変わって最初のときだけ、ゆっくり2回明滅 */}
-            {exploreNew && <span className={`new-mark${markBlink ? ' blink' : ''}`} aria-hidden="true" />}
+            {/* 屋根裏に、新しく見つけられる物があるとき、小さな灯りがゆっくり明滅する（開けて見つけたら消える） */}
+            {exploreNew && <span className="new-mark" aria-hidden="true" />}
             <IconLantern />
             探索する
           </button>

@@ -3128,9 +3128,10 @@ html[data-turn='next'] * {
   top: -1px;
   right: 6px;
 }
-/* 中身が変わって最初のときだけ、ゆっくり2回明滅して、そのあとは灯ったまま */
-.new-mark.blink {
-  animation: lamp-blink 1.8s ease-in-out 0.8s 2 both;
+/* ランプのように、ゆっくり明滅し続ける */
+.new-mark,
+.explore-bubble.new .explore-mark {
+  animation: lamp-blink 2.4s ease-in-out infinite;
 }
 .explore-mark {
   top: 2px;
@@ -3143,8 +3144,9 @@ html[data-turn='next'] * {
 }
 @keyframes lamp-blink {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.15; }
+  50% { opacity: 0.2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .new-mark.blink { animation: none; }
+  .new-mark,
+  .explore-bubble.new .explore-mark { animation: none; }
 }
