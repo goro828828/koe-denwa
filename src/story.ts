@@ -19,6 +19,7 @@
 import type { ClipKind, Tape, TapeEvent } from './lib/store'
 import type { Sense } from './lib/store'
 import type { Topic } from './finds'
+import { hl } from './hint'
 import { agoLabel } from './lib/store'
 
 /** 前のテープを聞いたあとの言葉（実際に流れたものに合わせて、再生中に選ぶ） */
@@ -257,7 +258,7 @@ function tape1(c: TapeCtx, b: Band): Built {
       say([
         'あ、もうそろそろ終わりみたい。',
         '思ったより早いね。',
-        ...(c.explored ? [] : ['あ、そうそう。', 'その部屋、古いものがいろいろ置いてあるんだ。', '暇だったら、ちょっと見てみて。']),
+        ...(c.explored ? [] : ['あ、そうそう。', hl('その部屋、古いものがいろいろ置いてあるんだ。'), hl('暇だったら、ちょっと見てみて。')]),
         'ケースのカードに、ひとこと書いておいたから、あとで見てみて。',
         '今日は話せてよかった。',
         'また、なんでもない日に、再生して。',

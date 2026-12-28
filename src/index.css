@@ -362,6 +362,10 @@ select {
   filter: blur(2.2px);
   color: var(--on-sub);
 }
+/* 屋根裏（探索）につながる台詞は、ランプの色で（気づいてもらえるように。ほかの字幕と同じ大きさ・同じ動き） */
+.sub.hint .sub-text {
+  color: #f3c96b;
+}
 /* さらに前の一行は、上へ流れて消える（次の一行が来たら、取りのぞく） */
 .sub.gone {
   pointer-events: none;

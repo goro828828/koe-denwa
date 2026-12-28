@@ -11,6 +11,7 @@
  * 見つけた物は、探索の画面の右上の袋から、あとから見返せる
  */
 import type { Finds } from './lib/store'
+import { hl } from './hint'
 
 /** 写真（トランクから出てくる、だれかの何気ない日の写真。絵は public/photos/） */
 export type PhotoId = 'photo-dinner' | 'photo-birth' | 'photo-birthday' | 'photo-entrance' | 'photo-park' | 'photo-classroom' | 'photo-festival' | 'photo-way-home'
@@ -48,7 +49,7 @@ export const ITEMS: Item[] = [
     img: 'items/key.webp',
     found: ['鉛筆立ての底に、小さな鍵が入っていた。', '……どこの鍵だろう。'],
     told: ['あ、その鍵見つけたんだ。', '確かトランクの鍵だったと思うよ。'],
-    hint: { from: 2, lines: ['あ、そうだ。', '机の上に、鉛筆立てあるでしょ。', 'たしか底のほうに、小さい鍵が入ってたと思うんだよね。', 'まあ、気が向いたらでいいよ。'] },
+    hint: { from: 2, lines: ['あ、そうだ。', hl('机の上に、鉛筆立てあるでしょ。'), hl('たしか底のほうに、小さい鍵が入ってたと思うんだよね。'), 'まあ、気が向いたらでいいよ。'] },
   },
   {
     id: 'ticket',
@@ -77,7 +78,7 @@ export const ITEMS: Item[] = [
     paper: true,
     found: ['トランクのふたの裏に、手紙が一通はさまっていた。', '封は、まだ開いていない。'],
     told: ['手紙かあ。', '最近はあんまり書かなくなったな。'],
-    hint: { from: 6, lines: ['あ、そういえば。', 'トランクのふたの裏って、見たことある？', 'たまに、何かはさまってたりするんだよね。'] },
+    hint: { from: 6, lines: ['あ、そういえば。', hl('トランクのふたの裏って、見たことある？'), hl('たまに、何かはさまってたりするんだよね。')] },
   },
   {
     id: 'stamp',

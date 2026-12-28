@@ -3,6 +3,7 @@ import type { Step } from './story'
 import { fmtDate, loadVoice, returnClip, type Clip, type ClipKind, type InputMode, type Tape } from './lib/store'
 import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
+import { hintLine } from './hint'
 
 export interface TakenClip {
   kind: ClipKind
@@ -36,7 +37,7 @@ const TEXT_MAX = 140
  * cue：巻き戻しを待つ／rewinding：巻き戻し中／past：前のテープを再生中／ended：テープの終わり
  */
 /** 字幕の一行。role：gone（上へ消える）／prev（ひとつ前）／now（今）／after・after2（巻き戻したときの、この先の言葉） */
-type Line = { id: number; text: string; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
+type Line = { id: number; text: string; hint?: boolean; role?: 'gone' | 'prev' | 'now' | 'after' | 'after2' }
 
 type Side = 'left' | 'right'
 /** 色が一周して満ちるまでの時間（早送りは固定になる・巻き戻しは効きはじめる） */
@@ -250,9 +251,9 @@ export function Player({
     const show = () => {
       maxPos = Math.max(maxPos, pos)
       const out: Line[] = []
-      for (let i = Math.max(segStart, pos - 2); i <= pos; i++) out.push({ id: i, text: seg[i], role: i === pos ? 'now' : i === pos - 1 ? 'prev' : 'gone' })
+      for (let i = Math.max(segStart, pos - 2); i <= pos; i++) out.push({ id: i, ...hintLine(seg[i]), role: i === pos ? 'now' : i === pos - 1 ? 'prev' : 'gone' })
       // 巻き戻したときは、もう聞いたこの先の言葉を、下にぼんやり残す
-      for (let i = pos + 1; i <= Math.min(maxPos, pos + 2); i++) out.push({ id: i, text: seg[i], role: i === pos + 1 ? 'after' : 'after2' })
+      for (let i = pos + 1; i <= Math.min(maxPos, pos + 2); i++) out.push({ id: i, ...hintLine(seg[i]), role: i === pos + 1 ? 'after' : 'after2' })
       setLines(out)
       setTapeDone(sumSec(seg.slice(0, pos)) + extra)
     }
@@ -441,7 +442,7 @@ export function Player({
           break
         }
       }
-      setLines(qi >= 0 ? [{ id: qi, text: seg[qi], role: 'now' }] : [{ id: n++, text: `「${fallback}」`, role: 'now' }])
+      setLines(qi >= 0 ? [{ id: qi, ...hintLine(seg[qi]), role: 'now' }] : [{ id: n++, text: `「${fallback}」`, role: 'now' }])
     }
 
     // 前のテープの答えを流す
@@ -990,7 +991,7 @@ function Subtitles({ lines }: { lines: Line[] }) {
               if (el) els.current.set(l.id, el)
               else els.current.delete(l.id)
             }}
-            className={`sub ${role}`}
+            className={`sub ${role}${l.hint ? ' hint' : ''}`}
             aria-hidden={role !== 'now' || undefined}
           >
             <span className="sub-text">{l.text}</span>
