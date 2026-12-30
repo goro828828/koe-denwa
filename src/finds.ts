@@ -15,9 +15,9 @@ import { hl } from './hint'
 
 /** 写真（トランクから出てくる、だれかの何気ない日の写真。絵は public/photos/） */
 export type PhotoId = 'photo-dinner' | 'photo-birth' | 'photo-birthday' | 'photo-entrance' | 'photo-park' | 'photo-classroom' | 'photo-festival' | 'photo-way-home'
-export type ItemId = 'key' | 'ticket' | PhotoId | 'letter' | 'stamp' | 'marble' | 'coin' | 'eraser'
+export type ItemId = 'key' | 'ticket' | PhotoId | 'letter' | 'stamp' | 'marble' | 'coin' | 'eraser' | 'shiori'
 /** 小物が入っている場所（探索でふれる物） */
-export type ItemPlace = 'cup' | 'trunk' | 'drawer'
+export type ItemPlace = 'cup' | 'trunk' | 'drawer' | 'books'
 
 export interface Item {
   id: ItemId
@@ -109,6 +109,15 @@ export const ITEMS: Item[] = [
     told: ['あ、その消しゴム。', 'ケースがぼろぼろになるまで、ずっと使ってたんだよね。'],
   },
   {
+    id: 'shiori',
+    name: '遠足と修学旅行のしおり',
+    place: 'books',
+    img: 'items/shiori.webp',
+    flat: true,
+    found: ['紙の束のあいだに、しおりが何冊かはさまっていた。', '遠足と、修学旅行と、林間学校の。'],
+    told: ['あ、そのしおり見つけたんだ。', '遠足とか修学旅行のとき、配られたやつだよね。', 'そっちでは、まだどこかに取ってある？', 'まあ、もう捨てちゃっててもいいんだけどね。'],
+  },
+  {
     id: 'coin',
     name: '古い五円玉',
     place: 'trunk',
@@ -147,6 +156,7 @@ export function newPlaces(f: Finds, now = new Date()): ItemPlace[] {
   if (findAt(f, 'cup', now)) out.push('cup')
   if (f.found.key && findAt(f, 'trunk', now)) out.push('trunk')
   if (findAt(f, 'drawer', now)) out.push('drawer')
+  if (findAt(f, 'books', now)) out.push('books')
   return out
 }
 

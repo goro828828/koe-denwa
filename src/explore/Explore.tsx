@@ -14,13 +14,14 @@ const LINES: Record<Thing, string[]> = {
   trunk: [],
   drawer: [],
   lamp: [],
+  books: [],
 }
 /** ランタン：つけたとき・消したとき */
 const LAMP_LINES = { on: ['……あかりが、ついた。'], off: ['あかりを、消した。'] }
 /** 一度に、ふれられる物は4つまで（部屋に入るたびに選びなおす） */
 const MAX_THINGS = 4
 /** 鍵を見つけたあとに、入るたびに入れかわる物（ラジカセはいつも。トランクは、その日の物が入っていれば必ず） */
-const ROTATE: Thing[] = ['fan', 'lamp', 'drawer', 'trunk']
+const ROTATE: Thing[] = ['fan', 'lamp', 'drawer', 'trunk', 'books']
 /**
  * 部屋に入ったときに、ふれられる物を選ぶ。
  * 鉛筆立ての鍵をまだ見つけていないあいだ（はじめての探索）：扇風機・ランタン・ラジカセ・鉛筆立て（鍵）。鍵をとると、トランクが開けられるようになる。
@@ -168,6 +169,14 @@ export function Explore({
         scene.current?.setEnabled('trunk', true)
         scene.current?.setMarked('trunk', true)
       }
+      return
+    }
+    // 積んである紙の束：しおりがはさまっていれば見つかる。見つけたあとは、ひとことだけ
+    if (thing === 'books') {
+      const item = findAt(f, 'books')
+      scene.current?.setMarked('books', false)
+      if (item) showFound(item)
+      else say(['古い教科書と、紙の束が積んである。'])
       return
     }
     if (thing === 'lamp') {

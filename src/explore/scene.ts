@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { preloaded } from './preload'
 
 export type ExploreTime = 'morning' | 'noon' | 'evening' | 'night'
-export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer' | 'lamp'
+export type Thing = 'fan' | 'radio' | 'cup' | 'trunk' | 'drawer' | 'lamp' | 'books'
 export type MountOpts = { time: ExploreTime; base: string; onReady?: () => void; /** 模型が読めなかったとき */ onFail?: (why: string) => void; onProgress?: (p: number) => void; onTouch?: (thing: Thing) => void; onFocus?: (thing: Thing | null) => void; /** ふれられる物（はじめ）。ないときは扇風機とラジカセ */ enabled?: Thing[]; /** 新しく見つけられる物がある場所（吹き出しに赤い「！」） */ marked?: Thing[]; /** 窓の外の天気（ホームと同じ。晴れ・くもり・雨・雪。null は晴れと同じ） */ sky?: string | null }
 /** mount の返り値：片づけ（dispose）と、寄ったカメラを引いてもどす（unfocus） */
 export type Mounted = { dispose: () => void; unfocus: () => void; setEnabled: (thing: Thing, on: boolean) => void; /** 吹き出しの赤い「！」をつける／消す */ setMarked: (thing: Thing, on: boolean) => void; /** トランクのふた・引き出しを開ける／閉める */ setOpen: (thing: Thing, open: boolean) => void; /** 鍵がかかっていて、がたっと揺れる */ shake: (thing: Thing) => void; /** 窓の外の天気を変える */ setSky: (sky: string | null) => void }
@@ -388,6 +388,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
     drawer: { obj: () => drawer, y: 0.0, w: 0.24, h: 0.2, fill: 0.62 },
     radio: { obj: () => radio, y: 0.07, w: 0.24, h: 0.15, fill: 0.62 },
     lamp: { obj: () => lampObj, y: 0.3, w: 0.16, h: 0.5, fill: 0.55 },
+    books: { obj: () => books, y: 0.08, w: 0.24, h: 0.17, fill: 0.55 },
   }
   // 物が、画面の縦横どちらにも fill の割合で収まる距離
   function focusDist(f) {
@@ -548,6 +549,15 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   drawer.add(drawerHit)
   touchables.push({ thing: 'drawer', obj: drawerHit })
 
+  // ── 右手前の、紙の束や本が積んであるところ（部屋の模型のまま）。中に、学校のしおりがはさまっている ──
+  const books = new THREE.Group()
+  books.position.set(0.43, FLOOR, 0.6)
+  scene.add(books)
+  const booksHit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.24), new THREE.MeshBasicMaterial({ visible: false }))
+  booksHit.position.y = 0.085
+  books.add(booksHit)
+  touchables.push({ thing: 'books', obj: booksHit })
+
   // 開け閉め（0〜1 を、ゆっくり追いかける）と、鍵がかかっているときの揺れ
   const openness = { trunk: 0, drawer: 0 }, openTo = { trunk: 0, drawer: 0 }
   const shakeT0 = { trunk: -1, drawer: -1 }
@@ -556,7 +566,7 @@ export function mount(host: HTMLElement, opts: MountOpts): Mounted {
   const enabled = new Set(opts.enabled ?? ['fan', 'radio'])
 
   // ── 吹き出し：ふれられる物の上に、小さな「…」の吹き出しが浮かぶ。吹き出しにふれても、物にふれたのと同じ ──
-  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' }, trunk: { obj: trunk, y: 0.3, label: 'トランクにふれる' }, drawer: { obj: drawer, y: 0.1, label: '机の引き出しにふれる' }, lamp: { obj: lampObj, y: 0.62, label: 'ランタンにふれる' } }
+  const BUBBLE = { fan: { obj: fan, y: 0.4, label: '扇風機にふれる' }, radio: { obj: radio, y: 0.2, label: 'ラジカセにふれる' }, cup: { obj: pencil, y: 0.11, label: '鉛筆立てにふれる' }, trunk: { obj: trunk, y: 0.3, label: 'トランクにふれる' }, drawer: { obj: drawer, y: 0.1, label: '机の引き出しにふれる' }, lamp: { obj: lampObj, y: 0.62, label: 'ランタンにふれる' }, books: { obj: books, y: 0.22, label: '積んである紙の束にふれる' } }
   const bubbles = Object.entries(BUBBLE).map(([thing, b]) => {
     const el = document.createElement('button')
     el.type = 'button'
