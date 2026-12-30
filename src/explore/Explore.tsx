@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, playSfx, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
 import { findable, findAt, ITEMS, newPlaces, type Item } from '../finds'
-import { loadFinds, saveFinds } from '../lib/store'
+import { loadExploreVisits, saveExploreVisits, loadFinds, saveFinds } from '../lib/store'
 import { ItemPic, picKind } from '../ItemIcon'
 import { FoundList } from '../FoundList'
 
@@ -20,17 +20,27 @@ const LINES: Record<Thing, string[]> = {
 const LAMP_LINES = { on: ['……あかりが、ついた。'], off: ['あかりを、消した。'] }
 /** 一度に、ふれられる物は4つまで（部屋に入るたびに選びなおす） */
 const MAX_THINGS = 4
-/** 鍵を見つけたあとに、入るたびに入れかわる物（ラジカセはいつも。トランクは、その日の物が入っていれば必ず） */
-const ROTATE: Thing[] = ['fan', 'lamp', 'drawer', 'trunk', 'books']
+/** 鍵を見つけたあとに、入るたびに入れかわる物（扇風機かランタンは、その回にふれられるほうだけ） */
+const ROTATE: Thing[] = ['drawer', 'trunk', 'books']
 /**
- * 部屋に入ったときに、ふれられる物を選ぶ。
- * 鉛筆立ての鍵をまだ見つけていないあいだ（はじめての探索）：扇風機・ランタン・ラジカセ・鉛筆立て（鍵）。鍵をとると、トランクが開けられるようになる。
- * 鍵を見つけたあと：ラジカセと、新しい物が入っている場所（トランク・引き出し）を先に入れて、残りを上の物からランダムに。4つまで
+ * 扇風機とランタンは、どちらか片方しかふれられない。ホームから屋根裏に入るたびに、交互に入れかわる
+ * （はじめては扇風機。入った回数を残しておき、次に入ったときはランタン）
+ */
+function plainThing(): Thing {
+  const n = loadExploreVisits()
+  saveExploreVisits(n + 1)
+  return n % 2 === 0 ? 'fan' : 'lamp'
+}
+/**
+ * 部屋に入ったときに、ふれられる物を選ぶ（4つまで）。
+ * 鉛筆立ての鍵をまだ見つけていないあいだ（はじめての探索）：扇風機かランタン（交互）・ラジカセ・鉛筆立て（鍵）。鍵をとると、トランクが開けられるようになる。
+ * 鍵を見つけたあと：ラジカセと、扇風機かランタン（交互）と、新しい物が入っている場所を先に入れて、残りを引き出し・トランク・紙の束からランダムに。4つまで
  */
 function pickThings(): Thing[] {
   const f = loadFinds()
-  if (!f.found.key) return ['fan', 'lamp', 'radio', 'cup']
-  const out: Thing[] = ['radio', ...(newPlaces(f) as Thing[])]
+  const plain = plainThing()
+  if (!f.found.key) return [plain, 'radio', 'cup']
+  const out: Thing[] = ['radio', plain, ...(newPlaces(f) as Thing[])]
   const rest = ROTATE.filter((t) => !out.includes(t)).sort(() => Math.random() - 0.5)
   while (out.length < MAX_THINGS && rest.length) out.push(rest.shift()!)
   return out.slice(0, MAX_THINGS)

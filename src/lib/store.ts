@@ -174,6 +174,9 @@ export const saveAmbientOn = (on: boolean) => write('ambient-on', on)
 export const loadWeatherOn = () => read<boolean>('weather-on', true)
 export const saveWeatherOn = (on: boolean) => write('weather-on', on)
 export const saveTapes = (t: Tape[]) => write('tapes', t)
+/** 屋根裏に入った回数（扇風機とランタンを、入るたびに交互にふれられるようにする） */
+export const loadExploreVisits = () => read<number>('explore-visits', 0)
+export const saveExploreVisits = (n: number) => write('explore-visits', n)
 /** 屋根裏の小物：見つけた日時・テープで話したもの・テープで匂わせたもの（中身は src/finds.ts） */
 export interface Finds {
   found: Record<string, string>
