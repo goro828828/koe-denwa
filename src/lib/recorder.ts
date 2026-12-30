@@ -9,6 +9,31 @@ export const AMBIENT_SEC = 5
 export const canRecord = () =>
   typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
 
+/** LINE・Instagram などのアプリの中のブラウザ（マイクを使わせないことが多い）なら、その名前 */
+export function inAppBrowser(ua = navigator.userAgent): string | null {
+  const list: [RegExp, string][] = [
+    [/\bLine\//i, 'LINE'],
+    [/Instagram/i, 'Instagram'],
+    [/FBAN|FBAV|FB_IAB/i, 'Facebook'],
+    [/Twitter/i, 'X'],
+    [/musical_ly|BytedanceWebview|TikTok/i, 'TikTok'],
+    [/MicroMessenger/i, 'WeChat'],
+  ]
+  return list.find(([re]) => re.test(ua))?.[1] ?? null
+}
+
+/** 録音できなかったとき、どうすれば声で話せるかの案内（画面の下に小さく出す） */
+export function micHelp(err?: unknown): string {
+  const app = inAppBrowser()
+  if (app) return `${app}の中では、録音できないことがあります。Safari や Chrome で開くと、声で話せます`
+  if (!canRecord()) return 'このブラウザでは録音ができません。Safari や Chrome で開くと、声で話せます'
+  const name = (err as { name?: string } | undefined)?.name
+  if (name === 'NotAllowedError' || name === 'SecurityError')
+    return 'マイクが許可されていません。ブラウザの設定で、このページのマイクを許可すると、声で話せます'
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'マイクが見つかりませんでした。マイクのある端末なら、声で話せます'
+  return '録音をはじめられませんでした。Safari や Chrome で開きなおすと、声で話せることがあります'
+}
+
 /** 端末が対応している形式を選ぶ（iPhone の Safari は mp4、ほかは webm が多い） */
 function pickType(): string | undefined {
   for (const t of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg']) {

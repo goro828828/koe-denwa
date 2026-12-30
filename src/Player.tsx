@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Step } from './story'
 import { fmtDate, loadVoice, returnClip, type Clip, type ClipKind, type InputMode, type Tape } from './lib/store'
-import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, startRecording, type Recording } from './lib/recorder'
+import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, micHelp, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 import { hintLine } from './hint'
 
@@ -149,6 +149,8 @@ export function Player({
     setCam({ t: `translate(${cx - s * px}px, ${cy - s * py}px) scale(${s})`, x: cx + L, y: cy + T })
   }, [focus])
   const [switchNote, setSwitchNote] = useState('')
+  // 録音できなかったわけと、どうすれば声で話せるか（文字で書いているあいだ、下に出しておく）
+  const [micNote, setMicNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [mode, setModeRaw] = useState<Mode>(armed ? 'ready' : 'playing')
   // 一時停止：止めているあいだにテープの中で変わった状態は、再開したときに反映する
@@ -343,6 +345,7 @@ export function Player({
           resumeAt.current = si > 0 && steps[si - 1].kind === 'say' ? si - 1 : si
           // 声で答えるつもりでも、マイクが使えないなら、文字に切り替える
           if (!canRecord() && inputRef.current === 'voice') {
+            setMicNote(micHelp())
             onInputRef.current('text')
             inputRef.current = 'text'
             if (!toldNoMic) await say(NO_MIC)
@@ -519,7 +522,8 @@ export function Player({
       rec.current = null
       clunk()
       press(v)
-    } catch {
+    } catch (e) {
+      setMicNote(micHelp(e))
       press('nomic')
     }
   }
@@ -546,6 +550,7 @@ export function Player({
     }
     onInput('voice')
     setSwitchNote('')
+    setMicNote('')
     void askMic()
   }
   useEffect(() => {
@@ -718,7 +723,7 @@ export function Player({
           ? '一時停止中。▶ で続きから'
           : '一時停止中。▶ で続きから。取り出しても、あとで続きから聴ける'
       : writing
-        ? '書いたら「届ける」。書かずに進むなら ▶'
+        ? micNote || '書いたら「届ける」。書かずに進むなら ▶'
       : mode === 'waiting'
       ? ambient
         ? '● 録音を押して、まわりの音を5秒入れる'
