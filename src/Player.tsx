@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Step } from './story'
-import { fmtDate, loadVoice, markTip, tipSeen, returnClip, type Clip, type ClipKind, type InputMode, type Tape } from './lib/store'
+import { fmtDate, loadVoice, returnClip, type Clip, type ClipKind, type InputMode, type Tape } from './lib/store'
 import { AMBIENT_SEC, askMic, canRecord, MAX_SEC, micHelp, startRecording, type Recording } from './lib/recorder'
 import { clunk, rewind, setHiss, startHiss, stopHiss } from './lib/sound'
 import { hintLine } from './hint'
@@ -118,13 +118,36 @@ export function Player({
     onInputRef.current = onInput
   }, [onInput])
   const [answer, setAnswer] = useState('')
-  // 答え方を教えるとき、そのボタン（録音・答え方の切り替え）を、ランプの色でそっと光らせる（画面は暗くしない）
+  // カメラワーク：答え方を教えるとき、ラジカセのボタンに寄る
   const [focus, setFocus] = useState<'rec' | 'toggle' | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
-  // ボタンのそばに一度だけ出す、短い案内（再生・録音・早送り）
-  const [tip, setTip] = useState<'play' | 'rec' | 'ff' | null>(armed && !tipSeen('play') ? 'play' : null)
-  // 早送りは、テープが回りはじめて少ししてから、一度だけ ▶▶ のそばに出す（しばらくすると消える）
-  const ffTipped = useRef(tipSeen('ff'))
+  const [cam, setCam] = useState<{ t: string; x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const sec = sectionRef.current
+    if (!focus || !sec) {
+      setCam(null)
+      return
+    }
+    const el = sec.querySelector<HTMLElement>(focus === 'rec' ? '.key.rec' : '.input-toggle')
+    if (!el) return
+    // 寄る前の位置で測る（section の左上を原点に）。
+    // 前の寄りから引いている途中でも正しく測れるように、今の拡大率で割り戻す
+    const sr = sec.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const m = new DOMMatrixReadOnly(getComputedStyle(sec).transform === 'none' ? undefined : getComputedStyle(sec).transform)
+    const k = m.a || 1
+    const px = (r.left + r.width / 2 - sr.left) / k
+    const py = (r.top + r.height / 2 - sr.top) / k
+    const W = sec.offsetWidth
+    const H = sec.offsetHeight
+    const L = sr.left - m.e
+    const T = sr.top - m.f
+    const s = focus === 'rec' ? 2.1 : 2.4
+    // 寄ったあと、ボタンが画面のどこに来るか（字幕は、その反対側に出す）
+    const cx = W / 2
+    const cy = H * (focus === 'rec' ? 0.42 : 0.34)
+    setCam({ t: `translate(${cx - s * px}px, ${cy - s * py}px) scale(${s})`, x: cx + L, y: cy + T })
+  }, [focus])
   const [switchNote, setSwitchNote] = useState('')
   // 録音できなかったわけと、どうすれば声で話せるか（文字で書いているあいだ、下に出しておく）
   const [micNote, setMicNote] = useState('')
@@ -147,9 +170,15 @@ export function Player({
   const [go, setGo] = useState(!armed)
   useEffect(() => {
     if (!armed) return
-    // カセットが差し込まれて、カチッ。あとは ▶ を押してもらう（押すと、そのまま1本目がはじまる）
     const a = window.setTimeout(() => clunk(), 1100)
-    return () => window.clearTimeout(a)
+    const b = window.setTimeout(() => {
+      setMode('playing')
+      setGo(true)
+    }, 2000)
+    return () => {
+      window.clearTimeout(a)
+      window.clearTimeout(b)
+    }
   }, [armed])
   const [ambient, setAmbient] = useState(false)
   const [fastOn, setFastOn] = useState(false)
@@ -198,16 +227,11 @@ export function Player({
     const wait = (ms: number, rewindable = false) =>
       new Promise<boolean>((resolve) => {
         let rest = ms
-        // 実際に過ぎた時間で数える（端末が忙しくてタイマーが遅れても、字幕がゆっくりになりすぎないように）
-        let last = performance.now()
         const tick = () => {
           if (dead.current) return
-          const now = performance.now()
-          const dt = Math.min(250, now - last)
-          last = now
           if (pausedRef.current) return void window.setTimeout(tick, 50)
           if (rewindable && rewindReq.current) return resolve(true)
-          rest -= fast.current ? dt * FF_RATE : dt
+          rest -= fast.current ? 50 * FF_RATE : 50
           if (rest <= 0) resolve(false)
           else window.setTimeout(tick, 50)
         }
@@ -281,11 +305,19 @@ export function Player({
         const step = steps[si]
         if (step.kind === 'say') {
           resumeAt.current = si
-          // 話しているあいだ、そのボタンを光らせる
-          if (step.focus) setFocus(step.focus)
+          // カメラが、そのボタンへ寄る（言い終わったら、引く）
+          if (step.focus) {
+            setFocus(step.focus)
+            await wait(900)
+          }
           // 答え方が文字のときは、文字向けの言い方にする（「録って」と頼まない）
           await say(inputRef.current === 'text' && step.textLines ? step.textLines : step.lines)
-          if (step.focus) setFocus(null)
+          if (step.focus) {
+            await wait(400)
+            setFocus(null)
+            // 引ききってから、次へ（次にまた寄るときに、引いている途中の位置で測らないように）
+            await wait(1300)
+          }
         }
         else if (step.kind === 'listen') {
           // 聴きなおし：問いのところで、そのときに残した答え（声・文字）を流す。何も録らない
@@ -323,8 +355,6 @@ export function Player({
           hiss(false)
           setAmbient(!!step.ambient)
           let r: ListenResult | 'rewind'
-          // はじめての問いかけ：録音ボタンのそばに、ひとことだけ
-          if (!replay && inputRef.current === 'voice' && !tipSeen('rec')) setTip('rec')
           for (;;) {
             setAnswer('')
             setMode('waiting')
@@ -343,11 +373,7 @@ export function Player({
               hiss(false)
               continue
             }
-            if (r !== 'rewind') {
-              setTip((t) => (t === 'rec' ? null : t))
-              if (r) markTip('rec')
-              break
-            }
+            if (r !== 'rewind') break
             // 問いかけを、もう一度聞く（最後の2行を流しなおして、また録音を待つ）
             hiss(true)
             await windBack(seg.length - 2)
@@ -488,9 +514,6 @@ export function Player({
       // まわりの音は5秒、答えは10秒まで
       recMax.current = ambient ? AMBIENT_SEC : MAX_SEC
       const r = await startRecording(recMax.current)
-      // 録音がはじまったら、録音の案内は消す（もう出さない）
-      setTip((t) => (t === 'rec' ? null : t))
-      markTip('rec')
       clunk()
       rec.current = r
       setLeft(recMax.current)
@@ -574,13 +597,7 @@ export function Player({
     [],
   )
   const onPlay = () => {
-    if (mode === 'ready') {
-      clunk()
-      markTip('play')
-      setTip(null)
-      setMode('playing')
-      setGo(true)
-    } else if (mode === 'waiting') {
+    if (mode === 'waiting') {
       clunk()
       press(null)
     } else if (mode === 'past' && pastHint) press(null)
@@ -695,22 +712,6 @@ export function Player({
     return () => window.clearTimeout(t)
   }, [remain, remainTarget])
 
-  useEffect(() => {
-    if (ffTipped.current || mode !== 'playing' || replay) return
-    const a = window.setTimeout(() => {
-      ffTipped.current = true
-      markTip('ff')
-      setTip('ff')
-    }, 12000)
-    return () => window.clearTimeout(a)
-  }, [mode, replay])
-  useEffect(() => {
-    if (tip !== 'ff') return
-    if (fastOn || mode !== 'playing') return setTip(null)
-    const a = window.setTimeout(() => setTip(null), 6000)
-    return () => window.clearTimeout(a)
-  }, [tip, fastOn, mode])
-
   const running = mode === 'playing' || mode === 'recording' || mode === 'past' || mode === 'rewinding'
   const writing = mode === 'waiting' && input === 'text'
   const hint = switchNote
@@ -724,11 +725,9 @@ export function Player({
       : writing
         ? micNote || '書いたら「届ける」。書かずに進むなら ▶'
       : mode === 'waiting'
-      ? tip === 'rec'
-        ? ''
-        : ambient
-          ? '● 録音で、まわりの音を5秒'
-          : '● 録音で答える（10秒まで）・◀◀ もう一度聞く'
+      ? ambient
+        ? '● 録音を押して、まわりの音を5秒入れる'
+        : '● 録音を押して、答える（10秒まで）　◀◀ 聞きなおす'
       : mode === 'recording'
         ? `${ambient ? 'まわりの音を録音中' : '録音中'}……あと ${Math.ceil(left)} 秒（■ 停止で止まる）`
         : mode === 'cue'
@@ -742,14 +741,15 @@ export function Player({
                   ? '早送り中……そのまま押していると、固定'
                   : charge === 'left'
                     ? 'そのまま押していて……'
-                    : ''
+                    : '左を長押しで巻き戻し・右で早送り・■ で一時停止'
               : ''
 
+  const nowText = lines.find((l) => l.role === 'now')?.text ?? lines[lines.length - 1]?.text ?? ''
   return (
     <>
     {/* 寄ったときに、大きくなった画面がはみ出してページごと広がらないように、枠で切りとる */}
     <div className="player-frame">
-    <section ref={sectionRef} className="scene player real">
+    <section ref={sectionRef} className={`scene player real${cam ? ' zoomed' : ''}`} style={cam ? { transform: cam.t } : undefined}>
       <header className="player-head">
         <span className="head-left">
         <span>ECHO　{index}本目{replay ? '（聴きなおし）' : ''}</span>
@@ -757,7 +757,7 @@ export function Player({
         {!replay && (
         <button
           type="button"
-          className={`input-toggle ${input}${focus === 'toggle' ? ' point' : ''}`}
+          className={`input-toggle ${input}`}
           onClick={toggleInput}
           disabled={mode === 'recording'}
           aria-label={input === 'voice' ? '答え方：声。押すと、文字で答える' : '答え方：文字。押すと、声で答える'}
@@ -860,11 +860,6 @@ export function Player({
         </div>
       ) : (
         <div className="keys" role="group" aria-label="ラジカセのボタン">
-          {tip && (
-            <p key={tip} className={`key-tip at-${tip}`} aria-live="polite">
-              {tip === 'play' ? 'テープを再生してみよう' : tip === 'rec' ? '押して、話してみて（10秒まで）' : '長押しで、早送り'}
-            </p>
-          )}
           <button type="button" className={`key${mode === 'cue' ? ' ready' : ''}${charge === 'left' ? ' charge' : ''}${hold === 'left' ? ' down held' : ''}`} onClick={onRewind} disabled={mode !== 'cue' && mode !== 'playing' && mode !== 'waiting' && mode !== 'rewinding'}>
 <svg className="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <circle cx="50" cy="50" r="36" pathLength="100" transform="rotate(-90 50 50)" />
@@ -872,7 +867,7 @@ export function Player({
             <span className="key-icon">◀◀</span>
             <span className="key-label">巻き戻し</span>
           </button>
-          <button type="button" className={`key${mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}`} onClick={onPlay} disabled={!(mode === 'ready' || mode === 'waiting' || (mode === 'past' && pastHint))}>
+          <button type="button" className={`key${mode === 'waiting' || (mode === 'past' && pastHint) ? ' ready' : ''}`} onClick={onPlay} disabled={!(mode === 'waiting' || (mode === 'past' && pastHint))}>
             <span className="key-icon">▶</span>
             <span className="key-label">{mode === 'waiting' ? '答えずに進む' : '再生'}</span>
           </button>
@@ -892,7 +887,7 @@ export function Player({
             <span className="key-icon">▶▶</span>
             <span className="key-label">早送り</span>
           </button>
-          <button type="button" className={`key rec${mode === 'waiting' && !writing ? ' ready' : ''}${mode === 'recording' ? ' down' : ''}${focus === 'rec' ? ' point' : ''}`} onClick={() => void onRec()} disabled={mode !== 'waiting' || writing}>
+          <button type="button" className={`key rec${mode === 'waiting' && !writing ? ' ready' : ''}${mode === 'recording' ? ' down' : ''}`} onClick={() => void onRec()} disabled={mode !== 'waiting' || writing}>
             <span className="key-icon">●</span>
             <span className="key-label">録音</span>
           </button>
@@ -904,6 +899,17 @@ export function Player({
       )}
     </section>
     </div>
+    {/* 寄っているあいだ：まわりを暗くして、ボタンのところだけ明るく。言葉は、寄った画面の上に字幕で */}
+    <div
+      className={`focus-dim${cam ? ' on' : ''}`}
+      style={cam ? { background: `radial-gradient(circle at ${cam.x}px ${cam.y}px, transparent 0, transparent ${focus === 'rec' ? 70 : 64}px, rgba(5, 5, 8, 0.72) ${focus === 'rec' ? 130 : 118}px)` } : undefined}
+      aria-hidden="true"
+    />
+    {cam && (
+      <p key={nowText} className="focus-caption" style={{ top: focus === 'rec' ? '64%' : '56%' }} aria-hidden="true">
+        {nowText}
+      </p>
+    )}
     </>
   )
 }

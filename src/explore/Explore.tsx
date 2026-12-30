@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fanOn, loadFanSound, playSfx, radioOn } from './fanSound'
 import type { ExploreTime, Mounted, Thing } from './scene'
 import { findable, findAt, ITEMS, newPlaces, type Item } from '../finds'
-import { loadExploreVisits, saveExploreVisits, loadFinds, saveFinds, markTip, tipSeen } from '../lib/store'
+import { loadExploreVisits, saveExploreVisits, loadFinds, saveFinds } from '../lib/store'
 import { ItemPic, picKind } from '../ItemIcon'
 import { FoundList } from '../FoundList'
 
@@ -166,10 +166,6 @@ export function Explore({
     say(item.found, true)
   }
   const onTouch = (thing: Thing) => {
-    if (moveTip) {
-      markTip('explore-move')
-      setMoveTip(false)
-    }
     if (!touched.current.includes(thing)) touched.current.push(thing)
     if (found || bag || askRef.current !== 'off') return
     const f = loadFinds()
@@ -245,17 +241,6 @@ export function Explore({
   // カメラが物に寄っているか（寄っているときの「もどる」は、カメラを引くだけ）
   const [focus, setFocus] = useState<Thing | null>(null)
   const scene = useRef<Mounted | null>(null)
-  // 操作の案内は、はじめてのあいだだけ。物にふれたら（寄ったところから引いてもどったら）、もう出さない
-  const [moveTip, setMoveTip] = useState(() => !tipSeen('explore-move'))
-  const [backTip, setBackTip] = useState(() => !tipSeen('explore-back'))
-  const wasFocused = useRef(false)
-  useEffect(() => {
-    if (focus) wasFocused.current = true
-    else if (wasFocused.current && backTip) {
-      markTip('explore-back')
-      setBackTip(false)
-    }
-  }, [focus, backTip])
   const touchRef = useRef(onTouch)
   touchRef.current = onTouch
 
@@ -416,7 +401,7 @@ export function Explore({
           </div>
         </div>
       )}
-      {ready && !bag && (focus ? backTip : moveTip) && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわして、気になる物にふれてみて'}</p>}
+      {ready && !bag && <p className="explore-hint">{focus ? 'なにもないところにふれると、引いてもどる' : '指でまわす・ふたつの指で寄る・吹き出しや物にふれる'}</p>}
     </section>
   )
 }

@@ -10,7 +10,7 @@ import { preloadExplore } from './explore/preload'
 import { ambientPlan, setAmbientLevel, startAmbient, stopAmbient } from './lib/ambient'
 import { fromStored, planTape, SENSE_ORDER, toStored, type Step } from './story'
 import { afterTape, newSig, nextHint, nextTopic, type Topic } from './finds'
-import { clearAll, loadFinds, markTip, tipSeen, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
+import { clearAll, loadFinds, saveFinds, eventFor, fmtDate, labelDate, loadInputMode, loadGuideLeft, loadSuspended, saveSuspended, type Suspended, loadSeenGuide, loadSeenGuideExplore, saveGuideLeft, loadSeenIntro, loadTapes, loadVoice, loadAmbientOn, loadWeatherOn, newId, saveAmbientOn, pickReturn, saveInputMode, saveSeenGuide, saveSeenGuideExplore, saveSeenIntro, saveTapes, saveVoice, saveWeatherOn, takeStartDone, TEST, type Clip, type InputMode, type Tape } from './lib/store'
 import { audioCtx, wakeAudio } from './lib/sound'
 import { WEATHERS, weatherHere, windyNow } from './lib/weather'
 
@@ -540,11 +540,7 @@ function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore
   const [tour, setTour] = useState<GuideKey[] | null>(null)
   useEffect(() => {
     if (!glow.length) return
-    // 1本目のあとに寄って案内するのは、屋根裏（探索する）だけ。テープの束は開いたときに、説明書は案内しない（知りたい人が開く）
-    const t = window.setTimeout(() => {
-      if (glow.includes('explore')) setTour(['explore'])
-      else onGlowDone(glow)
-    }, 2600)
+    const t = window.setTimeout(() => setTour((['tapes', 'explore', 'manual'] as GuideKey[]).filter((k) => glow.includes(k))), 2600)
     return () => window.clearTimeout(t)
   }, [glow.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const [tip, setTip] = useState<GuideKey | null>(null)
@@ -656,7 +652,7 @@ function Home({ count, justSaved, resume, exploreNew, onPlay, onTapes, onExplore
           sectionRef={sectionRef}
           onCam={onCam}
           onEnd={() => {
-            onGlowDone(glow)
+            onGlowDone(tour)
             setTour(null)
             onCam(null)
           }}
@@ -975,9 +971,11 @@ function Done({ tape, weatherOn, onSave }: { tape: Tape; weatherOn: boolean; onS
   return (
     <section className="scene done">
       <p className="done-lead">
-        ラベルに、今日の日付。
+        テープを取り出すと、ラベルに今日の日付。
         <br />
         カードには、見覚えのある字で一行だけ。
+        <br />
+        残りは、自分で書く。
       </p>
       <Label tape={tape} weather={weather} note={note.trim()} />
       <div className="label-form">
@@ -1017,11 +1015,6 @@ function Tapes({ tapes, initial, onBack, onIntro, onReplay, onClear }: { tapes: 
   const sorted = useMemo(() => [...tapes].reverse(), [tapes])
   const [open, setOpen] = useState<string | undefined>(initial)
   const current = sorted.find((t) => t.id === open)
-  // はじめて束を開いたときだけ、一行の案内（背にふれて、テープを開いたら、もう出さない）
-  const [tapesTip] = useState(() => !tipSeen('tapes'))
-  useEffect(() => {
-    if (open) markTip('tapes')
-  }, [open])
   return (
     <section className="scene tapes">
       <header className="cards-head">
@@ -1048,7 +1041,6 @@ function Tapes({ tapes, initial, onBack, onIntro, onReplay, onClear }: { tapes: 
         <TapeFlip tapes={sorted} id={current.id} onPick={setOpen} onReplay={onReplay} />
       ) : (
         <>
-          {tapesTip && <p className="tapes-tip">背にふれると、その日のテープを聞き返せる</p>}
           <ul className="shelf">
             {sorted.map((t, i) => {
               const d = labelDate(t.at)
@@ -1127,7 +1119,7 @@ function camStyle(c: Cam, offL: number, offT: number, on: boolean): React.CSSPro
 type GuideStep = { caption: string[]; scale: number; at: number }
 const GUIDE_STEPS: Record<'tapes' | 'explore' | 'manual', GuideStep> = {
   tapes: { caption: ['聞き終えたテープは、ここに束ねてある。', '聞き返したくなったら、開いてみて。'], scale: 1.8, at: 0.4 },
-  explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '見つけた物の話も、テープの向こうでしてくれるかも。'], scale: 1.8, at: 0.4 },
+  explore: { caption: ['この屋根裏には、まだ眠っている物がある。', '……気が向いたら、探してみて。'], scale: 1.8, at: 0.4 },
   manual: { caption: ['ラジカセの使い方は、この説明書に。', '……知りたくなったら、開いてみて。'], scale: 2.4, at: 0.36 },
 }
 export type GuideKey = keyof typeof GUIDE_STEPS
