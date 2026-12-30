@@ -336,6 +336,9 @@ export function App() {
         <Intro
           weather={weatherOn ? weather : null}
           first={screen.first}
+          // まわりの音：写真のあいだは外の風、部屋に入ったら、ホームと同じ屋根裏の音（音を止めている設定なら鳴らさない）
+          sound={ambientOn}
+          attic={ambientPlan(sky, FORCE_TIME ?? timeOfDay(new Date().getHours()), new Date().getMonth() + 1, windy)}
           onDone={() => {
             if (screen.first) {
               saveSeenIntro()
