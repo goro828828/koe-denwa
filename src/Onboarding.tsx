@@ -10,7 +10,7 @@ import type { InputMode } from './lib/store'
  * 1. 真っ暗な画面に、このアプリの目的（見せない今日を残す）
  * 2. 帰り道の写真 → 足もとに落ちているカセットテープ（見覚えはないのに、ラベルは自分の字）
  * 3. いったん暗くなり、気がつくと屋根裏部屋（ここから部屋の絵が浮かび上がる）
- * 4. 部屋がゆっくり机のラジカセへ寄っていき、最後の一行（いつかの自分、以外には）
+ * 4. 部屋がゆっくり机のラジカセへ寄っていく（字幕なし）。はじめてのときは、そのままラジカセへ（▶ を押すと、1本目がはじまる）
  * なぜ屋根裏にいるのか、なぜ自分の字なのかは言わない。不思議さは、テープに任せる。
  * 引っ越しなど、使う人の暮らしを決めつける出来事は入れない（主人公は、使う人本人）。
  * 画面をタップすると次の文へ。長押ししているあいだは、次々に進む。
@@ -27,19 +27,20 @@ interface Shot {
   push?: number
   accent?: boolean
 }
+// 映像で分かることは、映像に任せる（帰り道の写真・落ちているテープ・ラジカセへの寄り）。文は、物語に要るものだけ
 const SHOTS: Shot[] = [
   { text: '昔の写真を見て、\nあの頃に戻りたいと思うことがある。' },
-  { text: 'あの頃は、\nなんでもない毎日だったはずなのに。' },
-  { text: '帰り道、足もとに、\nカセットテープが一本落ちていた。', photo: 'street' },
-  { text: '見覚えはない。\nなのに、ラベルは自分の字で\n「いつか」とだけ。', photo: 'tape' },
+  { text: 'なんでもない毎日だったはずなのに。' },
+  { text: '帰り道。', photo: 'street' },
+  { text: '見覚えのないテープ。\nラベルは、自分の字だった。', photo: 'tape' },
   { text: '気がつくと、古い屋根裏にいた。', room: true, dim: 0.6, push: 0 },
-  { text: '机の上に、古いラジカセが一台。', room: true, dim: 0.45, push: 0.55 },
-  { text: '……拾ったカセットを、\n入れてみる？', room: true, dim: 0.5, push: 0.85, accent: true },
+  // 字幕なし：部屋が、机のラジカセへ寄っていくだけ
+  { text: '', room: true, dim: 0.45, push: 0.85 },
 ]
 const PHOTOS: Photo[] = ['street', 'tape']
-const readMs = (line: string) => 2800 + [...line].length * 85
+const readMs = (line: string) => (line ? 2800 + [...line].length * 85 : 2400)
 
-/** first：はじめて開いたとき。最後の「入れてみる？」で、ボタン「入れてみる」を押すと、そのままラジカセ（1本目のテープ）へ */
+/** first：はじめて開いたとき。最後の寄りが終わると、ボタンを待たずに、そのままラジカセ（1本目のテープ）へ */
 export function Intro({ onDone, weather, first = false }: { onDone: () => void; weather?: string | null; first?: boolean }) {
   const [shown, setShown] = useState(1)
   const ready = shown >= SHOTS.length
@@ -51,10 +52,15 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
     window.setTimeout(onDone, 900)
   }, [onDone])
   useEffect(() => {
+    // はじめてのときは、最後の寄りが終わったら、そのままラジカセへ（ボタンを待たない）
+    if (ready && first) {
+      const t = window.setTimeout(leave, readMs(SHOTS[SHOTS.length - 1].text))
+      return () => window.clearTimeout(t)
+    }
     if (ready) return
     const t = window.setTimeout(() => setShown((n) => n + 1), readMs(SHOTS[shown - 1].text))
     return () => window.clearTimeout(t)
-  }, [shown, ready])
+  }, [shown, ready, first, leave])
   // 部屋は、一度出たら出したまま（暗さと寄りだけを変える）
   const roomOn = SHOTS.slice(0, shown).some((x) => x.room)
   // 写真は先に読み込んでおく
@@ -87,26 +93,22 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
       </button>
       {/* 字幕：今の一文だけを、映画の字幕のように */}
       <div className="movie-lines" aria-live="polite">
-        <p key={shown} className={`movie-line${shot.accent ? ' accent' : ''}`}>
+        {shot.text && <p key={shown} className={`movie-line${shot.accent ? ' accent' : ''}`}>
           {shot.text.split('\n').map((part, i) => (
             <span key={i}>
               {i > 0 && <br />}
               {part}
             </span>
           ))}
-        </p>
+        </p>}
       </div>
       <div className="intro-foot">
-        {ready && first ? (
-          <button type="button" className="btn primary" onClick={leave} disabled={leaving}>
-            入れてみる
-          </button>
-        ) : ready ? (
+        {ready && first ? null : ready ? (
           <button type="button" className="btn primary" onClick={onDone}>
             もどる
           </button>
         ) : (
-          <p className="fine movie-tap">画面をタップすると次へ</p>
+          shown <= 2 && <p className="fine movie-tap">画面をタップすると次へ</p>
         )}
       </div>
     </section>
@@ -121,11 +123,10 @@ export function Intro({ onDone, weather, first = false }: { onDone: () => void; 
  * マイクのない端末だけは、はじめから文字にする
  */
 export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
+  // 物語に入る前に要るのは、残したものがどこへ行くかだけ。録音のしかた・声と文字の切り替えは、テープの中で、使うときに
   const lines: { text: string; lead?: boolean }[] = [
     { text: 'はじめる前に。', lead: true },
-    { text: 'このアプリでは、テープに向かって\n話した声を、録音して残します。' },
-    { text: '録音した声や書いた言葉は、\nこの端末の中にだけ保存されます。\nどこにも送られず、\nほかの誰にも届きません。' },
-    { text: '声を出しにくいときは、\n文字で答えることもできます。\nテープの途中でも、\nいつでも切り替えられます。' },
+    { text: '録音した声や書いた言葉は、\nこの端末の中にだけ残ります。\nどこにも送られません。' },
   ]
   return (
     <section className="consent" aria-labelledby="consent-title">
