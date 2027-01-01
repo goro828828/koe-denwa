@@ -248,15 +248,16 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
 export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
   const lines: { text: string; lead?: boolean }[] = [
     { text: 'はじめる前に。', lead: true },
-    { text: 'このアプリでは、テープに向かって\n話した声を、録音して残します。' },
-    { text: '録音した声や書いた言葉は、\nこの端末の中にだけ保存されます。\nどこにも送られず、\nほかの誰にも届きません。' },
-    { text: '声を出しにくいときは、\n文字で答えることもできます。\nテープの途中でも、\nいつでも切り替えられます。' },
+    { text: 'テープに向かって話した声を、\n録音して残します。' },
+    { text: '声や書いた言葉は、\nこの端末の中にだけ保存され、\nどこにも送られません。' },
+    { text: '声を出しにくいときは、\n文字でも答えられます。' },
   ]
   return (
     <section className="consent" aria-labelledby="consent-title">
+      {/* 文は一行ずつではなく、全文がいっしょに、ふわっと浮かぶ */}
       <div className="consent-lines">
         {lines.map((l, i) => (
-          <p key={i} id={i === 0 ? 'consent-title' : undefined} className={l.lead ? 'lead' : undefined} style={{ animationDelay: `${0.4 + i * 1.1}s` }}>
+          <p key={i} id={i === 0 ? 'consent-title' : undefined} className={l.lead ? 'lead' : undefined}>
             {l.text.split('\n').map((part, k) => (
               <span key={k}>
                 {k > 0 && <br />}
@@ -266,7 +267,7 @@ export function Consent({ onDone }: { onDone: (m: InputMode) => void }) {
           </p>
         ))}
       </div>
-      <div className="consent-foot" style={{ animationDelay: `${0.4 + lines.length * 1.1}s` }}>
+      <div className="consent-foot">
         <button type="button" className="btn primary" onClick={() => (wakeAudio(), onDone(canRecord() ? 'voice' : 'text'))}>
           わかった
         </button>
