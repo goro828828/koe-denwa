@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Room } from './Room'
 import { wakeAudio } from './lib/sound'
 import { startAmbient, stopAmbient, type AmbientPlan } from './lib/ambient'
@@ -58,6 +58,8 @@ const PHOTOS: Photo[] = ['park', 'class', 'living', 'phone', 'street']
 const PRELOAD = ['movie/park.jpg', 'movie/class.jpg', 'movie/living.jpg', 'movie/phone.jpg', 'movie/street.jpg', 'movie/tape-itsuka.jpg', 'movie/tape-close.jpg']
 const readMs = (line: string) => 2800 + [...line].length * 85
 const shotMs = (s: Shot) => s.ms ?? readMs(s.text)
+/** タップで進めるときも、字幕は浮かび終えて（1.4秒）読めるまでは出しておく */
+const minShowMs = (line: string) => Math.min(readMs(line), 1800 + [...line].length * 70)
 /** 落ちているテープの写真（864×1536）の中で、テープのまんなか */
 const TAPE_AT = { x: 437, y: 1057, w: 864, h: 1536, posY: 0.7 }
 /** ラベルの「いつか」のまんなかと、くっきりした寄りの写真（tape-close.jpg）が、もとの写真のどこにあたるか */
@@ -81,6 +83,23 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
   const [picked, setPicked] = useState(false)
   const [pickHint, setPickHint] = useState(false)
   const next = useCallback(() => setShown((n) => Math.min(SHOTS.length, n + 1)), [])
+  // 字幕が出た時刻（同じ字幕が続く場面では、最初に出たとき）。タップが早すぎたら、読めるまで待ってから進む
+  const textAt = useRef({ text: '', at: 0 })
+  useEffect(() => {
+    if (shot.text !== textAt.current.text) textAt.current = { text: shot.text, at: performance.now() }
+  }, [shot.text])
+  const queued = useRef(false)
+  useEffect(() => {
+    queued.current = false
+  }, [shown])
+  const tapNext = useCallback(() => {
+    const wait = shot.text ? minShowMs(shot.text) - (performance.now() - textAt.current.at) : 0
+    if (wait <= 0) return next()
+    if (queued.current) return
+    queued.current = true
+    const at = shown
+    window.setTimeout(() => setShown((n) => (n === at ? Math.min(SHOTS.length, n + 1) : n)), wait)
+  }, [shot.text, shown, next])
   const pick = useCallback(() => {
     if (picked) return
     wakeAudio()
@@ -140,7 +159,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) return
         if (shot.pick) pick()
-        else if (!ready) next()
+        else if (!ready) tapNext()
       }}
     >
       {PHOTOS.map((p) => (
