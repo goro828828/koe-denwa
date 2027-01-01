@@ -84,6 +84,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
   const [pickHint, setPickHint] = useState(false)
   // 「画面をタップすると次へ」は、はじめは出さず、一度タップしてから出す
   const [tapped, setTapped] = useState(false)
+  const downIn = useRef(false)
   const next = useCallback(() => setShown((n) => Math.min(SHOTS.length, n + 1)), [])
   // 字幕が出た時刻（同じ字幕が続く場面では、最初に出たとき）。タップが早すぎたら、読めるまで待ってから進む
   const textAt = useRef({ text: '', at: 0 })
@@ -158,8 +159,12 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
       className={`scene intro movie${leaving ? ' leaving' : ''}`}
       onContextMenu={(e) => e.preventDefault()}
       // タップで次の場面へ（拾う場面では、ふれると拾う）。長押しの早送りはしない（物語を急がせないように）
+      // ムービーの上で指が触れたタップだけを数える（スマホで、前の画面の「わかった」のタップがムービーにも届くことがあるので）
+      onPointerDown={() => (downIn.current = true)}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) return
+        if (!downIn.current) return
+        downIn.current = false
         setTapped(true)
         if (shot.pick) pick()
         else if (!ready) tapNext()
