@@ -3175,6 +3175,27 @@ html[data-turn='next'] * {
 .movie-photo.living { transform-origin: 55% 60%; }
 /* 写真どうしは、ゆっくり重ねて切りかえる */
 .movie-photo { transition: opacity 1.8s ease; }
+/* 回想（教室 → リビング）だけは、写真をめくるように横へすべらせて切りかえる。
+   transform はゆっくり寄る動き（walk）が使うので、translate で動かす */
+.movie-photo.phone { transform-origin: 50% 45%; }
+.movie-photo.living {
+  translate: 100% 0;
+  transition: opacity 1.8s ease, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.movie-photo.living.on {
+  translate: 0 0;
+  transition: opacity 0s, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.movie-photo.living.past { translate: 0 0; }
+.movie-photo.class.past {
+  opacity: 1;
+  translate: -100% 0;
+  animation: walk 14s linear both;
+  transition: translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .movie-photo.class.past { animation: none; }
+}
 
 /* 拾う：落ちているテープ。ふれると、テープへ寄っていく（拾い上げるように、少し上へ） */
 .movie-pick {
