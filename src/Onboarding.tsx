@@ -200,7 +200,8 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
         スキップ
       </button>
       {/* 字幕：今の一文だけを、映画の字幕のように */}
-      <div className="movie-lines" aria-live="polite">
+      {/* 「拾う」が出たら、「……ん？」は消す（スマホによっては、テープの下の「拾う」と重なるので） */}
+      <div className={`movie-lines${pickOn && pickHint && !picked ? ' hush' : ''}`} aria-live="polite">
         {shot.text && (
           <p key={`${shot.text}-${SHOTS.findIndex((x) => x.text === shot.text)}`} className={`movie-line${shot.accent ? ' accent' : ''}`}>
             {shot.text.split('\n').map((part, i) => (

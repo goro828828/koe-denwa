@@ -1332,6 +1332,8 @@ audio {
 .movie-line.accent {
   color: var(--lamp);
 }
+.movie-lines { transition: opacity 0.6s ease; }
+.movie-lines.hush { opacity: 0; }
 
 /* ---------- 写真のカセットテープ（再生画面。.real で、上の絵のカセットを置きかえる） ---------- */
 /* カセットの窓：写真の上に、テープの巻き（減る・増える）と、回るリールのハブを重ねる */
