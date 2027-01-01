@@ -1602,7 +1602,7 @@ audio {
   letter-spacing: 0.06em;
   font-size: 15px;
   opacity: 0;
-  animation: bloom 2.4s ease 0.4s forwards;
+  animation: bloom 2.4s ease 0.9s forwards;
 }
 /* ふわぁっと：ぼんやりしたところから、全文がいっしょに浮かびあがる */
 @keyframes bloom {
@@ -1616,6 +1616,8 @@ audio {
 .consent-lines p.lead {
   font-size: 17px;
   color: var(--lamp);
+  /* タイトルだけ、ほかの文より少し先に */
+  animation-delay: 0.4s;
 }
 .consent-foot {
   display: flex;
@@ -1624,7 +1626,7 @@ audio {
   gap: 10px;
   margin-top: 18px;
   opacity: 0;
-  animation: appear 1s ease 2.2s forwards;
+  animation: appear 1s ease 2.6s forwards;
   width: 100%;
   max-width: 360px;
   margin-left: auto;
