@@ -38,13 +38,16 @@ interface Shot {
   ms?: number
 }
 const SHOTS: Shot[] = [
-  { text: '昔の写真を見て、', photo: 'park', ms: 3500 },
-  { text: '', photo: 'class', ms: 2600 },
-  { text: 'あの頃に戻りたいと思うことがある。', photo: 'living', ms: 4000 },
+  { text: '昔の写真を見て、', photo: 'park', ms: 3100 },
+  // 教室は、すべり終えて少ししたら（2枚目のなかほどで）次の字幕を出し、リビングでもそのまま続ける
+  { text: '', photo: 'class', ms: 1100 },
+  { text: 'あの頃に戻りたいと思うことがある。', photo: 'class', ms: 1200 },
+  { text: 'あの頃に戻りたいと思うことがある。', photo: 'living', ms: 3600 },
   // 帰り道で、スマホの思い出（さっきのリビングの写真）を見ていた。字幕はなし
   { text: '', photo: 'phone', ms: 3200 },
   { text: 'あの頃は、\nなんでもない毎日だったはずなのに。', photo: 'street', ms: 4500 },
-  { text: '', pick: true },
+  // 足もとのテープに気づく（この字幕が出てから、少しして「拾う」）
+  { text: '……ん？', pick: true },
   { text: '見覚えはない。', close: true, ms: 2400 },
   { text: 'なのに、ラベルは自分の字で\n「いつか」とだけ。', close: true, accent: true },
   { text: '気がつくと、古い屋根裏にいた。', room: true, dim: 0.6, push: 0, ms: 3600 },
@@ -180,7 +183,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
       {/* 字幕：今の一文だけを、映画の字幕のように */}
       <div className="movie-lines" aria-live="polite">
         {shot.text && (
-          <p key={shown} className={`movie-line${shot.accent ? ' accent' : ''}`}>
+          <p key={`${shot.text}-${SHOTS.findIndex((x) => x.text === shot.text)}`} className={`movie-line${shot.accent ? ' accent' : ''}`}>
             {shot.text.split('\n').map((part, i) => (
               <span key={i}>
                 {i > 0 && <br />}

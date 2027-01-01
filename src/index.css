@@ -3182,12 +3182,12 @@ html[data-turn='next'] * {
 .movie-photo.class,
 .movie-photo.living {
   translate: 100% 0;
-  transition: opacity 1.8s ease, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+  transition: opacity 1.8s ease, translate 0.75s cubic-bezier(0.45, 0, 0.2, 1);
 }
 .movie-photo.class.on,
 .movie-photo.living.on {
   translate: 0 0;
-  transition: opacity 0s, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+  transition: opacity 0s, translate 0.75s cubic-bezier(0.45, 0, 0.2, 1);
 }
 .movie-photo.living.past { translate: 0 0; }
 .movie-photo.park.past,
@@ -3195,7 +3195,7 @@ html[data-turn='next'] * {
   opacity: 1;
   translate: -100% 0;
   animation: walk 14s linear both;
-  transition: translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
+  transition: translate 0.75s cubic-bezier(0.45, 0, 0.2, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   .movie-photo.park.past,
