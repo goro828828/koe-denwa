@@ -38,7 +38,7 @@ interface Shot {
   ms?: number
 }
 const SHOTS: Shot[] = [
-  { text: '昔の写真を見て、', photo: 'park', ms: 3100 },
+  { text: '昔の写真を見て、', photo: 'park', ms: 2800 },
   // 教室は、すべり終えて少ししたら（2枚目のなかほどで）次の字幕を出し、リビングでもそのまま続ける
   { text: '', photo: 'class', ms: 1100 },
   { text: 'あの頃に戻りたいと思うことがある。', photo: 'class', ms: 1200 },
