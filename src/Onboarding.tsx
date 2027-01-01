@@ -82,6 +82,8 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
   // 拾う：ふれたら、カメラがテープへ寄っていく（1.4秒）→ ラベルの場面へ
   const [picked, setPicked] = useState(false)
   const [pickHint, setPickHint] = useState(false)
+  // 「画面をタップすると次へ」は、はじめは出さず、一度タップしてから出す
+  const [tapped, setTapped] = useState(false)
   const next = useCallback(() => setShown((n) => Math.min(SHOTS.length, n + 1)), [])
   // 字幕が出た時刻（同じ字幕が続く場面では、最初に出たとき）。タップが早すぎたら、読めるまで待ってから進む
   const textAt = useRef({ text: '', at: 0 })
@@ -158,6 +160,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
       // タップで次の場面へ（拾う場面では、ふれると拾う）。長押しの早送りはしない（物語を急がせないように）
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) return
+        setTapped(true)
         if (shot.pick) pick()
         else if (!ready) tapNext()
       }}
@@ -223,7 +226,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
             もどる
           </button>
         ) : (
-          <p className={`fine movie-tap${pickOn ? ' hide' : ''}`}>画面をタップすると次へ</p>
+          <p className={`fine movie-tap${pickOn || !tapped ? ' hide' : ''}`}>画面をタップすると次へ</p>
         )}
       </div>
     </section>
