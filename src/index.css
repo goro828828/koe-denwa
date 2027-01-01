@@ -3175,18 +3175,22 @@ html[data-turn='next'] * {
 .movie-photo.living { transform-origin: 55% 60%; }
 /* 写真どうしは、ゆっくり重ねて切りかえる */
 .movie-photo { transition: opacity 1.8s ease; }
-/* 回想（教室 → リビング）だけは、写真をめくるように横へすべらせて切りかえる。
+/* 回想（公園 → 教室 → リビング）だけは、投稿の写真をめくるように横へすべらせて切りかえる。
    transform はゆっくり寄る動き（walk）が使うので、translate で動かす */
+.movie-photo.park { filter: brightness(0.74) saturate(0.82) sepia(0.12); transform-origin: 50% 60%; }
 .movie-photo.phone { transform-origin: 50% 45%; }
+.movie-photo.class,
 .movie-photo.living {
   translate: 100% 0;
   transition: opacity 1.8s ease, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
 }
+.movie-photo.class.on,
 .movie-photo.living.on {
   translate: 0 0;
   transition: opacity 0s, translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
 }
 .movie-photo.living.past { translate: 0 0; }
+.movie-photo.park.past,
 .movie-photo.class.past {
   opacity: 1;
   translate: -100% 0;
@@ -3194,6 +3198,7 @@ html[data-turn='next'] * {
   transition: translate 0.9s cubic-bezier(0.45, 0, 0.2, 1);
 }
 @media (prefers-reduced-motion: reduce) {
+  .movie-photo.park.past,
   .movie-photo.class.past { animation: none; }
 }
 

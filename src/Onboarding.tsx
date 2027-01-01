@@ -19,10 +19,10 @@ import type { InputMode } from './lib/store'
  * なぜ屋根裏にいるのか、なぜ自分の字なのかは言わない。不思議さは、テープに任せる。
  * 画面をタップすると次の場面へ。右上のスキップで、いつでも飛ばせる。
  */
-type Photo = 'class' | 'living' | 'phone' | 'street'
+type Photo = 'park' | 'class' | 'living' | 'phone' | 'street'
 interface Shot {
   text: string
-  /** 日常の写真（教室・リビング・スマホの思い出・帰り道） */
+  /** 日常の写真（公園・教室・リビング・スマホの思い出・帰り道） */
   photo?: Photo
   /** 拾う（落ちているテープにふれるまで待つ） */
   pick?: boolean
@@ -38,7 +38,8 @@ interface Shot {
   ms?: number
 }
 const SHOTS: Shot[] = [
-  { text: '昔の写真を見て、', photo: 'class', ms: 3500 },
+  { text: '昔の写真を見て、', photo: 'park', ms: 3500 },
+  { text: '', photo: 'class', ms: 2600 },
   { text: 'あの頃に戻りたいと思うことがある。', photo: 'living', ms: 4000 },
   // 帰り道で、スマホの思い出（さっきのリビングの写真）を見ていた。字幕はなし
   { text: '', photo: 'phone', ms: 3200 },
@@ -50,8 +51,8 @@ const SHOTS: Shot[] = [
   { text: '', room: true, dim: 0.45, push: 0.55, ms: 2600 },
   { text: '……拾ったカセットを、\n入れてみる？', room: true, dim: 0.5, push: 0.85, accent: true },
 ]
-const PHOTOS: Photo[] = ['class', 'living', 'phone', 'street']
-const PRELOAD = ['movie/class.jpg', 'movie/living.jpg', 'movie/phone.jpg', 'movie/street.jpg', 'movie/tape-itsuka.jpg', 'movie/tape-close.jpg']
+const PHOTOS: Photo[] = ['park', 'class', 'living', 'phone', 'street']
+const PRELOAD = ['movie/park.jpg', 'movie/class.jpg', 'movie/living.jpg', 'movie/phone.jpg', 'movie/street.jpg', 'movie/tape-itsuka.jpg', 'movie/tape-close.jpg']
 const readMs = (line: string) => 2800 + [...line].length * 85
 const shotMs = (s: Shot) => s.ms ?? readMs(s.text)
 /** 落ちているテープの写真（864×1536）の中で、テープのまんなか */
@@ -119,7 +120,7 @@ export function Intro({ onDone, weather, first = false, sound, attic }: { onDone
   useEffect(() => () => stopAmbient(), [])
   // 部屋は、一度出たら出したまま（暗さと寄りだけを変える）
   const roomOn = SHOTS.slice(0, shown).some((x) => x.room)
-  // もう見おわった写真（教室 → リビングだけは、横にすべって切りかえる）
+  // もう見おわった写真（回想の 公園 → 教室 → リビングだけは、横にすべって切りかえる）
   const seen = new Set(SHOTS.slice(0, shown - 1).map((x) => x.photo))
   const pickOn = !!shot.pick
   const closeOn = !!shot.close
